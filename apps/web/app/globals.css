@@ -1,0 +1,314 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Sōba design tokens: reference lock (Refero, 2026-11-24)
+ * Leading: "Neon — phosphor signal machinery" (neon.com). Black canvas and a graphite
+ *   band; regular-weight headlines where a white claim flows into grey explanation;
+ *   mono chapter markings and terminal strips; square 1px-edge panels against pill
+ *   actions; mint is a signal, never a fill. Pale mint paper only for one thesis band.
+ * Borrowed: Robinhood (the product UI is the lit protagonist: the live G2 lens);
+ *   Rox and Linear screens (connected/available split, calm rows).
+ * Roles: white pill = primary action · command green = the one direct start action and
+ *   tiny highlights · lens green lives only inside the lens · red only for loss/errors.
+ */
+
+@theme inline {
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: var(--soba-canvas);
+  --color-band: var(--soba-band);
+  --color-panel: var(--soba-panel);
+  --color-edge: var(--soba-edge);
+  --color-rule: var(--soba-rule);
+  --color-outline: var(--soba-outline);
+  --color-control: var(--soba-control);
+  --color-control-hover: var(--soba-control-hover);
+  --color-headline: var(--soba-headline);
+  --color-body: var(--soba-body);
+  --color-caption: var(--soba-caption);
+  /* shadcn meaning: muted is a surface; the narrative grey text colour is `dim`. */
+  --color-muted: var(--soba-band);
+  --color-dim: var(--soba-muted);
+  --color-command: var(--soba-command);
+  --color-on-command: var(--soba-on-command);
+  --color-signal: var(--soba-command);
+  --color-on-signal: var(--soba-on-command);
+  --color-phosphor: var(--soba-phosphor);
+  --color-strip: var(--soba-strip);
+  --color-paper: var(--soba-paper);
+  --color-tile: var(--soba-tile);
+  --color-ink: var(--soba-ink);
+  --color-status: var(--soba-status);
+  --color-up: var(--soba-up);
+  --color-down: var(--soba-down);
+  --color-warn: var(--soba-warn);
+  --color-lens: var(--soba-lens);
+  --color-lens-dim: var(--soba-lens-dim);
+  --color-lens-ground: var(--soba-lens-ground);
+
+  --radius-pill: 9999px;
+  --radius-focus: 4px;
+  --radius-action: 9999px;
+  --radius-control: 0px;
+  --radius-panel: 0px;
+
+  /* shadcn mapping, so installed primitives (sheet, drawer, badge, avatar) speak Sōba. */
+  --color-background: var(--soba-canvas);
+  --color-foreground: var(--soba-headline);
+  --color-card: var(--soba-panel);
+  --color-card-foreground: var(--soba-headline);
+  --color-popover: var(--soba-panel);
+  --color-popover-foreground: var(--soba-headline);
+  --color-primary: var(--soba-headline);
+  --color-primary-foreground: var(--soba-canvas);
+  --color-secondary: var(--soba-control);
+  --color-secondary-foreground: var(--soba-headline);
+  --color-muted-foreground: var(--soba-muted);
+  --color-accent: var(--soba-control-hover);
+  --color-accent-foreground: var(--soba-headline);
+  --color-destructive: var(--soba-down);
+  --color-border: var(--soba-edge);
+  --color-input: var(--soba-rule);
+  --color-ring: var(--soba-command);
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+
+  --animate-caret-blink: caret-blink 1.1s ease-out infinite;
+  @keyframes caret-blink {
+    0%,
+    70%,
+    100% {
+      opacity: 1;
+    }
+    20%,
+    50% {
+      opacity: 0;
+    }
+  }
+}
+
+:root {
+  color-scheme: dark;
+  --soba-canvas: #000000;
+  --soba-band: #18191b;
+  --soba-panel: #0b0c0d;
+  --soba-edge: #242628;
+  --soba-rule: #303236;
+  --soba-outline: #61646b;
+  --soba-control: #18191b;
+  --soba-control-hover: #242628;
+  --soba-headline: #ffffff;
+  --soba-body: #c9cbcf;
+  --soba-caption: #94979e;
+  --soba-muted: #797d86;
+  --soba-command: #34d59a;
+  --soba-on-command: #000000;
+  --soba-phosphor: #cae6dc;
+  --soba-strip: #0d221a;
+  --soba-paper: #e4f1eb;
+  --soba-tile: #cddfd7;
+  --soba-ink: #000000;
+  --soba-status: #00e599;
+  --soba-up: #34d59a;
+  --soba-down: #ff6b5e;
+  --soba-warn: #f5a524;
+  /* The lens is a display: identical in both themes. */
+  --soba-lens: #7dffb4;
+  --soba-lens-dim: #3d9b6b;
+  --soba-lens-ground: #010604;
+  --soba-chapter: #18191b;
+  --soba-closing: #151617;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --soba-canvas: #f6f8f7;
+    --soba-band: #e4f1eb;
+    --soba-panel: #ffffff;
+    --soba-edge: #d6ddd9;
+    --soba-rule: #c3ccc7;
+    --soba-outline: #8a918d;
+    --soba-control: #e9efec;
+    --soba-control-hover: #dce5e1;
+    --soba-headline: #000000;
+    --soba-body: #26292b;
+    --soba-caption: #565c61;
+    --soba-muted: #6b7277;
+    --soba-command: #148a5e;
+    --soba-on-command: #ffffff;
+    --soba-phosphor: #0d5a3d;
+    --soba-strip: #cfe6da;
+    --soba-status: #00a86b;
+    --soba-up: #12805a;
+    --soba-down: #c8372d;
+    --soba-warn: #a35f00;
+    --soba-chapter: #dde6e1;
+  }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --soba-canvas: #f6f8f7;
+  --soba-band: #e4f1eb;
+  --soba-panel: #ffffff;
+  --soba-edge: #d6ddd9;
+  --soba-rule: #c3ccc7;
+  --soba-outline: #8a918d;
+  --soba-control: #e9efec;
+  --soba-control-hover: #dce5e1;
+  --soba-headline: #000000;
+  --soba-body: #26292b;
+  --soba-caption: #565c61;
+  --soba-muted: #6b7277;
+  --soba-command: #148a5e;
+  --soba-on-command: #ffffff;
+  --soba-phosphor: #0d5a3d;
+  --soba-strip: #cfe6da;
+  --soba-status: #00a86b;
+  --soba-up: #12805a;
+  --soba-down: #c8372d;
+  --soba-warn: #a35f00;
+  --soba-chapter: #dde6e1;
+}
+
+/* Sections that stay dark in both themes (the closing machinery scene). */
+.force-dark {
+  color-scheme: dark;
+  --soba-canvas: #000000;
+  --soba-band: #18191b;
+  --soba-panel: #0b0c0d;
+  --soba-edge: #242628;
+  --soba-rule: #303236;
+  --soba-outline: #61646b;
+  --soba-headline: #ffffff;
+  --soba-body: #c9cbcf;
+  --soba-caption: #94979e;
+  --soba-muted: #797d86;
+  --soba-command: #34d59a;
+  --soba-on-command: #000000;
+  --soba-phosphor: #cae6dc;
+  --soba-strip: #0d221a;
+}
+
+html,
+body {
+  background: var(--soba-canvas);
+  color: var(--soba-body);
+}
+
+body {
+  font-family: var(--font-sans);
+  letter-spacing: -0.02em;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--soba-command);
+  outline-offset: 2px;
+  border-radius: var(--radius-focus);
+}
+
+/* Narrative headline: regular weight, tight tracking. A white claim flows into grey
+   explanation (.dim) inside the same sentence; emphasis is colour, never bold. */
+.display {
+  font-weight: 400;
+  letter-spacing: -0.04em;
+  line-height: 1.125;
+  color: var(--soba-headline);
+  text-wrap: balance;
+}
+.display .dim {
+  color: var(--soba-muted);
+}
+
+/* 12px uppercase mono label: section eyebrows, chapter markings, field labels. */
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  color: var(--soba-caption);
+}
+
+/* Big low-contrast mono numeral in the chapter rail. */
+.chapter-number {
+  font-family: var(--font-mono);
+  font-size: clamp(64px, 10vw, 128px);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--soba-chapter);
+  user-select: none;
+}
+
+/* Terminal banner: each line on its own dark-green strip, widths stepping. */
+.terminal-line {
+  display: inline;
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  color: var(--soba-phosphor);
+  background: var(--soba-strip);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  padding: 0.04em 0.28em;
+}
+
+/* Flat marker highlight for two or three phrases on mint paper. */
+.marker {
+  background-image: linear-gradient(transparent 0.15em, rgba(57, 165, 125, 0.6) 0.15em);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  padding: 0 0.15em 0 0.1em;
+}
+
+/* Square panel with a hairline edge; it never floats on a shadow. */
+.panel {
+  background: var(--soba-panel);
+  border: 1px solid var(--soba-edge);
+}
+
+/* Ruled grid: adjoining cells separated by 1px seams instead of floating cards. */
+.ruled {
+  display: grid;
+  gap: 1px;
+  background: var(--soba-edge);
+  border: 1px solid var(--soba-edge);
+}
+.ruled > * {
+  background: var(--soba-canvas);
+}
+
+/* The lens: phosphor bloom on glyphs, faint scanlines, a soft vignette. */
+.lens-glow {
+  text-shadow:
+    0 0 0.6em color-mix(in oklab, var(--soba-lens) 55%, transparent),
+    0 0 0.15em color-mix(in oklab, var(--soba-lens) 70%, transparent);
+}
+.lens-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(125, 255, 180, 0.035) 0,
+    rgba(125, 255, 180, 0.035) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

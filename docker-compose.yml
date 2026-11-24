@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: soba
+      POSTGRES_PASSWORD: soba
+      POSTGRES_DB: soba
+    ports:
+      - "55432:5432"
+    volumes:
+      - soba-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U soba"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  soba-db:

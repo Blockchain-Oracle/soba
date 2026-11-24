@@ -1,0 +1,11 @@
+packages:
+  - apps/*
+  - packages/*
+allowBuilds:
+  "@reown/appkit": false
+  bufferutil: false
+  ccxt: false
+  esbuild: true
+overrides:
+  hono: 4.13.19
+  "@tanstack/query-core": 5.108.2
