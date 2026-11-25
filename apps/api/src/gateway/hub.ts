@@ -1,11 +1,20 @@
-import type { GlassView, MirrorMessage, SessionSummary } from '@soba/core'
+import type {
+  AlertNotice,
+  Card,
+  GlassView,
+  MirrorMessage,
+  Mode,
+  Portfolio,
+  SessionSummary,
+  Ticker,
+} from '@soba/core'
 import type { WSContext } from 'hono/ws'
 
 /**
- * Per-user fan-out between the glasses and the website mirror. The glasses
- * report what the lens shows; every open mirror for that user receives it.
- * In-process (one API instance); swap for Postgres LISTEN/NOTIFY or Redis
- * pub/sub if the API ever runs as several processes.
+ * Per-user fan-out to the website: what the glasses show, whether they are
+ * online, the live portfolio, mode switches and new activity. In-process (one
+ * API instance); swap for Postgres LISTEN/NOTIFY or Redis pub/sub if the API
+ * ever runs as several processes.
  */
 interface UserChannel {
   mirrors: Set<WSContext>
@@ -13,6 +22,9 @@ interface UserChannel {
   lastView: GlassView | null
   lastViewAt: number
   lastSummary: SessionSummary | null
+  lastPortfolio: Portfolio | null
+  lastDeck: Card[] | null
+  lastTicker: Ticker | null
 }
 
 const channels = new Map<string, UserChannel>()
@@ -20,7 +32,16 @@ const channels = new Map<string, UserChannel>()
 function channel(userId: string): UserChannel {
   let ch = channels.get(userId)
   if (!ch) {
-    ch = { mirrors: new Set(), glasses: 0, lastView: null, lastViewAt: 0, lastSummary: null }
+    ch = {
+      mirrors: new Set(),
+      glasses: 0,
+      lastView: null,
+      lastViewAt: 0,
+      lastSummary: null,
+      lastPortfolio: null,
+      lastDeck: null,
+      lastTicker: null,
+    }
     channels.set(userId, ch)
   }
   return ch
@@ -31,7 +52,9 @@ function send(ws: WSContext, message: MirrorMessage): void {
 }
 
 function broadcast(ch: UserChannel, message: MirrorMessage): void {
-  for (const ws of ch.mirrors) send(ws, message)
+  if (ch.mirrors.size === 0) return
+  const text = JSON.stringify(message)
+  for (const ws of ch.mirrors) ws.send(text)
 }
 
 export const hub = {
@@ -47,6 +70,10 @@ export const hub = {
     if (ch.glasses === 0) broadcast(ch, { t: 'presence', glasses: 'offline', at: Date.now() })
   },
 
+  glassesCount(userId: string): number {
+    return channels.get(userId)?.glasses ?? 0
+  },
+
   publishView(userId: string, view: GlassView): void {
     const ch = channel(userId)
     ch.lastView = view
@@ -60,12 +87,74 @@ export const hub = {
     broadcast(ch, { t: 'summary', summary })
   },
 
+  publishPortfolio(userId: string, portfolio: Portfolio): void {
+    const ch = channel(userId)
+    ch.lastPortfolio = portfolio
+    broadcast(ch, { t: 'portfolio', portfolio })
+  },
+
+  publishMode(userId: string, mode: Mode): void {
+    const ch = channels.get(userId)
+    if (ch) {
+      ch.lastPortfolio = null
+      broadcast(ch, { t: 'mode', mode })
+    }
+  },
+
+  /** The public demo's deck, as its glasses would show it (the landing lens draws it). */
+  publishDeck(userId: string, cards: Card[]): void {
+    const ch = channel(userId)
+    ch.lastDeck = cards
+    broadcast(ch, { t: 'deck', cards, at: Date.now() })
+  },
+
+  publishTicker(userId: string, ticker: Ticker): void {
+    const ch = channel(userId)
+    ch.lastTicker = ticker
+    broadcast(ch, { t: 'ticker', ticker })
+  },
+
+  mirrorCount(userId: string): number {
+    return channels.get(userId)?.mirrors.size ?? 0
+  },
+
+  /** Something new in Activity: the website refetches it. */
+  publishActivity(userId: string): void {
+    const ch = channels.get(userId)
+    if (ch) broadcast(ch, { t: 'activity', at: Date.now() })
+  },
+
+  /** An alert fired: open tabs show it as a toast (it is in Activity too). */
+  publishAlert(userId: string, alert: AlertNotice): void {
+    const ch = channels.get(userId)
+    if (ch) broadcast(ch, { t: 'alert', alert })
+  },
+
+  /** The watchlist changed off the website (a spoken alert): open tabs refetch it. */
+  publishWatchlist(userId: string): void {
+    const ch = channels.get(userId)
+    if (ch) broadcast(ch, { t: 'watchlist', at: Date.now() })
+  },
+
+  /** Alerts were muted or unmuted somewhere: the website's mute control follows. */
+  publishPrefs(userId: string, mutedUntil: number | null): void {
+    const ch = channels.get(userId)
+    if (ch) broadcast(ch, { t: 'prefs', mutedUntil })
+  },
+
+  hasMirrors(userId: string): boolean {
+    return (channels.get(userId)?.mirrors.size ?? 0) > 0
+  },
+
   addMirror(userId: string, ws: WSContext): void {
     const ch = channel(userId)
     ch.mirrors.add(ws)
     send(ws, { t: 'presence', glasses: ch.glasses > 0 ? 'online' : 'offline', at: Date.now() })
     if (ch.lastView) send(ws, { t: 'view', view: ch.lastView, at: ch.lastViewAt })
     if (ch.lastSummary) send(ws, { t: 'summary', summary: ch.lastSummary })
+    if (ch.lastPortfolio) send(ws, { t: 'portfolio', portfolio: ch.lastPortfolio })
+    if (ch.lastDeck) send(ws, { t: 'deck', cards: ch.lastDeck, at: Date.now() })
+    if (ch.lastTicker) send(ws, { t: 'ticker', ticker: ch.lastTicker })
   },
 
   removeMirror(userId: string, ws: WSContext): void {

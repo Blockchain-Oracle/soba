@@ -2,12 +2,15 @@ import { randomInt } from 'node:crypto'
 import { PAIRING } from '@soba/core'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { bearer, deviceAuthorization, emailOTP, genericOAuth } from 'better-auth/plugins'
+import { APIError, createAuthMiddleware } from 'better-auth/api'
+import { bearer, deviceAuthorization, emailOTP, genericOAuth, siwe } from 'better-auth/plugins'
 import { db } from '../db/client'
 import * as schema from '../db/schema'
+import { DEMO_EMAIL, isDemoUser } from '../demo/constants'
 import { env, isProduction } from '../env'
 import { sendSignInCode } from '../mail'
 import { telegramProvider } from './telegram'
+import { SIWE_DOMAIN, siweNonce, verifyWalletMessage, walletDisplayName } from './wallet'
 
 /** Unambiguous characters for codes read off the glasses (no 0/O, 1/I/L). */
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
@@ -30,6 +33,44 @@ export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   trustedOrigins: [env.WEB_ORIGIN],
   database: drizzleAdapter(db, { provider: 'pg', schema }),
+  hooks: {
+    // The public demo's owner is a system user: no code is ever sent or accepted for it.
+    before: createAuthMiddleware(async (ctx) => {
+      const email = (ctx.body as { email?: unknown } | undefined)?.email
+      if (typeof email === 'string' && email.trim().toLowerCase() === DEMO_EMAIL) {
+        throw new APIError('FORBIDDEN', { message: 'That account is the public demo. Use your own email.' })
+      }
+    }),
+  },
+  databaseHooks: {
+    // Second guard: whatever the route, never a session for the demo owner.
+    session: { create: { before: async (session) => (isDemoUser(session.userId) ? false : undefined) } },
+  },
+  // Sign-up and sign-in are one action: the first sign-in with any method creates the account.
+  socialProviders:
+    env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+      ? {
+          google: {
+            clientId: env.GOOGLE_CLIENT_ID,
+            clientSecret: env.GOOGLE_CLIENT_SECRET,
+            prompt: 'select_account',
+          },
+        }
+      : {},
+  user: {
+    // Settings → Delete account: everything goes (connections, keys, history cascade).
+    deleteUser: { enabled: true },
+    // Wallet and Telegram users can add a real email (verified with a code).
+    changeEmail: { enabled: true, updateEmailWithoutVerification: false },
+  },
+  account: {
+    accountLinking: {
+      enabled: true,
+      // A wallet user has no real email, so linking Google or Telegram can't require a match.
+      allowDifferentEmails: true,
+      trustedProviders: ['google', 'telegram', 'siwe'],
+    },
+  },
   advanced: {
     // usesoba.xyz and api.usesoba.xyz share cookies in production.
     crossSubDomainCookies: env.COOKIE_DOMAIN ? { enabled: true, domain: env.COOKIE_DOMAIN } : undefined,
@@ -44,9 +85,17 @@ export const auth = betterAuth({
       },
     }),
     ...(telegram ? [genericOAuth({ config: [telegram] })] : []),
+    // Sign in with a wallet (EIP-4361), on whatever network it is on.
+    siwe({
+      domain: SIWE_DOMAIN,
+      anonymous: true,
+      getNonce: siweNonce,
+      verifyMessage: verifyWalletMessage,
+      ensLookup: walletDisplayName,
+    }),
     deviceAuthorization({
       verificationUri: `${env.WEB_ORIGIN}/link`,
-      expiresIn: '10m',
+      expiresIn: `${PAIRING.codeTtlMs / 60_000}m`,
       interval: `${PAIRING.pollIntervalMs / 1000}s`,
       userCodeLength: USER_CODE_LENGTH,
       generateUserCode,
@@ -59,3 +108,4 @@ export const auth = betterAuth({
 
 export type Auth = typeof auth
 export const telegramLoginEnabled = Boolean(telegram)
+export const googleLoginEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)

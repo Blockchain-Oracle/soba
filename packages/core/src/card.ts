@@ -38,6 +38,8 @@ export const CardKindSchema = z.enum([
   'alert',
   'receipt',
   'notice',
+  /** A coin's last 24 hours of trading, from Nansen. */
+  'market',
 ])
 export type CardKind = z.infer<typeof CardKindSchema>
 
@@ -49,6 +51,8 @@ export const CardSchema = z.object({
   mode: ModeSchema.optional(),
   /** Epoch ms of the underlying data; the plugin formats age locally ("3s"). */
   asOf: z.number().optional(),
+  /** How old the data may get before the lens says STALE (default FRESHNESS.staleAfterMs). */
+  staleAfterMs: z.number().int().positive().optional(),
   body: z.array(CardLineSchema).min(1).max(4),
   hint: z.string().optional(),
   actions: z.array(CardActionSchema).max(8).default([]),

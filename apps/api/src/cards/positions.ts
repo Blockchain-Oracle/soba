@@ -1,4 +1,16 @@
-import { APP, type Card, type CardAction, GLYPH, modeLabelFor, PRESETS, RISK, VENUES } from '@soba/core'
+import {
+  APP,
+  type Card,
+  type CardAction,
+  DEFAULT_GLASSES_SETTINGS,
+  FRESHNESS,
+  GLYPH,
+  type Mode,
+  modeLabelFor,
+  type Presets,
+  RISK,
+  VENUES,
+} from '@soba/core'
 import { bar } from '@soba/glass-format'
 import type { AccountSnapshot, Position, VenueAction } from '../venues/types'
 import { formatQty, formatUsd, formatUsdPrice, signedPct, signedUsd } from './numbers'
@@ -27,8 +39,11 @@ export function encodeAction(connectionId: string, action: VenueAction): string 
   }
 }
 
-/** Only preset values decode; anything else (a tampered or stale id) is refused. */
-export function decodeAction(id: string): { connectionId: string; action: VenueAction } | null {
+/** Only the user's preset values decode; anything else (a tampered or stale id) is refused. */
+export function decodeAction(
+  id: string,
+  presets: Presets = DEFAULT_GLASSES_SETTINGS.presets,
+): { connectionId: string; action: VenueAction } | null {
   const parts = id.split('|')
   if (parts.length !== 5) return null
   const [connectionId, kind, instrument, side, raw] = parts as [string, string, string, string, string]
@@ -38,15 +53,15 @@ export function decodeAction(id: string): { connectionId: string; action: VenueA
   const target = { instrument, side } as const
   switch (kind) {
     case 'close':
-      return PRESETS.closePercents.includes(value as 25 | 50 | 100)
+      return presets.closePercents.includes(value)
         ? { connectionId, action: { ...target, kind: 'close', percent: value } }
         : null
     case 'margin':
-      return Math.abs(value) === PRESETS.marginStepUsd
+      return Math.abs(value) === presets.marginStepUsd
         ? { connectionId, action: { ...target, kind: 'margin', deltaUsd: value } }
         : null
     case 'stop':
-      return value === PRESETS.stopDistancePct
+      return value === presets.stopDistancePct
         ? { connectionId, action: { ...target, kind: 'stop', distancePct: value } }
         : null
     case 'clearStop':
@@ -78,68 +93,91 @@ function targetOf(p: Position): { instrument: string; side: Position['side'] } {
   return { instrument: p.instrument, side: p.side }
 }
 
-function positionActions(p: Position): CardAction[] {
-  const actions: CardAction[] = PRESETS.closePercents.map((percent) => {
-    const qty = percent === 100 ? p.size : p.size * (percent / 100)
-    return {
-      id: encodeAction(p.connectionId, { ...targetOf(p), kind: 'close', percent }),
-      label: percent === 100 ? 'Close all' : `Close ${percent}%`,
-      confirm: [
-        {
-          text: `${percent === 100 ? 'Close all of' : `Close ${percent}% of`} ${sideLabel(p)}`,
-          tone: 'bright',
-        },
-        { text: `${formatQty(qty)} ${p.symbol} at market, ~${formatUsdPrice(p.markPrice)}`, tone: 'normal' },
-        { text: where(p), tone: 'dim' },
-      ],
+/**
+ * What an action on a position is called, and its read-back: the same words
+ * whether it came from a preset on the card or from a spoken command.
+ */
+export function venueWords(p: Position, action: VenueAction): Pick<CardAction, 'label' | 'confirm'> {
+  switch (action.kind) {
+    case 'close': {
+      const { percent } = action
+      const qty = percent === 100 ? p.size : p.size * (percent / 100)
+      return {
+        label: percent === 100 ? 'Close all' : `Close ${percent}%`,
+        confirm: [
+          {
+            text: `${percent === 100 ? 'Close all of' : `Close ${percent}% of`} ${sideLabel(p)}`,
+            tone: 'bright',
+          },
+          {
+            text: `${formatQty(qty)} ${p.symbol} at market, ~${formatUsdPrice(p.markPrice)}`,
+            tone: 'normal',
+          },
+          { text: where(p), tone: 'dim' },
+        ],
+      }
     }
-  })
-
-  if (p.marginMode === 'isolated') {
-    for (const delta of [PRESETS.marginStepUsd, -PRESETS.marginStepUsd]) {
-      actions.push({
-        id: encodeAction(p.connectionId, { ...targetOf(p), kind: 'margin', deltaUsd: delta }),
+    case 'margin': {
+      const delta = action.deltaUsd
+      return {
         label: delta > 0 ? `Add $${delta} margin` : `Remove $${-delta} margin`,
         confirm: [
           { text: `${delta > 0 ? 'Add' : 'Remove'} $${Math.abs(delta)} margin`, tone: 'bright' },
           { text: `${sideLabel(p)} ${GLYPH.dot} isolated`, tone: 'normal' },
           { text: where(p), tone: 'dim' },
         ],
-      })
+      }
+    }
+    case 'stop': {
+      const away = action.distancePct / 100
+      const trigger = p.side === 'long' ? p.markPrice * (1 - away) : p.markPrice * (1 + away)
+      return {
+        label: `Set stop ${action.distancePct}% away`,
+        confirm: [
+          { text: `Stop ${sideLabel(p)} at ${formatUsdPrice(trigger)}`, tone: 'bright' },
+          { text: `${action.distancePct}% from mark, closes the whole position`, tone: 'normal' },
+          { text: where(p), tone: 'dim' },
+        ],
+      }
+    }
+    case 'clearStop':
+      return {
+        label: 'Clear stop',
+        confirm: [
+          {
+            text:
+              p.stopPrice === null ? 'Clear the stop' : `Clear the stop at ${formatUsdPrice(p.stopPrice)}`,
+            tone: 'bright',
+          },
+          { text: `${sideLabel(p)} will have no stop`, tone: 'normal' },
+          { text: where(p), tone: 'dim' },
+        ],
+      }
+  }
+}
+
+export function positionActions(p: Position, presets: Presets): CardAction[] {
+  const make = (action: VenueAction): CardAction => ({
+    id: encodeAction(p.connectionId, action),
+    ...venueWords(p, action),
+  })
+  const actions: CardAction[] = presets.closePercents.map((percent) =>
+    make({ ...targetOf(p), kind: 'close', percent }),
+  )
+  if (p.marginMode === 'isolated') {
+    for (const delta of [presets.marginStepUsd, -presets.marginStepUsd]) {
+      actions.push(make({ ...targetOf(p), kind: 'margin', deltaUsd: delta }))
     }
   }
-
-  if (p.stopPrice === null) {
-    const away = PRESETS.stopDistancePct / 100
-    const trigger = p.side === 'long' ? p.markPrice * (1 - away) : p.markPrice * (1 + away)
-    actions.push({
-      id: encodeAction(p.connectionId, {
-        ...targetOf(p),
-        kind: 'stop',
-        distancePct: PRESETS.stopDistancePct,
-      }),
-      label: `Set stop ${PRESETS.stopDistancePct}% away`,
-      confirm: [
-        { text: `Stop ${sideLabel(p)} at ${formatUsdPrice(trigger)}`, tone: 'bright' },
-        { text: `${PRESETS.stopDistancePct}% from mark, closes the whole position`, tone: 'normal' },
-        { text: where(p), tone: 'dim' },
-      ],
-    })
-  } else {
-    actions.push({
-      id: encodeAction(p.connectionId, { ...targetOf(p), kind: 'clearStop' }),
-      label: 'Clear stop',
-      confirm: [
-        { text: `Clear the stop at ${formatUsdPrice(p.stopPrice)}`, tone: 'bright' },
-        { text: `${sideLabel(p)} will have no stop`, tone: 'normal' },
-        { text: where(p), tone: 'dim' },
-      ],
-    })
-  }
+  actions.push(
+    p.stopPrice === null
+      ? make({ ...targetOf(p), kind: 'stop', distancePct: presets.stopDistancePct })
+      : make({ ...targetOf(p), kind: 'clearStop' }),
+  )
   return actions
 }
 
-export function positionCard(p: Position): Card {
+export function positionCard(p: Position, presets: Presets = DEFAULT_GLASSES_SETTINGS.presets): Card {
   const lines: Card['body'] = [
     { text: `${sideLabel(p)}  ${signedPct(p.returnOnMargin * 100)}`, tone: 'bright' },
     {
@@ -161,7 +199,7 @@ export function positionCard(p: Position): Card {
     mode: p.mode,
     asOf: p.asOf,
     body: lines,
-    actions: positionActions(p),
+    actions: positionActions(p, presets),
   }
 }
 
@@ -177,19 +215,28 @@ export function liveSessionCard(input: {
   firstName: string
   snapshots: AccountSnapshot[]
   connectedApps: number
+  /** The mode the user is viewing (badge on the card). */
+  mode?: Mode
 }): Card {
   const positions = input.snapshots.flatMap((s) => s.positions).sort(byUrgency)
-  const total = positions.reduce((sum, p) => sum + p.unrealizedPnlUsd, 0)
+  const predictions = input.snapshots.flatMap((s) => s.predictions ?? [])
+  const total =
+    positions.reduce((sum, p) => sum + p.unrealizedPnlUsd, 0) +
+    predictions.reduce((sum, p) => sum + p.pnlUsd, 0)
+  const open = positions.length + predictions.length
   const modes = new Set(input.snapshots.map((s) => s.mode))
-  const asOf = input.snapshots.length ? Math.min(...input.snapshots.map((s) => s.asOf)) : undefined
+  // The session is as fresh as its streamed data; polled wallets only count when they are all there is.
+  const streamed = input.snapshots.filter((s) => VENUES[s.venue].kind !== 'wallet')
+  const timed = streamed.length ? streamed : input.snapshots
+  const asOf = timed.length ? Math.min(...timed.map((s) => s.asOf)) : undefined
   const top = positions[0]
 
   const body: Card['body'] = []
-  if (positions.length === 0) {
+  if (open === 0) {
     body.push({ text: 'No open positions', tone: 'bright' })
   } else {
     body.push({
-      text: `${signedUsd(total)} open ${GLYPH.dot} ${positions.length} position${positions.length === 1 ? '' : 's'}`,
+      text: `${signedUsd(total)} open ${GLYPH.dot} ${open} position${open === 1 ? '' : 's'}`,
       tone: 'bright',
     })
   }
@@ -199,7 +246,12 @@ export function liveSessionCard(input: {
       tone: top.liquidationDistancePct < RISK.urgentLiqDistancePct ? 'bright' : 'normal',
     })
   } else {
-    body.push({ text: 'Nothing urgent', tone: 'normal' })
+    const won = predictions.filter((p) => p.redeemable)
+    body.push(
+      won.length
+        ? { text: `${won.length} market${won.length === 1 ? '' : 's'} won, ready to redeem`, tone: 'normal' }
+        : { text: 'Nothing urgent', tone: 'normal' },
+    )
   }
   const apps = `${input.connectedApps} app${input.connectedApps === 1 ? '' : 's'}`
   const values = input.snapshots.map((s) => s.accountValueUsd).filter((v): v is number => v !== null)
@@ -214,8 +266,9 @@ export function liveSessionCard(input: {
     id: 'session',
     kind: 'session',
     title: APP.name,
-    mode: modes.size === 1 ? [...modes][0] : undefined,
+    mode: input.mode ?? (modes.size === 1 ? [...modes][0] : undefined),
     asOf,
+    staleAfterMs: streamed.length ? undefined : FRESHNESS.polledStaleAfterMs,
     body,
     actions: [],
   }

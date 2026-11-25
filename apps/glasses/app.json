@@ -13,7 +13,11 @@
     },
     {
       "name": "g2-microphone",
-      "desc": "Hold to talk: your short voice command is turned into an order ticket you confirm with a tap."
+      "desc": "Hold the temple to speak a command or ask about your trades. Audio is used only while you hold it."
+    },
+    {
+      "name": "phone-microphone",
+      "desc": "Speak commands through your phone instead, if you pick the phone mic in Soba's settings."
     }
   ],
   "supported_languages": ["en"]

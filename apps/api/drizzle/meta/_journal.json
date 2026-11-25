@@ -15,6 +15,48 @@
       "when": 1795453503816,
       "tag": "0001_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795521646117,
+      "tag": "0002_portfolio",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795523269542,
+      "tag": "0003_wallets_glasses",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795534879913,
+      "tag": "0004_wallets_contacts",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795545814000,
+      "tag": "0005_alerts_watchlist",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795549074077,
+      "tag": "0006_telegram_calls",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795599211868,
+      "tag": "0007_drop_ibkr",
+      "breakpoints": true
     }
   ]
 }

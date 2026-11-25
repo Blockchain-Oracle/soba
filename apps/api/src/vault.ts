@@ -79,3 +79,28 @@ export async function readSecret(userId: string, id: string): Promise<string> {
 export async function deleteSecret(id: string): Promise<void> {
   await db.delete(vaultSecret).where(eq(vaultSecret.id, id))
 }
+
+/**
+ * Seal a small value that lives outside `vault_secret` (wallet protocol session
+ * state). AES-256-GCM under the master key, bound to `label` (AAD), packed as
+ * `v1.iv.tag.ciphertext`: a value copied under another label fails to open.
+ */
+export function sealValue(label: string, plaintext: string): string {
+  const sealed = seal(masterKey(), Buffer.from(plaintext, 'utf8'), Buffer.from(label))
+  const parts = [sealed.iv, sealed.tag, sealed.ciphertext].map((part) => part.toString('base64'))
+  return [KEK_VERSION, ...parts].join('.')
+}
+
+export function openValue(label: string, packed: string): string {
+  const [version, iv, tag, ciphertext] = packed.split('.')
+  if (version !== KEK_VERSION || !iv || !tag || !ciphertext) {
+    throw new Error('Unknown sealed value format')
+  }
+  return open(
+    masterKey(),
+    Buffer.from(iv, 'base64'),
+    Buffer.from(ciphertext, 'base64'),
+    Buffer.from(tag, 'base64'),
+    Buffer.from(label),
+  ).toString('utf8')
+}

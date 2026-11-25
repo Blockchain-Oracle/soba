@@ -1,11 +1,12 @@
 import type { Mode } from '@soba/core'
 import { type Exchange, NetworkError } from 'ccxt'
-import type { AccountSnapshot, VenueWatch } from '../types'
+import type { Fill, VenueWatch, WatchEvents } from '../types'
 import { fetchAccountValue, fetchNativePositions, fetchStops } from './account'
 import { executeCex } from './actions'
 import { type CexCredentials, type CexVenue, type OkxRegion, userClient } from './exchange'
 import { markFeed } from './marks'
 import { fromCcxt, type NativePosition, positionKey, type StopInfo, toPosition } from './normalize'
+import { openCex, perpSymbol } from './open'
 
 /** Full REST re-read: catches anything a stream missed and refreshes stops and equity. */
 const RECONCILE_MS = 20_000
@@ -19,11 +20,11 @@ const MAX_BACKOFF_MS = 30_000
  *  4. A REST reconcile every 20 s, and right after every action.
  */
 export function watchCex(
-  conn: { id: string; venue: CexVenue; mode: Mode; okxRegion?: OkxRegion },
+  conn: { id: string; venue: CexVenue; mode: Mode; okxRegion?: OkxRegion; hedgeMode?: boolean },
   creds: CexCredentials,
-  onSnapshot: (snapshot: AccountSnapshot) => void,
-  onError: (message: string) => void,
+  events: WatchEvents,
 ): VenueWatch {
+  const { onSnapshot, onError } = events
   const positions = new Map<string, NativePosition>()
   let stops: StopInfo[] = []
   let account: { valueUsd: number | null; freeUsd: number | null } = { valueUsd: null, freeUsd: null }
@@ -130,12 +131,54 @@ export function watchCex(
     }
   }
 
+  /**
+   * Fills from anywhere (the exchange's app, a bot, Sōba), as they happen.
+   * Not every exchange streams these in every mode; then Activity shows Sōba's
+   * own orders only, and nothing else is affected.
+   */
+  const streamFills = async (onFill: (fill: Fill) => void) => {
+    const seen = new Set<string>()
+    let backoff = 1_000
+    while (!stopped && exchange) {
+      try {
+        const trades = await exchange.watchMyTrades()
+        backoff = 1_000
+        for (const trade of trades) {
+          const id = trade.id ?? `${trade.order}:${trade.timestamp}`
+          if (seen.has(id) || !trade.symbol || !trade.amount || !trade.price) continue
+          seen.add(id)
+          const market = exchange.markets?.[trade.symbol]
+          onFill({
+            connectionId: conn.id,
+            orderId: trade.order ?? null,
+            fillId: id,
+            market: market?.base ?? trade.symbol,
+            side: trade.side === 'sell' ? 'sell' : 'buy',
+            size: trade.amount,
+            price: trade.price,
+            valueUsd: trade.cost ?? trade.amount * trade.price,
+            at: trade.timestamp ?? Date.now(),
+          })
+        }
+      } catch (error) {
+        if (stopped) return
+        if (/not supported|NotSupported/i.test(String(error))) {
+          console.warn(`[cex] ${conn.venue} ${conn.mode}: no fill stream (${describe(error)})`)
+          return
+        }
+        await new Promise((resolve) => setTimeout(resolve, backoff))
+        backoff = Math.min(backoff * 2, MAX_BACKOFF_MS)
+      }
+    }
+  }
+
   void (async () => {
     try {
       exchange = await userClient(conn.venue, conn.mode, creds, conn.okxRegion)
       if (stopped) return
       await reconcile()
       void streamPositions()
+      if (events.onFill) void streamFills(events.onFill)
     } catch (error) {
       onError(describe(error))
     }
@@ -157,6 +200,22 @@ export function watchCex(
       const native = positions.get(positionKey(action.instrument, action.side))
       if (!native) return { ok: false, headline: 'Position not found', detail: 'It may have closed' }
       return executeCex({ venue: conn.venue, exchange, action, native, position, stops })
+    },
+    open: async (order) => {
+      if (!exchange || !ready)
+        return { ok: false, headline: 'Still connecting', detail: 'Try again in a moment' }
+      const result = await openCex({
+        venue: conn.venue,
+        exchange,
+        hedgeMode: conn.hedgeMode === true,
+        order,
+      })
+      if (result.ok) void reconcile()
+      return result
+    },
+    lists: (symbol) => {
+      if (!exchange?.markets) return undefined
+      return Boolean(exchange.markets[perpSymbol(symbol)])
     },
   }
 }

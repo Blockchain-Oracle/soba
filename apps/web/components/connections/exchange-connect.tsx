@@ -1,12 +1,12 @@
 'use client'
 
-import { type Mode, modeLabelFor, VENUES } from '@soba/core'
+import { type Mode, VENUES } from '@soba/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ClipboardPaste, ExternalLink, X } from 'lucide-react'
 import Link from 'next/link'
 import { type ReactNode, useId, useState } from 'react'
 import { type ReportLine, SafetyReceipt } from '@/components/connections/connect-panel'
-import { CommandButton, pillClasses } from '@/components/ui/command-button'
+import { buttonClasses, CommandButton } from '@/components/ui/command-button'
 import { CopyButton } from '@/components/ui/copy-button'
 import { Input } from '@/components/ui/input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -14,6 +14,7 @@ import { Stepper, StepperIndicator, StepperItem, StepperSeparator } from '@/comp
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError, api } from '@/lib/api'
 import { EXCHANGE_GUIDES, type ExchangeVenue, type GuideStep } from '@/lib/exchange-guides'
+import { ROUTES } from '@/lib/routes'
 
 interface ConnectResult {
   ok: true
@@ -28,10 +29,18 @@ interface ConnectResult {
  * exchange's rules), paste. The server asks the exchange what the key can do and
  * refuses any key that could withdraw or move funds, then shows what it found.
  */
-export function ExchangeConnect({ venue, onDone }: { venue: ExchangeVenue; onDone: () => void }) {
+export function ExchangeConnect({
+  venue,
+  onDone,
+  presetMode,
+}: {
+  venue: ExchangeVenue
+  onDone: () => void
+  presetMode?: Mode
+}) {
   const info = VENUES[venue]
   const guide = EXCHANGE_GUIDES[venue]
-  const [mode, setMode] = useState<Mode>(info.test.available ? 'test' : 'live')
+  const [mode, setMode] = useState<Mode>(presetMode ?? (info.test.available ? 'test' : 'live'))
   const [apiKey, setApiKey] = useState('')
   const [secret, setSecret] = useState('')
   const [passphrase, setPassphrase] = useState('')
@@ -74,21 +83,21 @@ export function ExchangeConnect({ venue, onDone }: { venue: ExchangeVenue; onDon
       if (!text) setPasteError('Your clipboard is empty. Copy the key on the exchange first.')
       else set(text)
     } catch {
-      setPasteError('Your browser blocked reading the clipboard. Long-press the box and paste instead.')
+      setPasteError('Your browser blocked reading the clipboard. Paste into the box instead.')
     }
   }
 
   if (connect.data) {
     return (
       <SafetyReceipt
-        title={`${info.name} ${modeLabelFor(venue, mode)} connected`}
+        title={`${info.name} ${mode === 'test' ? 'Practice' : 'Live'} connected`}
         accountRef={connect.data.accountRef}
         report={connect.data.report}
         actions={
           <>
             <CommandButton onClick={onDone}>Done</CommandButton>
-            <Link href="/app" className={pillClasses('secondary')}>
-              See it on your lens
+            <Link href={ROUTES.app} className={buttonClasses('secondary')}>
+              See it on Home
             </Link>
           </>
         }
@@ -159,7 +168,7 @@ export function ExchangeConnect({ venue, onDone }: { venue: ExchangeVenue; onDon
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-3">
-        {info.test.available ? (
+        {info.test.available && !presetMode ? (
           <SegmentedControl
             label="Account type"
             size="md"
@@ -169,13 +178,17 @@ export function ExchangeConnect({ venue, onDone }: { venue: ExchangeVenue; onDon
               connect.reset()
             }}
             options={[
-              { value: 'test', label: `Test · ${info.test.label}` },
+              { value: 'test', label: `Practice · ${info.test.label}` },
               { value: 'live', label: 'Live' },
             ]}
           />
         ) : (
-          <span className="eyebrow self-start border border-edge px-3 py-2 text-headline">
-            Live · read-only
+          <span className="self-start rounded-[8px] bg-control px-2.5 py-1 text-[13px] font-medium text-headline">
+            {mode === 'test'
+              ? `Practice · ${info.test.label}`
+              : info.test.available
+                ? 'Live'
+                : 'Live · read-only'}
           </span>
         )}
         <p className="text-[14px] text-caption">{mode === 'test' ? info.test.note : g.liveNote}</p>
@@ -189,13 +202,13 @@ export function ExchangeConnect({ venue, onDone }: { venue: ExchangeVenue; onDon
             className="relative items-start not-last:flex-1"
           >
             <div className="flex w-full items-start gap-4 pb-8">
-              <StepperIndicator className="size-7 shrink-0 bg-band font-mono text-[12px] text-headline" />
+              <StepperIndicator className="size-7 shrink-0 bg-control text-[12px] font-semibold text-headline" />
               <div className="flex min-w-0 flex-1 flex-col gap-3">
                 {step ? (
                   <GuideStepBody step={step} ips={ips} ipsPending={egress.isPending} venueName={info.name} />
                 ) : (
                   <>
-                    <p className="text-[17px] tracking-[-0.02em] text-headline">Paste it here</p>
+                    <p className="text-[17px] tracking-[-0.02em] text-headline">Paste your key</p>
                     {fields}
                   </>
                 )}
@@ -218,7 +231,7 @@ export function ExchangeConnect({ venue, onDone }: { venue: ExchangeVenue; onDon
 
       <p className="border-t border-edge pt-5 text-[13px] text-caption">
         Sōba asks {info.name} what the key can do before saving it, and refuses any key that can withdraw or
-        move funds. Keys are encrypted at rest and destroyed the moment you disconnect.
+        move money. Keys are encrypted and deleted when you disconnect.
       </p>
     </div>
   )
@@ -243,7 +256,7 @@ function GuideStepBody({
           <p className="mt-1 text-[14px] text-caption">{step.detail}</p>
         </div>
         {step.kind === 'open' && (
-          <a href={step.url} target="_blank" rel="noreferrer" className={pillClasses('secondary', 'sm')}>
+          <a href={step.url} target="_blank" rel="noreferrer" className={buttonClasses('secondary', 'sm')}>
             {step.linkLabel ?? 'Open'} <ExternalLink aria-hidden className="size-3.5" />
             <span className="sr-only">(opens {venueName} in a new tab)</span>
           </a>
@@ -252,7 +265,7 @@ function GuideStepBody({
       {step.kind === 'permissions' && (
         <div className="grid gap-4 border border-edge bg-panel p-4 sm:grid-cols-2">
           <div className="flex flex-col gap-2">
-            <p className="eyebrow">Turn on</p>
+            <p className="text-[13px] font-medium text-caption">Turn on</p>
             <ul className="flex flex-col gap-1.5">
               {step.on.map((label) => (
                 <li key={label} className="flex items-start gap-2 text-[14px] text-body">
@@ -263,7 +276,7 @@ function GuideStepBody({
             </ul>
           </div>
           <div className="flex flex-col gap-2">
-            <p className="eyebrow">Leave off</p>
+            <p className="text-[13px] font-medium text-caption">Leave off</p>
             <ul className="flex flex-col gap-1.5">
               {step.off.map((label) => (
                 <li key={label} className="flex items-start gap-2 text-[14px] text-caption">
@@ -278,7 +291,11 @@ function GuideStepBody({
       {step.kind === 'ip' && (
         <div className="flex items-center justify-between gap-3 border border-edge bg-panel py-2 pr-2 pl-4">
           <code className="truncate font-mono text-[15px] text-headline">
-            {ipsPending ? 'Finding Sōba’s address…' : ips.length ? ips.join(', ') : 'Unavailable'}
+            {ipsPending
+              ? 'Finding Sōba’s address…'
+              : ips.length
+                ? ips.join(', ')
+                : 'Couldn’t load Sōba’s address. Reload the page.'}
           </code>
           {ips.length > 0 && (
             <CopyButton text={ips.join(',')} variant="outline" size="sm" label="Copy" copiedLabel="Copied" />
@@ -303,13 +320,13 @@ function Field({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-3">
-        <label htmlFor={id} className="eyebrow">
+        <label htmlFor={id} className="text-[13px] font-medium text-caption">
           {label}
         </label>
         <button
           type="button"
           onClick={onPaste}
-          className="flex items-center gap-1.5 rounded-[4px] text-[13px] text-caption transition-colors hover:text-headline"
+          className="touch-target flex items-center gap-1.5 rounded-[4px] text-[13px] text-caption transition-colors hover:text-headline"
         >
           <ClipboardPaste aria-hidden className="size-3.5" /> Paste
         </button>

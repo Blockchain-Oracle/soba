@@ -1,6 +1,6 @@
 'use client'
 
-import { deviceAuthorizationClient, emailOTPClient } from 'better-auth/client/plugins'
+import { deviceAuthorizationClient, emailOTPClient, siweClient } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
 import { API_ORIGIN } from './config'
 
@@ -12,5 +12,5 @@ import { API_ORIGIN } from './config'
 export const authClient = createAuthClient({
   baseURL: API_ORIGIN,
   fetchOptions: { credentials: 'include' },
-  plugins: [emailOTPClient(), deviceAuthorizationClient()],
+  plugins: [emailOTPClient(), deviceAuthorizationClient(), siweClient()],
 })

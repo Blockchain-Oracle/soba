@@ -1,7 +1,7 @@
 import { MenuContainerProperty, MenuItemProperty, TextContainerProperty } from '@evenrealities/even_hub_sdk'
 import { getTextWidth, pxTruncate } from '@evenrealities/pretext'
 import { BRIGHTNESS, DISPLAY, type GlassView, MENU_ITEMS, type Tone } from '@soba/core'
-import type { FitFn } from '@soba/glass-format'
+import type { FitFn, WrapFn } from '@soba/glass-format'
 
 /**
  * Fixed frame for every screen: a header line (title · mode on the left, age
@@ -68,6 +68,24 @@ export const fitForGlasses: FitFn = (text, slot) => {
   if (!text) return text
   const width = slot === 'header' ? SLOTS.headerLeft.width : DISPLAY.width
   return pxTruncate(text, inner(width))
+}
+
+/** Word-wraps to the lens width with the real font metrics (the voice caption). */
+export const wrapForGlasses: WrapFn = (text) => {
+  const max = inner(DISPLAY.width)
+  const lines: string[] = []
+  let line = ''
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const next = line ? `${line} ${word}` : word
+    if (line && getTextWidth(next) > max) {
+      lines.push(line)
+      line = pxTruncate(word, max)
+    } else {
+      line = getTextWidth(next) > max ? pxTruncate(next, max) : next
+    }
+  }
+  if (line) lines.push(line)
+  return lines
 }
 
 export interface SlotContent {

@@ -4,6 +4,8 @@ import { type AccountSnapshot, liquidationDistancePct, type Position } from '../
 /** The fields we read from Hyperliquid's clearinghouseState (REST or WebSocket). */
 export interface ClearinghouseLike {
   marginSummary: { accountValue: string }
+  /** Perp USDC that could be withdrawn now. */
+  withdrawable?: string
   assetPositions: {
     position: {
       coin: string

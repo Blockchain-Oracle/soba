@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 /**
  * Environment contract for the API. Values that later stages need (exchange
- * vault key, Claude, ElevenLabs, Reown, Polymarket builder) are added here as
+ * vault key, OpenAI, ElevenLabs, Reown, Polymarket builder) are added here as
  * their stage lands; nothing reads process.env directly.
  */
 const optional = z
@@ -26,9 +26,18 @@ const EnvSchema = z.object({
   COOKIE_DOMAIN: optional,
   /** The Sōba Telegram bot (@soba1_bot), from @BotFather. Calls, receipts and account linking. */
   TELEGRAM_BOT_TOKEN: optional,
+  /** Production: the bot gets updates by webhook at /api/telegram/webhook with this secret. Unset: long polling (development). */
+  TELEGRAM_WEBHOOK_SECRET: optional,
+  /** OpenAI reads Telegram trading calls into tickets, and spoken commands into questions, actions and alerts. */
+  OPENAI_API_KEY: optional,
+  /** ElevenLabs realtime speech-to-text: hold to talk on the glasses. Without it, voice is off. */
+  ELEVENLABS_API_KEY: optional,
   /** Log In With Telegram (OIDC), from @BotFather → Bot Settings → Login Widget. */
   TELEGRAM_OIDC_CLIENT_ID: optional,
   TELEGRAM_OIDC_CLIENT_SECRET: optional,
+  /** Sign in with Google (Google Cloud console → Credentials → OAuth client, type Web). */
+  GOOGLE_CLIENT_ID: optional,
+  GOOGLE_CLIENT_SECRET: optional,
   /** Email codes. Without a provider key, codes are printed to the server log (development only). */
   RESEND_API_KEY: optional,
   EMAIL_FROM: z.string().default('Sōba <sign-in@usesoba.xyz>'),
@@ -37,6 +46,57 @@ const EnvSchema = z.object({
    * they can lock exchange keys to Sōba. If unset it is detected at runtime.
    */
   EGRESS_IPS: optional,
+  /**
+   * Polymarket Builder credentials (polymarket.com → Settings → Builders). They
+   * sign Relayer calls such as authorising a user's session key; without them
+   * Polymarket connections are read-only. The builder code attributes orders.
+   */
+  POLYMARKET_BUILDER_API_KEY: optional,
+  POLYMARKET_BUILDER_SECRET: optional,
+  POLYMARKET_BUILDER_PASSPHRASE: optional,
+  POLYMARKET_BUILDER_CODE: optional,
+  /**
+   * The public WalletConnect project id (dashboard.reown.com), the same one the
+   * website uses. The server holds Trust Wallet sessions with it; without it
+   * Trust can't be connected.
+   */
+  REOWN_PROJECT_ID: optional,
+  /**
+   * Nansen (docs.nansen.ai): profit and loss on EVM wallets, a market card per
+   * coin, and alerts when money moves in or out of a connected wallet. Without
+   * it those are off.
+   */
+  NANSEN_API_KEY: optional,
+  /** Signs Nansen's webhook deliveries (HMAC-SHA256 in X-Nansen-Signature); 16–512 characters. */
+  NANSEN_WEBHOOK_SECRET: optional,
+  /**
+   * The public https origin Nansen posts wallet alerts to (<origin>/api/nansen-webhook).
+   * Defaults to API_ORIGIN when that is https; local development uses a tunnel.
+   */
+  NANSEN_WEBHOOK_ORIGIN: optional,
+  /** Optional free toncenter key: lifts TON reads from 1 to 10 a second. */
+  TONCENTER_API_KEY: optional,
+  /**
+   * Where TON wallets read Sōba's name and icon. Defaults to the website's own
+   * /tonconnect-manifest.json; a phone can't reach localhost, so local tests
+   * with a real wallet point this at a public copy.
+   */
+  TONCONNECT_MANIFEST_URL: optional,
+  /**
+   * The public demo's read-only accounts (public addresses, not secrets). Empty
+   * turns that app off in the demo. Defaults: accounts verified 2026-11-24 to
+   * hold open positions, with history.
+   */
+  DEMO_HYPERLIQUID: z
+    .string()
+    .regex(/^(0x[a-fA-F0-9]{40})?$/)
+    .default('0xfb1898bb5955fdd11704e397104c6a0e0725eb17')
+    .transform((v) => v.toLowerCase()),
+  DEMO_POLYMARKET: z
+    .string()
+    .regex(/^(0x[a-fA-F0-9]{40})?$/)
+    .default('0x3a8aa345d5db7ec5138298c8c4f4540259be7699')
+    .transform((v) => v.toLowerCase()),
   /** 32 random bytes, base64. Wraps every user secret. Production: Coolify secret, never in the repo. */
   VAULT_MASTER_KEY: z.string().default('ZGV2LW9ubHktdmF1bHQta2V5LWRvLW5vdC11c2UtISE='),
 })

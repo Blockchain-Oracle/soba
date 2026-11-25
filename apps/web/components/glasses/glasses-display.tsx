@@ -8,6 +8,7 @@ import type { StagePose } from '@/components/glasses/glasses-stage'
 import { Lens } from '@/components/lens/lens'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useAfterIdle } from '@/lib/use-after-idle'
+import { useAfterInteraction } from '@/lib/use-after-interaction'
 import { usePrefersReducedMotion } from '@/lib/use-media-query'
 import { useWebGL } from '@/lib/use-webgl'
 import { cn } from '@/lib/utils'
@@ -38,6 +39,7 @@ export function GlassesDisplay({
   stageClassName = 'aspect-[16/10] sm:aspect-[16/11]',
   captionClassName,
   className,
+  waitForInteraction = false,
 }: {
   view: GlassView | null
   empty?: string[]
@@ -51,11 +53,18 @@ export function GlassesDisplay({
   stageClassName?: string
   captionClassName?: string
   className?: string
+  /**
+   * Show the flat lens until the visitor first moves, touches or scrolls, then
+   * bring in the 3D glasses (used on the landing page, where nobody has asked
+   * for anything yet and the 3D code is the heaviest thing on it).
+   */
+  waitForInteraction?: boolean
 }) {
   const webgl = useWebGL()
   const reduced = usePrefersReducedMotion()
   const [mode, setMode] = useState<'3d' | 'flat'>('3d')
   const idle = useAfterIdle()
+  const interacted = useAfterInteraction()
   const stage = useRef<HTMLDivElement>(null)
   const onScreen = useInView(stage)
   const can3d = webgl !== false && !reduced
@@ -90,9 +99,14 @@ export function GlassesDisplay({
           stageClassName,
         )}
       >
-        {webgl && idle ? (
+        {webgl && idle && (interacted || !waitForInteraction) ? (
           <div className="absolute inset-0 animate-in fade-in duration-700">
             <GlassesStage view={view} empty={empty} pose={pose} shake={shake} active={onScreen} />
+          </div>
+        ) : waitForInteraction && view ? (
+          // Until the visitor moves: the same live text on the flat lens.
+          <div className="absolute inset-0 flex items-center justify-center px-[14%]">
+            <Lens view={view} bare className="w-full max-w-[560px]" />
           </div>
         ) : (
           <StageShade />
@@ -104,12 +118,14 @@ export function GlassesDisplay({
         />
       </div>
       {badge && (
-        <p className="eyebrow pointer-events-none absolute top-3 left-3 flex items-center gap-2 text-phosphor">
+        <p className="pointer-events-none absolute top-3 left-3 flex items-center gap-2 text-[13px] font-medium text-lens">
           {badge}
         </p>
       )}
       {label && (
-        <figcaption className={cn('eyebrow flex items-center gap-2', captionClassName)}>{label}</figcaption>
+        <figcaption className={cn('flex items-center gap-2 text-[13px] text-caption', captionClassName)}>
+          {label}
+        </figcaption>
       )}
     </figure>
   )

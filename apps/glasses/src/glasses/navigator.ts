@@ -1,5 +1,12 @@
 import { type Card, type Gesture, GLASSES_TIMING, type GlassView } from '@soba/core'
-import { actionsView, cardView, confirmView, sendingView, type ViewContext } from '@soba/glass-format'
+import {
+  actionsView,
+  cardView,
+  confirmView,
+  sendingView,
+  type ViewContext,
+  voiceView,
+} from '@soba/glass-format'
 
 /**
  * Navigation runs entirely on the plugin so it feels instant: swiping,
@@ -8,15 +15,17 @@ import { actionsView, cardView, confirmView, sendingView, type ViewContext } fro
  * before the server answers.
  *
  * Gestures: swipe = next/previous · tap = open/confirm · double-tap = back
- * (exit on the session card) · long-press is reserved for voice.
+ * (exit on the session card) · hold = talk. While talking the voice screen
+ * owns the lens; an alert that fires meanwhile waits until it's done.
  */
 
 type Mode =
   | { k: 'browse' }
   | { k: 'actions'; selected: number }
-  | { k: 'confirm'; actionId: string; from: 'actions' | 'browse' }
+  | { k: 'confirm'; actionId: string; from: 'actions' | 'browse' | 'voice' }
   | { k: 'sending'; actionId: string; requestId: string }
   | { k: 'receipt'; card: Card; until: number }
+  | { k: 'voice'; phase: 'listening' | 'thinking'; text: string; how: 'hold' | 'tap' }
 
 export interface NavigatorEffects {
   act: (cardId: string, actionId: string, requestId: string) => void
@@ -28,6 +37,8 @@ export class Navigator {
   private deck: Card[] = []
   private index = 0
   private interrupt: Card | null = null
+  /** An alert that arrived while talking or sending: shown once the lens is free. */
+  private held: Card | null = null
   private mode: Mode = { k: 'browse' }
   private receiptTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -36,6 +47,11 @@ export class Navigator {
   /** The card the user is looking at: an interrupt (alert, call) sits on top of the deck. */
   private get focus(): Card | undefined {
     return this.interrupt ?? this.deck[this.index]
+  }
+
+  /** True once any deck (live or cached) has been shown. */
+  hasDeck(): boolean {
+    return this.deck.length > 0
   }
 
   setDeck(cards: Card[]): void {
@@ -52,11 +68,64 @@ export class Navigator {
     this.effects.changed()
   }
 
-  showInterrupt(card: Card): void {
-    if (this.mode.k === 'sending') return
+  /**
+   * Something over the deck. `open` goes straight to that action's read-back (a
+   * spoken trade); `voice` marks the card that ends a spoken command.
+   */
+  showInterrupt(card: Card, opts: { open?: string; voice?: boolean } = {}): void {
+    if (opts.voice) {
+      // The wearer cancelled that command already: its late answer is dropped.
+      if (this.mode.k !== 'voice') return
+    } else if (this.mode.k === 'voice' || this.mode.k === 'sending') {
+      this.held = card
+      return
+    }
     this.interrupt = card
-    this.mode = { k: 'browse' }
+    const open = opts.open
+    this.mode =
+      open && card.actions.some((a) => a.id === open)
+        ? { k: 'confirm', actionId: open, from: opts.voice ? 'voice' : 'browse' }
+        : { k: 'browse' }
     this.effects.changed()
+  }
+
+  /** The mic opened: the lens shows "Listening…" before the server says a word. */
+  voiceStart(how: 'hold' | 'tap'): void {
+    this.mode = { k: 'voice', phase: 'listening', text: '', how }
+    this.effects.changed()
+  }
+
+  /** The words so far, or "working it out" once the mic closed. */
+  voiceHeard(phase: 'listening' | 'thinking', text?: string): void {
+    if (this.mode.k !== 'voice') return
+    // Once thinking, a late "listening" caption doesn't send it back.
+    const next = this.mode.phase === 'thinking' ? 'thinking' : phase
+    this.mode = { ...this.mode, phase: next, text: text ?? this.mode.text }
+    this.effects.changed()
+  }
+
+  /** Cancelled, or the server ended it without a card: back to the deck. */
+  voiceEnd(): void {
+    if (this.mode.k !== 'voice') return
+    this.mode = { k: 'browse' }
+    this.releaseHeld()
+    this.effects.changed()
+  }
+
+  get inVoice(): boolean {
+    return this.mode.k === 'voice'
+  }
+
+  /** Can a spoken command start now? Not while an action is being sent. */
+  get canTalk(): boolean {
+    return this.mode.k !== 'sending' && this.mode.k !== 'voice'
+  }
+
+  private releaseHeld(): void {
+    if (this.held && !this.interrupt) {
+      this.interrupt = this.held
+      this.held = null
+    }
   }
 
   /** Server finished an action: show its receipt, then return to browsing. */
@@ -68,6 +137,7 @@ export class Navigator {
     this.receiptTimer = setTimeout(() => {
       if (this.mode.k === 'receipt') {
         this.mode = { k: 'browse' }
+        this.releaseHeld()
         this.effects.changed()
       }
     }, GLASSES_TIMING.receiptHoldMs)
@@ -106,10 +176,12 @@ export class Navigator {
         this.confirm(gesture, focus, this.mode)
         return
       case 'sending':
+      case 'voice':
         return
       case 'receipt':
         if (gesture === 'tap' || gesture === 'double') {
           this.mode = { k: 'browse' }
+          this.releaseHeld()
           this.effects.changed()
         }
         return
@@ -138,6 +210,7 @@ export class Navigator {
     if (gesture === 'double') {
       if (this.interrupt) {
         this.interrupt = null
+        this.releaseHeld()
       } else if (this.index !== 0) {
         this.index = 0
       } else {
@@ -172,6 +245,14 @@ export class Navigator {
       return
     }
     if (gesture === 'double') {
+      if (mode.from === 'voice') {
+        // A spoken trade that isn't wanted goes away entirely.
+        this.interrupt = null
+        this.mode = { k: 'browse' }
+        this.releaseHeld()
+        this.effects.changed()
+        return
+      }
       const selected = Math.max(
         0,
         focus.actions.findIndex((a) => a.id === mode.actionId),
@@ -183,6 +264,9 @@ export class Navigator {
 
   /** The screen for the current state. */
   view(ctx: ViewContext): GlassView | null {
+    if (this.mode.k === 'voice') {
+      return voiceView({ phase: this.mode.phase, text: this.mode.text, how: this.mode.how }, ctx)
+    }
     const focus = this.focus
     if (!focus) return null
     switch (this.mode.k) {
@@ -204,6 +288,7 @@ export class Navigator {
       case 'receipt':
         return cardView(this.mode.card, ctx)
     }
+    return cardView(focus, ctx)
   }
 
   /** True while the action pipeline owns the screen (no stray swipes). */

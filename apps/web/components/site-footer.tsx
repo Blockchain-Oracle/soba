@@ -3,37 +3,32 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { Logo } from '@/components/brand/logo'
+import { NansenCredit } from '@/components/nansen-credit'
 import { API_ORIGIN } from '@/lib/config'
+import { LANDING_SECTIONS, ROUTES } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 
 const COLUMNS = [
   {
     title: 'Sōba',
-    links: [
-      { label: 'Link glasses', href: '/link' },
-      { label: 'Your glasses', href: '/app' },
-      { label: 'Connections', href: '/app/connections' },
-      { label: 'Activity', href: '/app/activity' },
-    ],
+    links: [{ label: 'Live demo', href: ROUTES.demo }, ...LANDING_SECTIONS],
   },
   {
-    title: 'Learn',
+    title: 'Your account',
     links: [
-      { label: 'How it works', href: '/#how' },
-      { label: 'Safety', href: '/#safety' },
-      { label: 'Supported apps', href: '/#apps' },
+      { label: 'Sign in', href: ROUTES.signIn },
+      { label: 'Link glasses', href: ROUTES.link },
+      { label: 'Your apps', href: ROUTES.apps },
+      { label: 'Activity', href: ROUTES.activity },
     ],
   },
   {
     title: 'Elsewhere',
-    links: [
-      { label: 'Telegram bot', href: 'https://t.me/soba1_bot' },
-      { label: 'Even Realities G2', href: 'https://www.evenrealities.com' },
-    ],
+    links: [{ label: 'Even Realities G2', href: 'https://www.evenrealities.com' }],
   },
 ]
 
-/** Dense black footer with a live status lamp (it really pings the API). */
+/** Directory footer (Kraken recipe): white link columns, then a quieter band with status and legal. */
 export function SiteFooter() {
   const [online, setOnline] = useState<boolean | null>(null)
 
@@ -52,47 +47,53 @@ export function SiteFooter() {
   }, [])
 
   return (
-    <footer className="border-t border-edge bg-canvas">
-      <div className="mx-auto grid max-w-[1856px] gap-14 px-5 py-16 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] md:px-8 md:py-20">
-        <div className="flex max-w-[320px] flex-col gap-4">
+    <footer className="bg-panel">
+      <div className="mx-auto grid max-w-[1284px] gap-10 px-4 pt-10 pb-12 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+        <div className="flex max-w-[320px] flex-col gap-3">
           <Logo />
-          <p className="text-[15px] text-caption">
-            Your trading session on Even G2 glasses. It reads positions and places only the orders you
-            confirm. It never withdraws.
+          <p className="text-sm text-caption">
+            Your trading session on Even G2 glasses. Sōba places only the trades you confirm and never
+            withdraws.
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-10 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
           {COLUMNS.map((column) => (
-            <div key={column.title} className="flex flex-col gap-4">
-              <p className="eyebrow text-headline">{column.title}</p>
-              <ul className="flex flex-col gap-3">
+            <nav key={column.title} aria-label={column.title} className="flex flex-col gap-3">
+              <p className="text-sm font-medium text-headline">{column.title}</p>
+              <ul className="flex flex-col gap-2">
                 {column.links.map((link) => (
                   <li key={link.href}>
                     <Link
                       href={link.href}
-                      className="rounded-[4px] text-[15px] text-caption transition-colors hover:text-headline"
+                      className="text-sm text-caption hover:text-headline hover:underline"
                     >
                       {link.label}
                     </Link>
                   </li>
                 ))}
               </ul>
-            </div>
+            </nav>
           ))}
         </div>
       </div>
-      <div className="border-t border-edge">
-        <div className="mx-auto flex max-w-[1856px] flex-wrap items-center justify-between gap-4 px-5 py-5 md:px-8">
-          <p className="eyebrow flex items-center gap-2">
+      <div className="bg-canvas">
+        <div className="mx-auto flex max-w-[1284px] flex-wrap items-center justify-between gap-3 px-4 py-8 text-[13px] text-dim">
+          <p className="flex items-center gap-2">
             <span
+              aria-hidden
               className={cn(
                 'size-1.5 rounded-full',
                 online === null ? 'bg-dim' : online ? 'bg-status' : 'bg-down',
               )}
             />
-            {online === null ? 'Checking Sōba…' : online ? 'Sōba is online' : 'Sōba is unreachable'}
+            {online === null
+              ? 'Checking Sōba…'
+              : online
+                ? 'Sōba is online'
+                : 'Sōba can’t be reached right now'}
           </p>
-          <p className="eyebrow">Built for the Heads Up hackathon · Not financial advice</p>
+          <p>Built for the Heads Up hackathon. Not financial advice. Sōba never holds your money.</p>
+          <NansenCredit className="" />
         </div>
       </div>
     </footer>

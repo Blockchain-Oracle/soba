@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm'
 import { db, pool } from './db/client'
 import { runMigrations } from './db/migrate'
 import { user, vaultSecret } from './db/schema'
-import { deleteSecret, readSecret, storeSecret } from './vault'
+import { deleteSecret, openValue, readSecret, sealValue, storeSecret } from './vault'
 
 /** Needs the local Postgres (pnpm db:up). */
 describe('vault', () => {
@@ -51,5 +51,12 @@ describe('vault', () => {
       .where(eq(vaultSecret.id, id))
     await assert.rejects(() => readSecret(owner, id))
     await deleteSecret(id)
+  })
+
+  it('seals a value to its label', () => {
+    const packed = sealValue('ton:abc:key', 'session state')
+    assert.equal(openValue('ton:abc:key', packed), 'session state')
+    assert.ok(!packed.includes('session state'))
+    assert.throws(() => openValue('ton:other:key', packed))
   })
 })

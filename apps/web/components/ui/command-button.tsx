@@ -1,24 +1,26 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, Ref } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
- * Pill actions (Neon reference): 44px, 28px side padding, plain verb labels.
- * - primary: white pill, the default action on a screen
- * - secondary: outlined pill beside it
- * - command: green pill with mono text, the single direct "start" action
- * Square panels and pill actions are a deliberate contrast; never round a panel.
+ * Actions (Kraken reference): compact rounded rectangles, never pills.
+ * 48px (md) or 36px (sm), 12px corners, medium-weight verb labels.
+ * - primary: the one main action. Ink on light; lens green inside a `.stage`.
+ * - soft: a tinted repeat of an action, subordinate to the primary.
+ * - secondary: a quiet outlined alternative beside the primary.
+ * - ghost: text-only, for headers and inline links.
  */
-type Variant = 'primary' | 'secondary' | 'command' | 'ghost'
+type Variant = 'primary' | 'soft' | 'secondary' | 'ghost'
 type Size = 'md' | 'sm'
 
-export function pillClasses(variant: Variant = 'primary', size: Size = 'md', className?: string): string {
+export function buttonClasses(variant: Variant = 'primary', size: Size = 'md', className?: string): string {
   return cn(
-    'inline-flex shrink-0 items-center justify-center gap-2 rounded-full whitespace-nowrap transition-colors duration-200 ease-[cubic-bezier(.4,0,.2,1)] disabled:pointer-events-none disabled:opacity-40',
-    size === 'md' ? 'h-11 px-7 text-base' : 'h-9 px-[18px] text-[15px]',
-    variant === 'primary' && 'bg-headline font-medium text-canvas hover:bg-body',
-    variant === 'secondary' && 'border border-outline text-headline hover:border-headline',
-    variant === 'command' && 'bg-command font-mono font-medium text-on-command hover:brightness-110',
-    variant === 'ghost' && 'text-body hover:text-headline',
+    'inline-flex shrink-0 items-center justify-center gap-2 rounded-[12px] font-medium whitespace-nowrap transition-colors duration-150 ease-[cubic-bezier(.4,0,.2,1)] disabled:pointer-events-none disabled:opacity-40',
+    size === 'md' ? 'h-12 px-4 text-base' : 'touch-target h-9 px-3 text-sm',
+    variant === 'primary' && 'bg-action text-on-action hover:bg-action-hover',
+    variant === 'soft' && 'bg-soft text-command hover:bg-soft-hover',
+    variant === 'secondary' &&
+      'bg-panel text-headline shadow-[inset_0_0_0_1px_var(--color-rule)] hover:bg-control',
+    variant === 'ghost' && 'text-body hover:bg-control hover:text-headline',
     className,
   )
 }
@@ -28,6 +30,10 @@ export function CommandButton({
   size = 'md',
   className,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size }) {
-  return <button type="button" {...props} className={pillClasses(variant, size, className)} />
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: Variant
+  size?: Size
+  ref?: Ref<HTMLButtonElement>
+}) {
+  return <button type="button" {...props} className={buttonClasses(variant, size, className)} />
 }

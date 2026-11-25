@@ -1,0 +1,265 @@
+import { randomUUID } from 'node:crypto'
+import { CALLS, type CallDto, type CallOutcome, type ScorecardDto, type Ticket } from '@soba/core'
+import { and, desc, eq, gt, inArray } from 'drizzle-orm'
+import { db } from '../db/client'
+import { callFollow, callSource, tradeCall } from '../db/schema'
+
+/** Calls, where they come from, who follows a channel, and each caller's record. */
+
+export type CallRow = typeof tradeCall.$inferSelect
+export type SourceRow = typeof callSource.$inferSelect
+
+export interface SourceInput {
+  id: string
+  kind: SourceRow['kind']
+  title: string
+  username: string | null
+}
+
+/** Remember a source (its title and username can change; the id can't). */
+export async function upsertSource(
+  source: SourceInput,
+  extra: { botAdmin?: boolean; addedBy?: string | null } = {},
+): Promise<void> {
+  await db
+    .insert(callSource)
+    .values({ ...source, ...extra })
+    .onConflictDoUpdate({
+      target: callSource.id,
+      set: { title: source.title, username: source.username, ...extra },
+    })
+}
+
+export async function getSource(id: string): Promise<SourceRow | null> {
+  const [row] = await db.select().from(callSource).where(eq(callSource.id, id)).limit(1)
+  return row ?? null
+}
+
+export async function follow(userId: string, sourceId: string): Promise<void> {
+  await db.insert(callFollow).values({ userId, sourceId }).onConflictDoNothing()
+}
+
+export async function unfollow(userId: string, sourceId: string): Promise<boolean> {
+  const removed = await db
+    .delete(callFollow)
+    .where(and(eq(callFollow.userId, userId), eq(callFollow.sourceId, sourceId)))
+    .returning()
+  return removed.length > 0
+}
+
+export async function followers(sourceId: string): Promise<string[]> {
+  const rows = await db
+    .select({ userId: callFollow.userId })
+    .from(callFollow)
+    .where(eq(callFollow.sourceId, sourceId))
+  return rows.map((r) => r.userId)
+}
+
+/** Channels this user gets calls from (the bot is an admin there). */
+export async function followedSources(userId: string): Promise<SourceRow[]> {
+  const rows = await db
+    .select({ source: callSource })
+    .from(callFollow)
+    .innerJoin(callSource, eq(callSource.id, callFollow.sourceId))
+    .where(eq(callFollow.userId, userId))
+  return rows.map((r) => r.source)
+}
+
+export async function createCall(input: {
+  userId: string
+  ticket: Ticket
+  via: CallRow['via']
+  sourceId: string | null
+  sourceTitle: string
+  postedAt: Date
+  priceAtCall: number | null
+  tracked: boolean
+}): Promise<CallRow> {
+  const t = input.ticket
+  const [row] = await db
+    .insert(tradeCall)
+    .values({
+      id: randomUUID(),
+      userId: input.userId,
+      sourceId: input.sourceId,
+      sourceTitle: input.sourceTitle,
+      via: input.via,
+      symbol: t.symbol,
+      side: t.side,
+      leverage: t.leverage,
+      entryLow: t.entryLow,
+      entryHigh: t.entryHigh,
+      stop: t.stop,
+      targets: t.targets,
+      priceAtCall: input.priceAtCall,
+      outcome: input.tracked ? 'open' : 'untracked',
+      postedAt: input.postedAt,
+    })
+    .returning()
+  if (!row) throw new Error('Saving the call failed')
+  return row
+}
+
+export async function setBotMessage(
+  id: string,
+  chatId: string | null,
+  messageId: number | null,
+): Promise<void> {
+  await db.update(tradeCall).set({ botChatId: chatId, botMessageId: messageId }).where(eq(tradeCall.id, id))
+}
+
+export async function getCall(id: string): Promise<CallRow | null> {
+  const [row] = await db.select().from(tradeCall).where(eq(tradeCall.id, id)).limit(1)
+  return row ?? null
+}
+
+/** Calls waiting on the glasses: armed and recent. */
+export async function armedCalls(userId: string): Promise<CallRow[]> {
+  return db
+    .select()
+    .from(tradeCall)
+    .where(
+      and(
+        eq(tradeCall.userId, userId),
+        eq(tradeCall.status, 'armed'),
+        gt(tradeCall.receivedAt, new Date(Date.now() - CALLS.armedMs)),
+      ),
+    )
+    .orderBy(desc(tradeCall.receivedAt))
+    .limit(CALLS.maxOnDeck)
+}
+
+/** Move an armed call on (copied, ignored, expired). False if it was no longer armed. */
+export async function settleCall(
+  id: string,
+  status: Exclude<CallRow['status'], 'armed'>,
+  copy?: Pick<
+    CallRow,
+    'copyConnectionId' | 'copyVenue' | 'copyMode' | 'copyRef' | 'copyFillPrice' | 'copySize'
+  >,
+): Promise<CallRow | null> {
+  const [row] = await db
+    .update(tradeCall)
+    .set({ status, ...copy })
+    .where(and(eq(tradeCall.id, id), eq(tradeCall.status, 'armed')))
+    .returning()
+  return row ?? null
+}
+
+/** Armed calls past their time on the glasses. */
+export async function expireArmed(): Promise<CallRow[]> {
+  const cutoff = new Date(Date.now() - CALLS.armedMs)
+  const stale = await db
+    .select({ id: tradeCall.id, receivedAt: tradeCall.receivedAt })
+    .from(tradeCall)
+    .where(eq(tradeCall.status, 'armed'))
+  const ids = stale.filter((c) => c.receivedAt < cutoff).map((c) => c.id)
+  if (ids.length === 0) return []
+  return db.update(tradeCall).set({ status: 'expired' }).where(inArray(tradeCall.id, ids)).returning()
+}
+
+/** Calls whose outcome (first target or stop) is still being watched. */
+export async function openCalls(): Promise<CallRow[]> {
+  return db
+    .select()
+    .from(tradeCall)
+    .where(
+      and(eq(tradeCall.outcome, 'open'), gt(tradeCall.receivedAt, new Date(Date.now() - CALLS.trackForMs))),
+    )
+}
+
+export async function setOutcome(id: string, outcome: CallOutcome): Promise<CallRow | null> {
+  const [row] = await db
+    .update(tradeCall)
+    .set({ outcome, outcomeAt: new Date() })
+    .where(and(eq(tradeCall.id, id), eq(tradeCall.outcome, 'open')))
+    .returning()
+  return row ?? null
+}
+
+/** Open calls past the tracking window. */
+export async function expireTracking(): Promise<CallRow[]> {
+  const cutoff = new Date(Date.now() - CALLS.trackForMs)
+  const open = await db.select().from(tradeCall).where(eq(tradeCall.outcome, 'open'))
+  const ids = open.filter((c) => c.receivedAt < cutoff).map((c) => c.id)
+  if (ids.length === 0) return []
+  return db
+    .update(tradeCall)
+    .set({ outcome: 'expired', outcomeAt: new Date() })
+    .where(inArray(tradeCall.id, ids))
+    .returning()
+}
+
+export function sourceUrl(row: { username: string | null } | null): string | null {
+  return row?.username ? `https://t.me/${row.username}` : null
+}
+
+export function toCallDto(row: CallRow, source: SourceRow | null): CallDto {
+  return {
+    id: row.id,
+    via: row.via,
+    source: { id: row.sourceId, title: row.sourceTitle, url: sourceUrl(source) },
+    ticket: {
+      symbol: row.symbol,
+      side: row.side,
+      leverage: row.leverage,
+      entryLow: row.entryLow,
+      entryHigh: row.entryHigh,
+      stop: row.stop,
+      targets: row.targets,
+    },
+    status: row.status,
+    outcome: row.outcome,
+    priceAtCall: row.priceAtCall,
+    copy:
+      row.copyVenue && row.copyMode
+        ? { venue: row.copyVenue, mode: row.copyMode, fillPrice: row.copyFillPrice, size: row.copySize }
+        : null,
+    receivedAt: row.receivedAt.getTime(),
+    outcomeAt: row.outcomeAt?.getTime() ?? null,
+  }
+}
+
+export async function recentCalls(userId: string, limit = 30): Promise<CallDto[]> {
+  const rows = await db
+    .select({ call: tradeCall, source: callSource })
+    .from(tradeCall)
+    .leftJoin(callSource, eq(callSource.id, tradeCall.sourceId))
+    .where(eq(tradeCall.userId, userId))
+    .orderBy(desc(tradeCall.receivedAt))
+    .limit(limit)
+  return rows.map((r) => toCallDto(r.call, r.source))
+}
+
+/** Each caller's record from the calls this user received: first target before stop, or not. */
+export async function scorecards(userId: string): Promise<ScorecardDto[]> {
+  const rows = await db
+    .select({ call: tradeCall, source: callSource })
+    .from(tradeCall)
+    .leftJoin(callSource, eq(callSource.id, tradeCall.sourceId))
+    .where(eq(tradeCall.userId, userId))
+  const cards = new Map<string, ScorecardDto>()
+  for (const { call, source } of rows) {
+    const key = call.sourceId ?? `title:${call.sourceTitle}`
+    const card = cards.get(key) ?? {
+      sourceId: key,
+      title: source?.title ?? call.sourceTitle,
+      url: sourceUrl(source),
+      calls: 0,
+      hits: 0,
+      stops: 0,
+      open: 0,
+      hitRate: null,
+      lastCallAt: 0,
+    }
+    card.calls += 1
+    if (call.outcome === 'tp1') card.hits += 1
+    if (call.outcome === 'stop') card.stops += 1
+    if (call.outcome === 'open') card.open += 1
+    card.lastCallAt = Math.max(card.lastCallAt, call.receivedAt.getTime())
+    cards.set(key, card)
+  }
+  return [...cards.values()]
+    .map((c) => ({ ...c, hitRate: c.hits + c.stops > 0 ? c.hits / (c.hits + c.stops) : null }))
+    .sort((a, b) => b.lastCallAt - a.lastCallAt)
+}

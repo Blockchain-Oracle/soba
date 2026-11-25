@@ -1,18 +1,23 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+/* Dark utilities follow next-themes' data-theme attribute (set before paint). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /*
- * Sōba design tokens: reference lock (Refero, 2026-11-24)
- * Leading: "Neon — phosphor signal machinery" (neon.com). Black canvas and a graphite
- *   band; regular-weight headlines where a white claim flows into grey explanation;
- *   mono chapter markings and terminal strips; square 1px-edge panels against pill
- *   actions; mint is a signal, never a fill. Pale mint paper only for one thesis band.
- * Borrowed: Robinhood (the product UI is the lit protagonist: the live G2 lens);
- *   Rox and Linear screens (connected/available split, calm rows).
- * Roles: white pill = primary action · command green = the one direct start action and
- *   tiny highlights · lens green lives only inside the lens · red only for loss/errors.
+ * Sōba design tokens: reference lock (Refero, 2026-11-24, replan v2 §R6)
+ * Leading: "Kraken: chrome in violet orbit" (kraken.com). Pale paper and white
+ *   tonal cards carry the story; colour is concentrated in two stages (opening,
+ *   closing) and in actions; the product appears as a physical exhibit with
+ *   enlarged, legible interface fragments; compact 12px controls, 20px cards,
+ *   32px stages; bold 700 headlines over 400 explanation; hairline questions.
+ * Sōba's own truth: the stage is the G2 lens, green light on black, not violet.
+ *   Paper is cool neutral with a faint green cast.
+ * Roles: ink = primary action on light · lens green = the action on dark stages
+ *   only · command green = links, focus, small brand marks · up/down = money only,
+ *   never decoration · the lens itself looks identical in both themes.
+ * Rejected: Kraken's violet and its exact lilac; all-black pages; pills everywhere;
+ *   uppercase micro-eyebrows; decorative word swaps.
  */
 
 @theme inline {
@@ -22,6 +27,7 @@
   --color-canvas: var(--soba-canvas);
   --color-band: var(--soba-band);
   --color-panel: var(--soba-panel);
+  --color-raised: var(--soba-raised);
   --color-edge: var(--soba-edge);
   --color-rule: var(--soba-rule);
   --color-outline: var(--soba-outline);
@@ -30,41 +36,50 @@
   --color-headline: var(--soba-headline);
   --color-body: var(--soba-body);
   --color-caption: var(--soba-caption);
-  /* shadcn meaning: muted is a surface; the narrative grey text colour is `dim`. */
+  /* shadcn meaning: muted is a surface; the quiet text colour is `dim`. */
   --color-muted: var(--soba-band);
   --color-dim: var(--soba-muted);
+  --color-action: var(--soba-action);
+  --color-action-hover: var(--soba-action-hover);
+  --color-on-action: var(--soba-on-action);
+  --color-soft: var(--soba-soft);
+  --color-soft-hover: var(--soba-soft-hover);
   --color-command: var(--soba-command);
   --color-on-command: var(--soba-on-command);
   --color-signal: var(--soba-command);
   --color-on-signal: var(--soba-on-command);
-  --color-phosphor: var(--soba-phosphor);
-  --color-strip: var(--soba-strip);
-  --color-paper: var(--soba-paper);
-  --color-tile: var(--soba-tile);
-  --color-ink: var(--soba-ink);
   --color-status: var(--soba-status);
   --color-up: var(--soba-up);
   --color-down: var(--soba-down);
+  --color-on-down: var(--soba-on-down);
+  --color-field: var(--soba-field);
   --color-warn: var(--soba-warn);
+  --color-up-soft: var(--soba-up-soft);
+  --color-down-soft: var(--soba-down-soft);
+  --color-warn-soft: var(--soba-warn-soft);
+  --color-stage: var(--soba-stage-base);
+  --color-on-stage: var(--soba-on-stage);
+  --color-on-stage-dim: var(--soba-on-stage-dim);
   --color-lens: var(--soba-lens);
   --color-lens-dim: var(--soba-lens-dim);
   --color-lens-ground: var(--soba-lens-ground);
 
+  --radius-focus: 6px;
+  --radius-control: 12px;
+  --radius-action: 12px;
+  --radius-panel: 20px;
+  --radius-stage: 32px;
   --radius-pill: 9999px;
-  --radius-focus: 4px;
-  --radius-action: 9999px;
-  --radius-control: 0px;
-  --radius-panel: 0px;
 
-  /* shadcn mapping, so installed primitives (sheet, drawer, badge, avatar) speak Sōba. */
+  /* shadcn mapping, so installed primitives (sheet, drawer, menus) speak Sōba. */
   --color-background: var(--soba-canvas);
   --color-foreground: var(--soba-headline);
   --color-card: var(--soba-panel);
   --color-card-foreground: var(--soba-headline);
   --color-popover: var(--soba-panel);
   --color-popover-foreground: var(--soba-headline);
-  --color-primary: var(--soba-headline);
-  --color-primary-foreground: var(--soba-canvas);
+  --color-primary: var(--soba-action);
+  --color-primary-foreground: var(--soba-on-action);
   --color-secondary: var(--soba-control);
   --color-secondary-foreground: var(--soba-headline);
   --color-muted-foreground: var(--soba-muted);
@@ -74,10 +89,10 @@
   --color-border: var(--soba-edge);
   --color-input: var(--soba-rule);
   --color-ring: var(--soba-command);
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-lg: 0px;
-  --radius-xl: 0px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
 
   --animate-caret-blink: caret-blink 1.1s ease-out infinite;
   @keyframes caret-blink {
@@ -93,108 +108,146 @@
   }
 }
 
+/* Light is the default. */
 :root {
-  color-scheme: dark;
-  --soba-canvas: #000000;
-  --soba-band: #18191b;
-  --soba-panel: #0b0c0d;
-  --soba-edge: #242628;
-  --soba-rule: #303236;
-  --soba-outline: #61646b;
-  --soba-control: #18191b;
-  --soba-control-hover: #242628;
-  --soba-headline: #ffffff;
-  --soba-body: #c9cbcf;
-  --soba-caption: #94979e;
-  --soba-muted: #797d86;
-  --soba-command: #34d59a;
-  --soba-on-command: #000000;
-  --soba-phosphor: #cae6dc;
-  --soba-strip: #0d221a;
-  --soba-paper: #e4f1eb;
-  --soba-tile: #cddfd7;
-  --soba-ink: #000000;
-  --soba-status: #00e599;
-  --soba-up: #34d59a;
-  --soba-down: #ff6b5e;
-  --soba-warn: #f5a524;
+  color-scheme: light;
+  --soba-canvas: #f4f6f5;
+  --soba-band: #eaefec;
+  --soba-panel: #ffffff;
+  --soba-raised: #eef2f0;
+  --soba-edge: #e1e7e4;
+  --soba-rule: #d2d9d5;
+  --soba-outline: #a2ada7;
+  --soba-field: #7f8a85;
+  --soba-control: #eaefec;
+  --soba-control-hover: #dfe6e2;
+  --soba-headline: #0c100f;
+  --soba-body: #2b322f;
+  --soba-caption: #5c6762;
+  --soba-muted: #5f6a65;
+  --soba-action: #0c100f;
+  --soba-action-hover: #2a332f;
+  --soba-on-action: #ffffff;
+  --soba-soft: rgb(10 116 73 / 0.1);
+  --soba-soft-hover: rgb(10 116 73 / 0.18);
+  --soba-command: #0a7449;
+  --soba-on-command: #ffffff;
+  --soba-status: #0fa565;
+  --soba-up: #0d7a4c;
+  --soba-down: #ac3328;
+  --soba-on-down: #ffffff;
+  --soba-warn: #935500;
+  --soba-up-soft: rgb(13 122 76 / 0.1);
+  --soba-down-soft: rgb(172 51 40 / 0.1);
+  --soba-warn-soft: rgb(147 85 0 / 0.1);
+  --soba-phosphor: #0d5a3d;
+  --soba-strip: #d5e9de;
+  --soba-chapter: #dde6e1;
+  --soba-closing: #08110d;
+  /* The stage: deep green-black lit from the lower right, like the lens. Same in both themes. */
+  --soba-stage-base: #08110d;
+  --soba-stage-lift: #0f5a3c;
+  --soba-stage: radial-gradient(
+    132% 133% at 95% 121%,
+    var(--soba-stage-lift) 18%,
+    var(--soba-stage-base) 100%
+  );
+  --soba-on-stage: #ffffff;
+  --soba-on-stage-dim: #a8b8b0;
   /* The lens is a display: identical in both themes. */
   --soba-lens: #7dffb4;
   --soba-lens-dim: #3d9b6b;
   --soba-lens-ground: #010604;
-  --soba-chapter: #18191b;
-  --soba-closing: #151617;
 }
 
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    color-scheme: light;
-    --soba-canvas: #f6f8f7;
-    --soba-band: #e4f1eb;
-    --soba-panel: #ffffff;
-    --soba-edge: #d6ddd9;
-    --soba-rule: #c3ccc7;
-    --soba-outline: #8a918d;
-    --soba-control: #e9efec;
-    --soba-control-hover: #dce5e1;
-    --soba-headline: #000000;
-    --soba-body: #26292b;
-    --soba-caption: #565c61;
-    --soba-muted: #6b7277;
-    --soba-command: #148a5e;
-    --soba-on-command: #ffffff;
-    --soba-phosphor: #0d5a3d;
-    --soba-strip: #cfe6da;
-    --soba-status: #00a86b;
-    --soba-up: #12805a;
-    --soba-down: #c8372d;
-    --soba-warn: #a35f00;
-    --soba-chapter: #dde6e1;
+/* Dark: chosen in the toggle, or the system's choice before anything is chosen. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --soba-canvas: #070a09;
+    --soba-band: #0c110f;
+    --soba-panel: #0f1412;
+    --soba-raised: #161d1a;
+    --soba-edge: #1f2724;
+    --soba-rule: #2a3430;
+    --soba-outline: #4a5651;
+    --soba-field: #66736d;
+    --soba-control: #18201d;
+    --soba-control-hover: #202a26;
+    --soba-headline: #f2f6f4;
+    --soba-body: #c5cec9;
+    --soba-caption: #8f9c96;
+    --soba-muted: #7b8882;
+    --soba-action: #f2f6f4;
+    --soba-action-hover: #d9e2dd;
+    --soba-on-action: #0c100f;
+    --soba-soft: rgb(67 216 146 / 0.12);
+    --soba-soft-hover: rgb(67 216 146 / 0.2);
+    --soba-command: #43d892;
+    --soba-on-command: #04140b;
+    --soba-status: #3ee08f;
+    --soba-up: #3ccf86;
+    --soba-down: #ff6f61;
+    --soba-on-down: #1a0604;
+    --soba-warn: #f2a93b;
+    --soba-up-soft: rgb(60 207 134 / 0.12);
+    --soba-down-soft: rgb(255 111 97 / 0.12);
+    --soba-warn-soft: rgb(242 169 59 / 0.12);
+    --soba-phosphor: #cae6dc;
+    --soba-strip: #0d221a;
+    --soba-chapter: #18201d;
   }
 }
 
-:root[data-theme="light"] {
-  color-scheme: light;
-  --soba-canvas: #f6f8f7;
-  --soba-band: #e4f1eb;
-  --soba-panel: #ffffff;
-  --soba-edge: #d6ddd9;
-  --soba-rule: #c3ccc7;
-  --soba-outline: #8a918d;
-  --soba-control: #e9efec;
-  --soba-control-hover: #dce5e1;
-  --soba-headline: #000000;
-  --soba-body: #26292b;
-  --soba-caption: #565c61;
-  --soba-muted: #6b7277;
-  --soba-command: #148a5e;
-  --soba-on-command: #ffffff;
-  --soba-phosphor: #0d5a3d;
-  --soba-strip: #cfe6da;
-  --soba-status: #00a86b;
-  --soba-up: #12805a;
-  --soba-down: #c8372d;
-  --soba-warn: #a35f00;
-  --soba-chapter: #dde6e1;
-}
-
-/* Sections that stay dark in both themes (the closing machinery scene). */
+:root[data-theme="dark"],
 .force-dark {
   color-scheme: dark;
-  --soba-canvas: #000000;
-  --soba-band: #18191b;
-  --soba-panel: #0b0c0d;
-  --soba-edge: #242628;
-  --soba-rule: #303236;
-  --soba-outline: #61646b;
-  --soba-headline: #ffffff;
-  --soba-body: #c9cbcf;
-  --soba-caption: #94979e;
-  --soba-muted: #797d86;
-  --soba-command: #34d59a;
-  --soba-on-command: #000000;
+  --soba-canvas: #070a09;
+  --soba-band: #0c110f;
+  --soba-panel: #0f1412;
+  --soba-raised: #161d1a;
+  --soba-edge: #1f2724;
+  --soba-rule: #2a3430;
+  --soba-outline: #4a5651;
+  --soba-field: #66736d;
+  --soba-control: #18201d;
+  --soba-control-hover: #202a26;
+  --soba-headline: #f2f6f4;
+  --soba-body: #c5cec9;
+  --soba-caption: #8f9c96;
+  --soba-muted: #7b8882;
+  --soba-action: #f2f6f4;
+  --soba-action-hover: #d9e2dd;
+  --soba-on-action: #0c100f;
+  --soba-soft: rgb(67 216 146 / 0.12);
+  --soba-soft-hover: rgb(67 216 146 / 0.2);
+  --soba-command: #43d892;
+  --soba-on-command: #04140b;
+  --soba-status: #3ee08f;
+  --soba-up: #3ccf86;
+  --soba-down: #ff6f61;
+  --soba-on-down: #1a0604;
+  --soba-warn: #f2a93b;
+  --soba-up-soft: rgb(60 207 134 / 0.12);
+  --soba-down-soft: rgb(255 111 97 / 0.12);
+  --soba-warn-soft: rgb(242 169 59 / 0.12);
   --soba-phosphor: #cae6dc;
   --soba-strip: #0d221a;
+  --soba-chapter: #18201d;
+}
+
+/*
+ * A stage section (opening, closing): the lit green-black field. Text and
+ * controls inside read the dark values; the primary action there is lens green.
+ */
+.stage {
+  background: var(--soba-stage);
+  color: var(--soba-on-stage);
+  --soba-action: #7dffb4;
+  --soba-action-hover: #a5ffcb;
+  --soba-on-action: #04140b;
+  /* Focus rings and links on the stage use lens green so they show on the dark field. */
+  --soba-command: #43d892;
 }
 
 html,
@@ -205,8 +258,89 @@ body {
 
 body {
   font-family: var(--font-sans);
-  letter-spacing: -0.02em;
   -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * A tap area of at least 44×44px (WCAG 2.5.5) without changing how a control
+ * looks: an invisible layer, centred on it, takes the touch.
+ */
+@utility touch-target {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Keep focused elements clear of the sticky header (and the phone tab bar). */
+html {
+  scroll-padding-top: 80px;
+}
+@media (max-width: 767px) {
+  html {
+    scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}
+
+/*
+ * Type scale (Kraken recipes, sized for Geist). Headings 700 with modest
+ * negative tracking; explanation 400 with normal tracking. Sentence case.
+ */
+.text-display {
+  font-size: clamp(38px, 5.2vw, 58px);
+  line-height: 1.14;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.text-heading-lg {
+  font-size: clamp(32px, 4vw, 48px);
+  line-height: 1.17;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.text-heading {
+  font-size: clamp(28px, 3vw, 36px);
+  line-height: 1.22;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.text-card-heading {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.text-step {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.text-lead {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 400;
+  text-wrap: pretty;
+}
+.text-support {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 400;
+  text-wrap: pretty;
+}
+/* Money and prices: tabular, so digits don't jump as they tick. */
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
 }
 
 :focus-visible {
@@ -215,75 +349,14 @@ body {
   border-radius: var(--radius-focus);
 }
 
-/* Narrative headline: regular weight, tight tracking. A white claim flows into grey
-   explanation (.dim) inside the same sentence; emphasis is colour, never bold. */
-.display {
-  font-weight: 400;
-  letter-spacing: -0.04em;
-  line-height: 1.125;
-  color: var(--soba-headline);
-  text-wrap: balance;
-}
-.display .dim {
-  color: var(--soba-muted);
-}
-
-/* 12px uppercase mono label: section eyebrows, chapter markings, field labels. */
-.eyebrow {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 1;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: uppercase;
-  color: var(--soba-caption);
-}
-
-/* Big low-contrast mono numeral in the chapter rail. */
-.chapter-number {
-  font-family: var(--font-mono);
-  font-size: clamp(64px, 10vw, 128px);
-  line-height: 1;
-  letter-spacing: -0.04em;
-  color: var(--soba-chapter);
-  user-select: none;
-}
-
-/* Terminal banner: each line on its own dark-green strip, widths stepping. */
-.terminal-line {
-  display: inline;
-  font-family: var(--font-mono);
-  text-transform: uppercase;
-  color: var(--soba-phosphor);
-  background: var(--soba-strip);
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-  padding: 0.04em 0.28em;
-}
-
-/* Flat marker highlight for two or three phrases on mint paper. */
-.marker {
-  background-image: linear-gradient(transparent 0.15em, rgba(57, 165, 125, 0.6) 0.15em);
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-  padding: 0 0.15em 0 0.1em;
-}
-
-/* Square panel with a hairline edge; it never floats on a shadow. */
+/* White exhibit card: separated by tone, not by a border or a heavy shadow. */
 .panel {
   background: var(--soba-panel);
-  border: 1px solid var(--soba-edge);
+  border-radius: var(--radius-panel);
 }
-
-/* Ruled grid: adjoining cells separated by 1px seams instead of floating cards. */
-.ruled {
-  display: grid;
-  gap: 1px;
-  background: var(--soba-edge);
-  border: 1px solid var(--soba-edge);
-}
-.ruled > * {
-  background: var(--soba-canvas);
+.force-dark .panel,
+:root[data-theme="dark"] .panel {
+  box-shadow: inset 0 0 0 1px var(--soba-edge);
 }
 
 /* The lens: phosphor bloom on glyphs, faint scanlines, a soft vignette. */

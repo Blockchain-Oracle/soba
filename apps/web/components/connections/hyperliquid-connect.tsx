@@ -1,17 +1,18 @@
 'use client'
 
 import { ExchangeClient, HttpTransport } from '@nktkas/hyperliquid'
-import { useAppKit } from '@reown/appkit/react'
 import { type Mode, VENUES } from '@soba/core'
 import { useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useState } from 'react'
 import { useAccount, useWalletClient } from 'wagmi'
 import { SafetyReceipt } from '@/components/connections/connect-panel'
-import { CommandButton, pillClasses } from '@/components/ui/command-button'
+import { openWallet } from '@/components/providers/wallet-provider'
+import { buttonClasses, CommandButton } from '@/components/ui/command-button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Stepper, StepperIndicator, StepperItem, StepperSeparator } from '@/components/ui/stepper'
-import { api } from '@/lib/api'
+import { api, friendlyError } from '@/lib/api'
+import { ROUTES } from '@/lib/routes'
 import { shortAddress } from '@/lib/venues'
 
 type Step = 'idle' | 'preparing' | 'signing' | 'verifying' | 'done'
@@ -23,12 +24,11 @@ const FAUCET_URL = 'https://app.hyperliquid-testnet.xyz/drip'
  * (it can trade, it can never withdraw, it expires in 180 days), and the
  * server checks Hyperliquid itself before calling it connected.
  */
-export function HyperliquidConnect({ onDone }: { onDone: () => void }) {
+export function HyperliquidConnect({ onDone, presetMode }: { onDone: () => void; presetMode?: Mode }) {
   const venue = VENUES.hyperliquid
-  const [mode, setMode] = useState<Mode>('test')
+  const [mode, setMode] = useState<Mode>(presetMode ?? 'test')
   const [step, setStep] = useState<Step>('idle')
   const [error, setError] = useState<{ message: string; faucet?: boolean } | null>(null)
-  const { open } = useAppKit()
   const { address, isConnected } = useAccount()
   const { data: walletClient } = useWalletClient()
   const queryClient = useQueryClient()
@@ -63,14 +63,14 @@ export function HyperliquidConnect({ onDone }: { onDone: () => void }) {
         setError({
           message:
             mode === 'test'
-              ? 'This wallet has no Hyperliquid testnet balance yet. Claim test USDC from the faucet, then try again.'
+              ? 'This wallet has no Hyperliquid Testnet balance yet. Get practice USDC from the faucet, then try again.'
               : 'This wallet has never deposited on Hyperliquid. Deposit first, then try again.',
           faucet: mode === 'test',
         })
       } else if (/reject|denied|cancel/i.test(message)) {
         setError({ message: 'You cancelled the approval in your wallet. Nothing was changed.' })
       } else {
-        setError({ message })
+        setError({ message: friendlyError(err, 'Hyperliquid didn’t accept the approval. Try again.') })
       }
     }
   }
@@ -80,18 +80,22 @@ export function HyperliquidConnect({ onDone }: { onDone: () => void }) {
   if (step === 'done' && address) {
     return (
       <SafetyReceipt
-        title={`Hyperliquid ${mode === 'test' ? 'Testnet' : 'Live'} connected`}
+        title={`Hyperliquid ${mode === 'test' ? 'Practice' : 'Live'} connected`}
         accountRef={`Wallet ${shortAddress(address)}`}
         report={[
           { label: 'Trading agent approved by your wallet', status: 'pass' },
-          { label: 'Cannot withdraw', status: 'pass', detail: 'Hyperliquid never lets an agent move funds' },
+          {
+            label: 'Cannot withdraw',
+            status: 'pass',
+            detail: 'Hyperliquid never lets an approved app move money',
+          },
           { label: 'Expires in 180 days', status: 'info', detail: 'Disconnect any time to end it sooner' },
         ]}
         actions={
           <>
             <CommandButton onClick={onDone}>Done</CommandButton>
-            <Link href="/app" className={pillClasses('secondary')}>
-              See it on your lens
+            <Link href={ROUTES.app} className={buttonClasses('secondary')}>
+              See it on Home
             </Link>
           </>
         }
@@ -104,15 +108,17 @@ export function HyperliquidConnect({ onDone }: { onDone: () => void }) {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-3">
-        <SegmentedControl
-          label="Account type"
-          value={mode}
-          onChange={(next) => setMode(next as Mode)}
-          options={[
-            { value: 'test', label: `Test · ${venue.test.label}` },
-            { value: 'live', label: 'Live' },
-          ]}
-        />
+        {!presetMode && (
+          <SegmentedControl
+            label="Account type"
+            value={mode}
+            onChange={(next) => setMode(next as Mode)}
+            options={[
+              { value: 'test', label: `Practice · ${venue.test.label}` },
+              { value: 'live', label: 'Live' },
+            ]}
+          />
+        )}
         <p className="text-[14px] text-caption">
           {mode === 'test'
             ? venue.test.note
@@ -123,24 +129,22 @@ export function HyperliquidConnect({ onDone }: { onDone: () => void }) {
       <Stepper orientation="vertical" value={walletReady ? 2 : 1}>
         <StepperItem step={1} completed={walletReady} className="relative items-start not-last:flex-1">
           <div className="flex w-full items-start gap-4 pb-8">
-            <StepperIndicator className="size-7 shrink-0 bg-band font-mono text-[12px] text-headline data-[state=completed]:bg-command data-[state=completed]:text-on-command" />
+            <StepperIndicator className="size-7 shrink-0 bg-control text-[12px] font-semibold text-headline data-[state=completed]:bg-command data-[state=completed]:text-on-command" />
             <div className="flex min-w-0 flex-1 items-start justify-between gap-4">
               <div>
                 <p className="text-[17px] tracking-[-0.02em] text-headline">Connect your wallet</p>
-                <p className="mt-1 text-[14px] text-caption">
-                  Gram Wallet, Trust Wallet, MetaMask or any WalletConnect wallet.
-                </p>
+                <p className="mt-1 text-[14px] text-caption">MetaMask or any WalletConnect wallet.</p>
               </div>
               {walletReady && address ? (
                 <button
                   type="button"
-                  onClick={() => void open()}
+                  onClick={() => void openWallet()}
                   className="shrink-0 font-mono text-[13px] text-body underline-offset-4 hover:underline"
                 >
                   {shortAddress(address)}
                 </button>
               ) : (
-                <CommandButton variant="secondary" size="sm" onClick={() => void open()}>
+                <CommandButton variant="secondary" size="sm" onClick={() => void openWallet()}>
                   Connect
                 </CommandButton>
               )}
@@ -150,13 +154,12 @@ export function HyperliquidConnect({ onDone }: { onDone: () => void }) {
         </StepperItem>
         <StepperItem step={2} loading={busy} className="relative items-start">
           <div className="flex w-full items-start gap-4">
-            <StepperIndicator className="size-7 shrink-0 bg-band font-mono text-[12px] text-headline" />
+            <StepperIndicator className="size-7 shrink-0 bg-control text-[12px] font-semibold text-headline" />
             <div className="flex min-w-0 flex-1 flex-col gap-4">
               <div>
                 <p className="text-[17px] tracking-[-0.02em] text-headline">Approve Sōba once</p>
                 <p className="mt-1 text-[14px] text-caption">
-                  Your wallet signs one approval. Sōba can then place the orders you confirm. It can never
-                  withdraw, and it expires in 180 days.
+                  One signature. Sōba can trade, never withdraw. Lasts 180 days.
                 </p>
               </div>
               <CommandButton
@@ -188,9 +191,9 @@ export function HyperliquidConnect({ onDone }: { onDone: () => void }) {
               href={FAUCET_URL}
               target="_blank"
               rel="noreferrer"
-              className={pillClasses('secondary', 'sm', 'self-start')}
+              className={buttonClasses('secondary', 'sm', 'self-start')}
             >
-              Open the testnet faucet
+              Get practice USDC<span className="sr-only"> (opens in a new tab)</span>
             </a>
           )}
         </div>

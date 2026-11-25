@@ -113,3 +113,83 @@ body {
 a {
   color: var(--color-text-highlight);
 }
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.row:last-child {
+  border-bottom: 0;
+}
+.link-button {
+  align-self: flex-start;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--color-negative);
+  font: inherit;
+  cursor: pointer;
+}
+.row > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* A full action button (P3: mute), in the Even app's surface style. */
+.button {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-default);
+  background: var(--color-surface-lighter);
+  color: var(--color-text-highlight);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Two-way choice (voice's microphone): the picked one is filled. */
+.choice {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-default);
+  background: var(--color-surface-light);
+  align-self: flex-start;
+}
+.choice button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text-dim);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.choice button[aria-pressed="true"] {
+  background: var(--color-surface-lighter);
+  color: var(--color-text-highlight);
+}
+.choice button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}

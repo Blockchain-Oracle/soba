@@ -1,7 +1,7 @@
 import type { Mode } from './card'
 
 /**
- * The nine apps Sōba connects (event Tracks 2 and 3), with what each supports
+ * The eight apps Sōba connects (event Tracks 2 and 3), with what each supports
  * in Live and Test. This one table drives the website's connection cards, the
  * capability notes users see, and what actions the server offers on the glasses.
  */
@@ -17,7 +17,6 @@ export const VENUE_IDS = [
   'bybit',
   'okx',
   'coinbase',
-  'ibkr',
 ] as const
 export type VenueId = (typeof VENUE_IDS)[number]
 
@@ -27,7 +26,7 @@ export interface VenueInfo {
   id: VenueId
   name: string
   track: 'crypto' | 'exchanges'
-  kind: 'perps' | 'prediction' | 'wallet' | 'exchange' | 'broker'
+  kind: 'perps' | 'prediction' | 'wallet' | 'exchange'
   /** Short line under the name on the website. */
   blurb: string
   /** How a user connects (plain words). */
@@ -42,14 +41,14 @@ export const VENUES: Record<VenueId, VenueInfo> = {
     name: 'Hyperliquid',
     track: 'crypto',
     kind: 'perps',
-    blurb: 'Perpetuals on its own chain',
+    blurb: 'Crypto futures on its own chain',
     connectWith: 'Connect a wallet, then approve Sōba once to trade. It can never withdraw.',
     live: { available: true, capabilities: ['positions', 'balances', 'close', 'margin', 'stop', 'order'] },
     test: {
       available: true,
       label: 'Testnet',
       capabilities: ['positions', 'balances', 'close', 'margin', 'stop', 'order'],
-      note: 'Test USDC comes from the Hyperliquid faucet, which needs one mainnet deposit from the same wallet.',
+      note: 'Practice USDC comes from Hyperliquid’s faucet. It needs one real deposit from this wallet first.',
     },
   },
   polymarket: {
@@ -58,13 +57,13 @@ export const VENUES: Record<VenueId, VenueInfo> = {
     track: 'crypto',
     kind: 'prediction',
     blurb: 'Prediction markets',
-    connectWith: 'Connect your wallet. Watching needs nothing else; trading needs a one-time approval.',
+    connectWith: 'Connect your wallet. Read-only needs nothing else; trading needs a one-time approval.',
     live: { available: true, capabilities: ['positions', 'odds', 'order', 'close'] },
     test: {
       available: true,
       label: 'Read-only',
       capabilities: ['positions', 'odds'],
-      note: "Polymarket's test exchange needs approval, so Test shows real odds and positions without trading.",
+      note: 'Polymarket has no open practice exchange, so Practice shows your real bets, read-only.',
     },
   },
   gram: {
@@ -73,7 +72,8 @@ export const VENUES: Record<VenueId, VenueInfo> = {
     track: 'crypto',
     kind: 'wallet',
     blurb: 'TON and multichain wallet for Telegram',
-    connectWith: 'Connect with TON Connect or WalletConnect. Every send is approved in your wallet.',
+    connectWith:
+      'Connect with TON Connect (Gram Wallet, Keeper, Walt or My Wallet). Every send is approved in your wallet.',
     live: { available: true, capabilities: ['balances', 'send'] },
     test: { available: true, label: 'TON testnet', capabilities: ['balances', 'send'] },
   },
@@ -144,18 +144,8 @@ export const VENUES: Record<VenueId, VenueInfo> = {
       available: false,
       label: 'Not offered',
       capabilities: [],
-      note: "Coinbase's sandbox only returns fixed sample answers, so Sōba connects Coinbase in Live, read-only.",
+      note: 'Coinbase has no usable practice account, so Sōba connects it in Live, read-only.',
     },
-  },
-  ibkr: {
-    id: 'ibkr',
-    name: 'Interactive Brokers',
-    track: 'exchanges',
-    kind: 'broker',
-    blurb: 'Stocks and more',
-    connectWith: 'Sign in to your IBKR account through Sōba’s secure gateway.',
-    live: { available: true, capabilities: ['positions', 'balances', 'close'] },
-    test: { available: true, label: 'Paper', capabilities: ['positions', 'balances', 'close'] },
   },
 }
 
@@ -168,11 +158,21 @@ export const VENUE_ORDER: VenueId[] = [
   'bybit',
   'okx',
   'coinbase',
-  'ibkr',
 ]
 
 export function modeLabelFor(venue: VenueId, mode: Mode): string {
   return mode === 'live' ? 'Live' : VENUES[venue].test.label
+}
+
+/** The website's name for a login's mode: "Live", or "Practice · Testnet" with the app's own word. */
+export function modeTagFor(venue: VenueId, mode: Mode): string {
+  return mode === 'live' ? 'Live' : `Practice · ${VENUES[venue].test.label}`
+}
+
+/** Whether an app's practice account can place trades (Polymarket's is read-only). */
+export function practiceCanTrade(venue: VenueId): boolean {
+  const { capabilities } = VENUES[venue].test
+  return capabilities.includes('order') || capabilities.includes('close') || capabilities.includes('send')
 }
 
 /** Thresholds that decide what counts as urgent on the glasses. */
@@ -190,4 +190,16 @@ export const PRESETS = {
   stopDistancePct: 2,
   /** Price buffer for market-style IOC orders. */
   marketSlippage: 0.01,
+  /** Prediction markets: sell half or all of a holding. */
+  sellPercents: [50, 100],
+  /** Prediction markets: add this much (USD) to a holding. */
+  buyMoreUsd: 10,
+  /** Prediction markets: never pay more than this many cents above the current price. */
+  predictionSlippageCents: 2,
+} as const
+
+/** Prediction markets: what makes a holding worth a glance. */
+export const PREDICTION = {
+  /** A market ending sooner than this (hours) is flagged on its card. */
+  endingSoonHours: 24,
 } as const

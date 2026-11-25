@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -p tsconfig.json && vite build",
     "typecheck": "tsc -p tsconfig.json",
-    "pack": "pnpm build && evenhub pack app.json dist -o soba.ehpk --sdk-ver 0.0.16",
+    "pack": "VITE_API_ORIGIN=https://api.usesoba.xyz VITE_WEB_ORIGIN=https://usesoba.xyz pnpm build && evenhub pack app.json dist -o soba.ehpk --sdk-ver 0.0.16",
     "simulate": "evenhub-simulator http://localhost:5173 --automation-port 9898"
   },
   "dependencies": {

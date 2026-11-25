@@ -203,9 +203,10 @@ const StepperIndicator = React.forwardRef<HTMLDivElement, StepperIndicatorProps>
 StepperIndicator.displayName = 'StepperIndicator'
 
 // StepperTitle
-const StepperTitle = React.forwardRef<HTMLHeadingElement, React.HTMLAttributes<HTMLHeadingElement>>(
+// A step's name, not a section heading: a <span> keeps each page's heading order intact.
+const StepperTitle = React.forwardRef<HTMLSpanElement, React.HTMLAttributes<HTMLSpanElement>>(
   ({ className, ...props }, ref) => (
-    <h3 ref={ref} className={cn('text-sm font-medium', className)} {...props} />
+    <span ref={ref} className={cn('block text-sm font-medium', className)} {...props} />
   ),
 )
 StepperTitle.displayName = 'StepperTitle'

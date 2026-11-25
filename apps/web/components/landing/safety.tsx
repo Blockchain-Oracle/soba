@@ -1,268 +1,171 @@
 'use client'
 
-import { ArrowRight } from 'lucide-react'
-import { motion, type Variants } from 'motion/react'
-import type { CSSProperties } from 'react'
-import { cn } from '@/lib/utils'
+import { type Card, GLYPH, type Position } from '@soba/core'
+import { confirmView, formatQty, formatUsdPrice } from '@soba/glass-format'
+import { Check, X } from 'lucide-react'
+import Image from 'next/image'
+import { useState } from 'react'
+import { Lens } from '@/components/lens/lens'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { VENUE_LOGOS } from '@/lib/venues'
+import { useDemoFeed } from './demo-feed'
 
-/** What exchanges report about a key, exactly the facts Sōba checks before saving one. */
-const KEY_READOUTS = [
-  { title: 'BYBIT · DEMO', lines: ['READ-WRITE ✓', 'ORDERS ✓ POSITIONS ✓', 'WALLET ✗ WITHDRAW ✗'] },
-  { title: 'HYPERLIQUID · AGENT', lines: ['TRADE ✓', 'WITHDRAW: NOT POSSIBLE', 'EXPIRES IN 180 DAYS'] },
-  { title: 'BINANCE · LIVE', lines: ['FUTURES ✓', 'WITHDRAWALS ✗', 'IP-LOCKED ✓'] },
-  { title: 'OKX · DEMO', lines: ['READ ✓ TRADE ✓', 'WITHDRAW ✗', 'TRANSFER ✗'] },
-  { title: 'COINBASE · LIVE', lines: ['VIEW ✓', 'TRADE ✗', 'TRANSFER ✗'] },
-]
-
-/** A terminal line typing itself out, left to right. */
-function typed(delay: number): Variants {
-  return {
-    hidden: { clipPath: 'inset(0 100% 0 0)' },
-    typed: { clipPath: 'inset(0 0% 0 0)', transition: { duration: 0.9, delay, ease: 'linear' } },
-  }
-}
-
-/** Neon's dot-matrix symbol: a 7×7 grid of dots whose radii trace a shape. */
-function DotMark({ shape }: { shape: 'wedge' | 'ring' | 'burst' }) {
-  const dots: { x: number; y: number; r: number }[] = []
-  for (let row = 0; row < 7; row++) {
-    for (let col = 0; col < 7; col++) {
-      const dx = col - 3
-      const dy = row - 3
-      const d = Math.hypot(dx, dy)
-      const r =
-        shape === 'wedge'
-          ? Math.max(0.4, 2.6 - ((col + row) / 12) * 2.4)
-          : shape === 'ring'
-            ? Math.max(0.4, 2.5 - Math.abs(d - 2.6) * 1.6)
-            : Math.max(0.4, 2.6 - d * 0.55)
-      // Rounded: Safari and Node disagree in the last digits of Math results,
-      // which would make the server's markup differ from the browser's.
-      dots.push({ x: 4 + col * 8, y: 4 + row * 8, r: Math.round(r * 1000) / 1000 })
-    }
-  }
+/**
+ * Safety as a benefit cluster (Kraken recipe): one wide split panel for the
+ * strongest promise, two half panels below, a plain caveat outside the cards.
+ */
+export function Safety() {
   return (
-    <svg viewBox="0 0 56 56" aria-hidden className="size-14">
-      {dots.map((dot) => (
-        <circle key={`${dot.x}-${dot.y}`} cx={dot.x} cy={dot.y} r={dot.r} fill="currentColor" />
-      ))}
-    </svg>
+    <section
+      id="safety"
+      aria-labelledby="safety-title"
+      className="mx-auto max-w-[1284px] scroll-mt-24 px-4 pt-24 sm:pt-28"
+    >
+      <div className="mx-auto max-w-[828px] text-center">
+        <h2 id="safety-title" className="text-heading text-headline">
+          Built so nothing moves by accident
+        </h2>
+        <p className="text-support mt-3 text-caption">
+          Sōba never holds your money, and it can’t withdraw it.
+        </p>
+      </div>
+
+      <div className="panel mt-8 grid grid-cols-1 overflow-hidden md:grid-cols-2">
+        <div className="flex items-center justify-center bg-raised p-6 sm:p-10">
+          <KeyReceipt />
+        </div>
+        <div className="flex flex-col items-center justify-center p-8 text-center sm:p-12">
+          <h3 className="text-card-heading max-w-[404px] text-headline">Keys that trade, never withdraw</h3>
+          <p className="mt-3 max-w-[404px] text-base text-caption">
+            Sōba asks the exchange what a key can do and refuses any key that could move money out. Keys are
+            encrypted, and Sōba asks you to lock them to its server.
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
+        <article className="panel flex flex-col overflow-hidden">
+          <div className="p-7">
+            <h3 className="text-card-heading text-headline">Practice first</h3>
+            <p className="mt-2 text-base text-caption">
+              Every app keeps a Live and a Practice login. One switch moves the website and your glasses
+              together.
+            </p>
+          </div>
+          <div className="mt-auto flex justify-center bg-raised px-6 py-10">
+            <ModeSwitchFragment />
+          </div>
+        </article>
+        <article className="panel flex flex-col overflow-hidden">
+          <div className="p-7">
+            <h3 className="text-card-heading text-headline">Nothing moves without your tap</h3>
+            <p className="mt-2 text-base text-caption">
+              Every trade shows a read-back on the lens first: what, how much, where. Tap to send, double-tap
+              to cancel.
+            </p>
+          </div>
+          <div className="force-dark mt-auto px-6 py-8 [background:var(--soba-stage)]">
+            <ReadBackFragment />
+          </div>
+        </article>
+      </div>
+    </section>
   )
 }
 
-function Module({
-  label,
-  title,
-  items,
-  dark,
-}: {
-  label: string
-  title: string
-  items: string[]
-  dark?: boolean
-}) {
+/** What Sōba shows before saving an exchange key: the exchange's own answer. */
+function KeyReceipt() {
+  const rows = [
+    { label: 'Read balances and positions', ok: true },
+    { label: 'Place and close orders', ok: true },
+    { label: 'Withdraw', ok: false },
+    { label: 'Transfer between accounts', ok: false },
+  ]
   return (
-    <div
-      className={cn(
-        'flex flex-col gap-4 border p-5',
-        dark ? 'border-ink bg-ink text-paper' : 'border-ink/40 bg-tile',
-      )}
-    >
-      <p className={cn('font-mono text-[11px] uppercase', dark ? 'text-paper/60' : 'text-ink/60')}>{label}</p>
-      <p className="text-[22px] tracking-[-0.03em]">{title}</p>
-      <ul className={cn('flex flex-col gap-1.5 text-[15px]', dark ? 'text-paper/80' : 'text-ink/75')}>
-        {items.map((item) => (
-          <li key={item}>{item}</li>
+    <div className="w-full max-w-[380px] rounded-[16px] bg-panel p-5 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_8px_24px_-12px_rgb(0_0_0/0.18)]">
+      <div className="flex items-center gap-3">
+        <Image src={VENUE_LOGOS.bybit} alt="" className="size-8 rounded-[8px]" width={32} height={32} />
+        <div>
+          <p className="text-[15px] font-semibold text-headline">Bybit checked this key</p>
+          <p className="text-[13px] text-caption">Locked to Sōba’s server address</p>
+        </div>
+      </div>
+      <ul className="mt-4 flex flex-col gap-2.5">
+        {rows.map((row) => (
+          <li key={row.label} className="flex items-center gap-2.5 text-[14px]">
+            <span
+              className={`flex size-5 items-center justify-center rounded-full ${row.ok ? 'bg-up-soft text-up' : 'bg-down-soft text-down'}`}
+            >
+              {row.ok ? <Check className="size-3" aria-hidden /> : <X className="size-3" aria-hidden />}
+            </span>
+            <span className={row.ok ? 'text-headline' : 'text-caption'}>{row.label}</span>
+            <span className="sr-only">{row.ok ? 'allowed' : 'not allowed'}</span>
+          </li>
         ))}
       </ul>
     </div>
   )
 }
 
-/** A connector between modules with a dot travelling along it, looping: an order on its way. */
-function Travel({ label, delay }: { label: string; delay: number }) {
+/** The real switch from the app header (it switches here too, for the feel of it). */
+function ModeSwitchFragment() {
+  const [mode, setMode] = useState('live')
   return (
-    <div className="flex items-center justify-center gap-2 font-mono text-[11px] uppercase text-ink/60 md:flex-col">
-      <span className="max-md:hidden">{label}</span>
-      <div className="relative h-10 w-px bg-ink/25 md:h-px md:w-16">
-        <motion.span
-          aria-hidden
-          className="absolute size-2 rounded-full bg-[#148a5e] shadow-[0_0_10px_#34d59a] max-md:left-1/2 max-md:-translate-x-1/2 md:top-1/2 md:-translate-y-1/2"
-          animate={{ left: ['0%', '100%'], top: ['0%', '100%'], opacity: [0, 1, 1, 0] }}
-          transition={{
-            duration: 1.1,
-            delay,
-            repeat: Number.POSITIVE_INFINITY,
-            repeatDelay: 1.1,
-            ease: 'easeInOut',
-          }}
-        />
-      </div>
-      <ArrowRight aria-hidden className="size-4 max-md:rotate-90" />
+    <div className="flex flex-col items-center gap-3">
+      <SegmentedControl
+        label="Live or Practice"
+        size="lg"
+        options={[
+          { value: 'live', label: 'Live' },
+          { value: 'test', label: 'Practice' },
+        ]}
+        value={mode}
+        onChange={setMode}
+      />
+      <p className="text-[13px] text-caption">
+        {mode === 'live' ? 'Your real accounts' : 'Each app’s practice account: practice money, no risk'}
+      </p>
     </div>
   )
 }
 
-export function Safety() {
+/** The read-back for closing half of the demo account's largest position, from the lens formatter. */
+function ReadBackFragment() {
+  const { portfolio } = useDemoFeed()
+  const top = portfolio?.connections
+    .flatMap((c) => c.positions)
+    .sort((a, b) => Math.abs(b.size * b.markPrice) - Math.abs(a.size * a.markPrice))[0]
+  const view = top ? confirmView(cardFor(top), closeHalf(top), { now: top.asOf, connected: true }) : null
   return (
-    <div id="safety" className="scroll-mt-20">
-      {/* Terminal proof theatre */}
-      <section className="relative overflow-hidden border-b border-edge">
-        <div className="mx-auto grid max-w-[1856px] gap-12 px-5 py-20 md:px-8 md:py-32 lg:grid-cols-[352px_minmax(0,1fr)]">
-          <div className="flex items-end gap-4 lg:flex-col lg:items-start lg:justify-between">
-            <p className="eyebrow">Safety</p>
-            <p className="chapter-number" aria-hidden>
-              03
-            </p>
-          </div>
-          <div className="flex flex-col gap-14">
-            <div className="flex flex-col gap-5">
-              {/* The heading watches the viewport, not the lines: a line clipped to
-                  nothing has no visible area, so it would never count as in view. */}
-              <motion.h2
-                className="text-[28px] leading-[1.6] sm:text-[44px] sm:leading-[1.55]"
-                initial="hidden"
-                whileInView="typed"
-                viewport={{ once: true, margin: '-15% 0px' }}
-              >
-                <motion.span className="terminal-line" variants={typed(0)}>
-                  Trade-only keys.
-                </motion.span>
-                <br />
-                <motion.span className="terminal-line" variants={typed(0.95)}>
-                  Never withdraws.
-                </motion.span>
-              </motion.h2>
-              <p className="max-w-[640px] font-mono text-[14px] uppercase leading-[1.5] text-phosphor sm:text-[18px]">
-                Sōba asks the exchange what each key can do, then decides. Keys that can move money are
-                refused before they are saved.
-              </p>
-            </div>
-
-            {/* Phone: a tidy two-column pile, then the "0" panel underneath.
-                Wider screens: readouts scattered like receipts, the panel on top. */}
-            <div className="relative flex flex-col gap-6 md:block md:min-h-[460px]">
-              <ul
-                aria-label="What exchanges report about a key"
-                className="grid grid-cols-2 gap-2 md:absolute md:inset-0 md:block"
-              >
-                {KEY_READOUTS.map((key, i) => (
-                  <motion.li
-                    initial={{ opacity: 0, y: -40, rotate: -3 }}
-                    whileInView={{ opacity: 1, y: 0, rotate: 0 }}
-                    viewport={{ once: true, margin: '-10% 0px' }}
-                    transition={{ delay: 0.15 * i, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-                    key={key.title}
-                    className={cn(
-                      'min-w-0 border border-edge bg-panel font-mono text-[11px] leading-[1.6] text-caption md:absolute md:top-[var(--t)] md:left-[var(--l)] md:w-[260px]',
-                      i === KEY_READOUTS.length - 1 && 'max-md:col-span-2',
-                    )}
-                    style={
-                      {
-                        '--l': `${4 + i * 15}%`,
-                        '--t': `${8 + (i % 3) * 22 + i * 4}%`,
-                        zIndex: i,
-                      } as CSSProperties
-                    }
-                  >
-                    <p className="border-b border-edge bg-band px-3 py-1.5 text-body">{key.title}</p>
-                    <div className="px-3 py-2.5">
-                      {key.lines.map((line) => (
-                        <p
-                          key={line}
-                          className={cn(line.includes('✗') || line.includes('NOT') ? 'text-phosphor' : '')}
-                        >
-                          {line}
-                        </p>
-                      ))}
-                    </div>
-                  </motion.li>
-                ))}
-              </ul>
-              <motion.div
-                className="relative z-20 w-full border border-edge bg-canvas p-6 sm:p-8 md:absolute md:right-0 md:bottom-0 md:max-w-[380px]"
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-10% 0px' }}
-                transition={{ delay: 0.9, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-              >
-                <p className="text-[64px] leading-none tracking-[-0.02em] text-headline sm:text-[80px]">0</p>
-                <p className="mt-4 text-[15px] text-body">
-                  Keys with withdrawal rights that Sōba will store. Each key is checked with the exchange
-                  first, and refused if it can move money.
-                </p>
-              </motion.div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Mint paper thesis */}
-      <section className="bg-paper text-ink">
-        <div className="mx-auto flex max-w-[1280px] flex-col gap-16 px-5 py-20 md:px-8 md:py-32">
-          <h2 className="max-w-[980px] text-[34px] leading-[1.15] tracking-[-0.04em] sm:text-[52px]">
-            Your keys can <span className="marker">trade</span>. They can{' '}
-            <span className="marker">never withdraw</span>, and they are destroyed the moment you disconnect.
-          </h2>
-
-          <div className="flex flex-col gap-3 border-t border-ink/20 pt-10">
-            <p className="font-mono text-[11px] uppercase text-ink/60">How an order travels</p>
-            <div className="grid items-stretch gap-3 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
-              <Module
-                label="Your glasses"
-                title="Tap, then confirm"
-                items={['Preset sizes only', 'Read-back before sending']}
-              />
-              <Travel label="tap" delay={0} />
-              <Module
-                dark
-                label="Sōba"
-                title="Checks, then signs"
-                items={['Re-checks the preset', 'Trade-only key, encrypted', 'Locked to one server IP']}
-              />
-              <Travel label="reduce-only" delay={1.1} />
-              <Module
-                label="The exchange"
-                title="Fills, then answers"
-                items={['Its own receipt', 'Shown on your lens']}
-              />
-            </div>
-          </div>
-
-          <ul className="grid gap-4 md:grid-cols-3">
-            {[
-              {
-                shape: 'wedge' as const,
-                title: 'Trade-only keys',
-                body: 'Exchange keys can read and trade. Withdraw and transfer permissions are refused on sight.',
-              },
-              {
-                shape: 'ring' as const,
-                title: 'Approve once, never withdraw',
-                body: 'On Hyperliquid you approve a trading agent in your own wallet. It can’t move funds and expires in 180 days.',
-              },
-              {
-                shape: 'burst' as const,
-                title: 'Every order needs your tap',
-                body: 'Sōba never trades on its own. Each order is a preset you picked and confirmed on the lens.',
-              },
-            ].map((tile) => (
-              <li key={tile.title} className="flex min-h-[300px] flex-col justify-between bg-tile p-8">
-                <motion.div
-                  animate={{ opacity: [0.55, 1, 0.55] }}
-                  transition={{ duration: 3, repeat: Number.POSITIVE_INFINITY, ease: 'easeInOut' }}
-                >
-                  <DotMark shape={tile.shape} />
-                </motion.div>
-                <div className="flex flex-col gap-3">
-                  <p className="text-[24px] leading-[1.25] tracking-[-0.02em]">{tile.title}</p>
-                  <p className="text-[15px] text-ink/70">{tile.body}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+    <div className="w-full">
+      <Lens view={view} empty={['Loading the live demo…']} />
     </div>
   )
+}
+
+function closeHalf(p: Position): Card['actions'][number] {
+  return {
+    id: 'close-50',
+    label: 'Close 50%',
+    confirm: [
+      { text: `Close 50% of ${p.symbol} ${p.side} ${p.leverage}x`, tone: 'bright' },
+      {
+        text: `${formatQty(p.size / 2)} ${p.symbol} at market, ~${formatUsdPrice(p.markPrice)}`,
+        tone: 'normal',
+      },
+      { text: `Hyperliquid ${GLYPH.dot} Live`, tone: 'dim' },
+    ],
+  }
+}
+
+function cardFor(p: Position): Card {
+  return {
+    id: 'pos',
+    kind: 'position',
+    title: 'Hyperliquid',
+    mode: p.mode,
+    asOf: p.asOf,
+    body: [],
+    actions: [closeHalf(p)],
+  }
 }

@@ -7,6 +7,8 @@ import { type ClientMessage, type ServerMessage, ServerMessageSchema, SOCKET } f
  */
 export interface Socket {
   send(message: ClientMessage): void
+  /** Mic audio for the spoken command in progress (dropped when not connected). */
+  sendBinary(data: Uint8Array): void
   close(): void
 }
 
@@ -59,6 +61,9 @@ export function connectSocket(opts: {
 
   return {
     send,
+    sendBinary(data) {
+      if (ws?.readyState === WebSocket.OPEN) ws.send(data)
+    },
     close() {
       closedByUs = true
       if (retry) clearTimeout(retry)

@@ -3,25 +3,36 @@ import type { AccountSnapshot } from '../venues/types'
 import { formatUsd, signedUsd } from './numbers'
 
 /**
- * One card per connected account: what it's worth and what's free. Exchanges
- * show equity; spot-only accounts (Coinbase) show the total and the biggest
- * holdings. Shown after the position cards, which matter more mid-session.
+ * One card per connected account: what it's worth and what's in it. Shown
+ * after the position cards, which matter more mid-session. Three shapes:
+ * prediction accounts (bets), spot accounts (holdings) and trading accounts
+ * (equity, free margin, open positions).
  */
 export function accountCard(s: AccountSnapshot): Card | null {
-  const body: Card['body'] = []
+  if (s.accountValueUsd === null) return null
+  const predictions = s.predictions ?? []
   const holdings = s.holdings ?? []
+  const body: Card['body'] = []
 
-  if (holdings.length > 0 || (s.positions.length === 0 && s.venue === 'coinbase')) {
-    if (s.accountValueUsd === null) return null
+  if (VENUES[s.venue].kind === 'prediction') {
+    const pnl = predictions.reduce((sum, p) => sum + p.pnlUsd, 0)
+    const won = predictions.filter((p) => p.redeemable).length
+    body.push({ text: `${formatUsd(s.accountValueUsd)} in bets`, tone: 'bright' })
+    body.push({
+      text: predictions.length ? `${predictions.length} open ${GLYPH.dot} ${signedUsd(pnl)}` : 'No open bets',
+      tone: 'normal',
+    })
+    if (won) body.push({ text: `${won} won, ready to redeem`, tone: 'dim' })
+  } else if (s.positions.length === 0 && holdings.length > 0 && VENUES[s.venue].kind !== 'perps') {
+    // Spot-only accounts (Coinbase): the total and the biggest holdings.
     body.push({ text: `${formatUsd(s.accountValueUsd)} total`, tone: 'bright' })
     const top = holdings.slice(0, 2).map((h) => `${h.asset} ${formatUsd(h.valueUsd)}`)
-    if (top.length) body.push({ text: top.join(` ${GLYPH.dot} `), tone: 'normal' })
+    body.push({ text: top.join(` ${GLYPH.dot} `), tone: 'normal' })
     const rest = holdings.slice(2)
     if (rest.length === 1)
       body.push({ text: `${rest[0]!.asset} ${formatUsd(rest[0]!.valueUsd)}`, tone: 'dim' })
     else if (rest.length > 1) body.push({ text: `+${rest.length} more holdings`, tone: 'dim' })
   } else {
-    if (s.accountValueUsd === null) return null
     body.push({ text: `${formatUsd(s.accountValueUsd)} equity`, tone: 'bright' })
     if (s.freeUsd !== null && s.freeUsd !== undefined) {
       body.push({ text: `${formatUsd(s.freeUsd)} free to trade`, tone: 'normal' })

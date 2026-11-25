@@ -1,5 +1,24 @@
 import { env, isProduction } from './env'
 
+/** Codes stay showable in development for as long as they are valid. */
+const DEV_CODE_TTL_MS = 10 * 60 * 1000
+
+/**
+ * Development without an email provider: the latest code per address, so the
+ * sign-in page can show it ("Dev code: 123456") instead of sending people to
+ * the server log. Never filled in production.
+ */
+const devCodes = new Map<string, { code: string; at: number }>()
+
+/** Codes are shown on the page only in development with no email provider. */
+export const showsDevCodes = !isProduction && !env.RESEND_API_KEY
+
+export function devCodeFor(email: string): string | null {
+  if (!showsDevCodes) return null
+  const entry = devCodes.get(email.trim().toLowerCase())
+  return entry && Date.now() - entry.at < DEV_CODE_TTL_MS ? entry.code : null
+}
+
 /**
  * Sends the 6-digit sign-in code. With RESEND_API_KEY set it uses Resend's REST
  * API; without it (development only) the code is printed to the server log so
@@ -8,6 +27,7 @@ import { env, isProduction } from './env'
 export async function sendSignInCode(email: string, code: string): Promise<void> {
   if (!env.RESEND_API_KEY) {
     if (isProduction) throw new Error('No email provider configured')
+    devCodes.set(email.trim().toLowerCase(), { code, at: Date.now() })
     console.log(`[mail:dev] sign-in code for ${email}: ${code}`)
     return
   }

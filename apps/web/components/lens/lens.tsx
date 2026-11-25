@@ -90,7 +90,7 @@ export function Lens({
           )}
         </div>
       </div>
-      {label && <figcaption className="eyebrow flex items-center gap-2">{label}</figcaption>}
+      {label && <figcaption className="flex items-center gap-2 text-[13px] text-caption">{label}</figcaption>}
       <style>{`@keyframes lens-refresh{from{opacity:.35;filter:blur(.6px)}to{opacity:1;filter:none}}`}</style>
     </figure>
   )

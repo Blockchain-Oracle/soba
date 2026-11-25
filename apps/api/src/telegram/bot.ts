@@ -1,0 +1,428 @@
+import { randomUUID } from 'node:crypto'
+import { Bot, InlineKeyboard } from 'grammy'
+import type { Message, User } from 'grammy/types'
+import { callEvents } from '../calls/events'
+import { parsingAvailable } from '../calls/parse'
+import {
+  follow,
+  followers,
+  getCall,
+  getSource,
+  type SourceInput,
+  settleCall,
+  upsertSource,
+} from '../calls/repo'
+import { receiveCall } from '../calls/service'
+import { refreshStatus } from '../calls/status'
+import { env } from '../env'
+import { html, send, setBotUsername } from './api'
+import { syncBotProfile } from './profile'
+import { consumeLinkCode, linkForTelegramUser, linkForUser, linkTelegram, updateLink } from './repo'
+
+/**
+ * @soba1_bot: links a Telegram account to Sōba, and turns calls into glasses
+ * cards. Calls arrive three ways: forwarded or typed in the private chat; by
+ * tagging the bot under a call in any group (guest mode, Bot API 10); or posted
+ * in a channel that made the bot an admin. The bot reads and reports; trades
+ * only ever happen with a tap on the glasses.
+ */
+
+/** Telegram photos are JPEGs; skip anything bigger than this. */
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024
+
+const WEBSITE = () => env.WEB_ORIGIN.replace(/\/$/, '')
+
+const CONSENT_TEXT = [
+  '<b>Before I read your calls</b>',
+  'Sōba sends the text (or picture) of each call you give me to OpenAI, to turn it into a trade ticket.',
+  'Only the ticket is kept: coin, side, entry, stop, targets. Never your message.',
+  'Nothing trades unless you tap on your glasses.',
+].join('\n\n')
+
+const HOW_TO = [
+  '<b>Three ways to send me calls</b>',
+  '1. Forward a call from any channel to this chat (or paste it, or send a screenshot).',
+  '2. In a group, reply to a call and tag me, @{bot}.',
+  '3. Own a channel? Add me as an admin and every call posted there goes to your glasses.',
+  'Each call shows up on your glasses with a Copy button. I edit my message here as it goes: copied, first target, stop.',
+].join('\n')
+
+const consentKeyboard = () => new InlineKeyboard().text('Allow', 'consent:yes').text('Not now', 'consent:no')
+
+const fullName = (u: User) => [u.first_name, u.last_name].filter(Boolean).join(' ')
+
+let bot: Bot | null = null
+
+export function getBot(): Bot | null {
+  if (!env.TELEGRAM_BOT_TOKEN) return null
+  bot ??= build(new Bot(env.TELEGRAM_BOT_TOKEN))
+  return bot
+}
+
+/** Who posted the call, and when (a forward keeps the original). */
+function originOf(msg: Message): {
+  source: SourceInput | null
+  title: string
+  postedAt: Date
+  forwarded: boolean
+} {
+  const origin = msg.forward_origin
+  if (!origin) {
+    const author = msg.sender_chat
+      ? {
+          id: String(msg.sender_chat.id),
+          kind: 'channel' as const,
+          title: msg.sender_chat.title ?? 'a channel',
+          username: 'username' in msg.sender_chat ? (msg.sender_chat.username ?? null) : null,
+        }
+      : null
+    return {
+      source: author,
+      title: author?.title ?? 'you',
+      postedAt: new Date(msg.date * 1000),
+      forwarded: false,
+    }
+  }
+  const postedAt = new Date(origin.date * 1000)
+  switch (origin.type) {
+    case 'channel':
+      return {
+        source: {
+          id: String(origin.chat.id),
+          kind: 'channel',
+          title: origin.chat.title ?? 'a channel',
+          username: origin.chat.username ?? null,
+        },
+        title: origin.chat.title ?? 'a channel',
+        postedAt,
+        forwarded: true,
+      }
+    case 'chat': {
+      const chat = origin.sender_chat
+      const title = 'title' in chat && chat.title ? chat.title : 'a group'
+      return {
+        source: {
+          id: String(chat.id),
+          kind: 'group',
+          title,
+          username: 'username' in chat ? (chat.username ?? null) : null,
+        },
+        title,
+        postedAt,
+        forwarded: true,
+      }
+    }
+    case 'user':
+      return {
+        source: {
+          id: `user:${origin.sender_user.id}`,
+          kind: 'user',
+          title: fullName(origin.sender_user),
+          username: origin.sender_user.username ?? null,
+        },
+        title: fullName(origin.sender_user),
+        postedAt,
+        forwarded: true,
+      }
+    case 'hidden_user':
+      return {
+        source: {
+          id: `hidden:${origin.sender_user_name}`,
+          kind: 'hidden',
+          title: origin.sender_user_name,
+          username: null,
+        },
+        title: origin.sender_user_name,
+        postedAt,
+        forwarded: true,
+      }
+  }
+}
+
+/** The biggest version of a photo in the message, as base64 for the reader (charts, screenshots of calls). */
+async function photoOf(b: Bot, msg: Message): Promise<{ data: string; mediaType: 'image/jpeg' } | undefined> {
+  const photo = msg.photo?.at(-1)
+  if (!photo || (photo.file_size ?? 0) > MAX_PHOTO_BYTES) return undefined
+  try {
+    const file = await b.api.getFile(photo.file_id)
+    if (!file.file_path) return undefined
+    const response = await fetch(
+      `https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${file.file_path}`,
+      {
+        signal: AbortSignal.timeout(15_000),
+      },
+    )
+    if (!response.ok) return undefined
+    return { data: Buffer.from(await response.arrayBuffer()).toString('base64'), mediaType: 'image/jpeg' }
+  } catch {
+    return undefined
+  }
+}
+
+function build(b: Bot): Bot {
+  const howTo = () => HOW_TO.replace('{bot}', b.botInfo?.username ?? 'soba_bot')
+
+  b.command('start', async (ctx) => {
+    if (ctx.chat.type !== 'private' || !ctx.from) return
+    const code = ctx.match.trim()
+    if (code) {
+      const userId = await consumeLinkCode(code)
+      if (!userId) {
+        await ctx.reply(`That link has expired. Press <b>Connect Telegram</b> on ${html(WEBSITE())} again.`, {
+          parse_mode: 'HTML',
+        })
+        return
+      }
+      await linkTelegram(userId, {
+        telegramUserId: String(ctx.from.id),
+        chatId: String(ctx.chat.id),
+        username: ctx.from.username ?? null,
+        name: fullName(ctx.from),
+      })
+      await ctx.reply(`<b>Linked to your Sōba account.</b>\n\n${howTo()}`, { parse_mode: 'HTML' })
+      await ctx.reply(CONSENT_TEXT, { parse_mode: 'HTML', reply_markup: consentKeyboard() })
+      return
+    }
+    const link = await linkForTelegramUser(String(ctx.from.id))
+    await ctx.reply(
+      link
+        ? howTo()
+        : `Hi, I’m Sōba’s bot. Link me to your account first: open ${html(WEBSITE())}/app/telegram and press <b>Connect Telegram</b>.`,
+      { parse_mode: 'HTML' },
+    )
+  })
+
+  b.command('help', (ctx) => ctx.reply(howTo(), { parse_mode: 'HTML' }))
+
+  b.command('privacy', async (ctx) => {
+    if (!ctx.from) return
+    const link = await linkForTelegramUser(String(ctx.from.id))
+    await ctx.reply(CONSENT_TEXT, { parse_mode: 'HTML', reply_markup: link ? consentKeyboard() : undefined })
+  })
+
+  b.callbackQuery(/^consent:(yes|no)$/, async (ctx) => {
+    const link = await linkForTelegramUser(String(ctx.from.id))
+    if (!link) {
+      await ctx.answerCallbackQuery({ text: 'Link Telegram on the Sōba website first.' })
+      return
+    }
+    const yes = ctx.match[1] === 'yes'
+    await updateLink(link.userId, { consentAt: yes ? new Date() : null })
+    await ctx.answerCallbackQuery({ text: yes ? 'Allowed' : 'Not allowed' })
+    await ctx.editMessageText(
+      yes
+        ? '<b>Allowed.</b> Forward me a call any time. You can change this with /privacy.'
+        : '<b>Not allowed.</b> I won’t read calls until you say so: send /privacy.',
+      { parse_mode: 'HTML' },
+    )
+  })
+
+  b.callbackQuery(/^ignore:(.+)$/, async (ctx) => {
+    const link = await linkForTelegramUser(String(ctx.from.id))
+    const call = await getCall(ctx.match[1] ?? '')
+    if (!link || !call || call.userId !== link.userId) {
+      await ctx.answerCallbackQuery({ text: 'That call isn’t yours.' })
+      return
+    }
+    const settled = await settleCall(call.id, 'ignored')
+    if (settled) {
+      await refreshStatus(settled)
+      callEvents.emit('changed', { userId: settled.userId })
+    }
+    await ctx.answerCallbackQuery({ text: settled ? 'Ignored' : 'It already moved on' })
+  })
+
+  // Private chat: forwarded calls, pasted text, screenshots.
+  b.on('message', async (ctx) => {
+    const msg = ctx.message
+    if (ctx.chat.type !== 'private' || !ctx.from) return
+    if (msg.text?.startsWith('/')) {
+      await ctx.reply(howTo(), { parse_mode: 'HTML' })
+      return
+    }
+    const link = await linkForTelegramUser(String(ctx.from.id))
+    if (!link) {
+      await ctx.reply(
+        `Link me to your Sōba account first: open ${html(WEBSITE())}/app/telegram and press <b>Connect Telegram</b>.`,
+        { parse_mode: 'HTML' },
+      )
+      return
+    }
+    if (!link.consentAt) {
+      await ctx.reply(`${CONSENT_TEXT}\n\nThen send the call again.`, {
+        parse_mode: 'HTML',
+        reply_markup: consentKeyboard(),
+      })
+      return
+    }
+    if (!parsingAvailable()) {
+      await ctx.reply('Call reading isn’t set up on this server yet.')
+      return
+    }
+    const text = msg.text ?? msg.caption ?? ''
+    if (!text && !msg.photo) {
+      await ctx.reply('Send me a call as text, a forward, or a picture.')
+      return
+    }
+    await ctx.replyWithChatAction('typing')
+    const origin = originOf(msg)
+    const result = await receiveCall({
+      recipients: [{ userId: link.userId, chatId: String(ctx.chat.id), replyTo: msg.message_id }],
+      via: origin.forwarded ? 'forward' : 'direct',
+      source: origin.source,
+      sourceTitle: origin.forwarded ? origin.title : 'you',
+      postedAt: origin.postedAt,
+      text,
+      image: await photoOf(b, msg),
+    })
+    if (!result.ok) {
+      await ctx.reply(`I couldn’t use that one: ${html(result.reason)}.`, {
+        parse_mode: 'HTML',
+        reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true },
+      })
+    }
+  })
+
+  // Guest mode: someone tagged the bot under a call in a group it isn't in.
+  b.on('guest_message', async (ctx) => {
+    const gm = ctx.update.guest_message
+    const caller = gm?.from
+    if (!gm || !caller) return
+    const answer = (text: string) =>
+      ctx.answerGuestQuery({
+        type: 'article',
+        id: randomUUID(),
+        title: 'Sōba',
+        input_message_content: { message_text: text, parse_mode: 'HTML' },
+      })
+    const link = await linkForTelegramUser(String(caller.id))
+    if (!link) {
+      await answer(`Link Telegram to Sōba first (${html(WEBSITE())}), then tag me under a call again.`)
+      return
+    }
+    if (!link.consentAt) {
+      await send(link.chatId, CONSENT_TEXT, consentKeyboard())
+      await answer('I sent you a private message first. Allow call reading there, then tag me again.')
+      return
+    }
+    if (!parsingAvailable()) {
+      await answer('Call reading isn’t set up on this server yet.')
+      return
+    }
+    // The call is the message they replied to (or their own message, minus the tag).
+    const target = gm.reply_to_message ?? gm
+    const mention = new RegExp(`@${b.botInfo?.username ?? 'soba'}\\b`, 'gi')
+    const text = (target.text ?? target.caption ?? '').replace(target === gm ? mention : /$^/, '').trim()
+    const origin = originOf(target)
+    const author =
+      !origin.forwarded && target.from && !target.sender_chat
+        ? {
+            id: `user:${target.from.id}`,
+            kind: 'user' as const,
+            title: fullName(target.from),
+            username: target.from.username ?? null,
+          }
+        : origin.source
+    const group = 'title' in gm.chat && gm.chat.title ? gm.chat.title : null
+    const title = author
+      ? `${author.title}${group && author.title !== group ? ` in ${group}` : ''}`
+      : (group ?? 'a group')
+    const result = await receiveCall({
+      recipients: [{ userId: link.userId, chatId: link.chatId }],
+      via: 'guest',
+      source: author,
+      sourceTitle: title,
+      postedAt: origin.postedAt,
+      text,
+      image: await photoOf(b, target),
+    })
+    // Said in the group, so it stays short: details are in the private chat.
+    await answer(
+      result.ok
+        ? `📥 Sent to ${html(caller.first_name)}’s glasses: <b>${html(result.title)}</b>`
+        : `Couldn’t read that one: ${html(result.reason)}.`,
+    )
+  })
+
+  // A channel that made the bot an admin: each post may be a call for its followers.
+  b.on('channel_post', async (ctx) => {
+    const post = ctx.channelPost
+    const chatId = String(post.chat.id)
+    const source = await getSource(chatId)
+    if (!source?.botAdmin || !parsingAvailable()) return
+    const recipients = []
+    for (const userId of await followers(chatId)) {
+      const link = await linkForUser(userId)
+      if (link?.consentAt) recipients.push({ userId, chatId: link.chatId })
+    }
+    if (recipients.length === 0) return
+    const text = post.text ?? post.caption ?? ''
+    if (!text && !post.photo) return
+    await receiveCall({
+      recipients,
+      via: 'channel',
+      source: {
+        id: chatId,
+        kind: 'channel',
+        title: post.chat.title ?? 'a channel',
+        username: post.chat.username ?? null,
+      },
+      sourceTitle: post.chat.title ?? 'a channel',
+      postedAt: new Date(post.date * 1000),
+      text,
+      image: await photoOf(b, post),
+    })
+  })
+
+  // Added to (or removed from) a channel as an admin.
+  b.on('my_chat_member', async (ctx) => {
+    const update = ctx.myChatMember
+    const chat = update.chat
+    if (chat.type !== 'channel') return
+    const id = String(chat.id)
+    const title = chat.title ?? 'your channel'
+    const admin = update.new_chat_member.status === 'administrator'
+    const link = await linkForTelegramUser(String(update.from.id))
+    await upsertSource(
+      { id, kind: 'channel', title, username: chat.username ?? null },
+      { botAdmin: admin, ...(admin ? { addedBy: link?.userId ?? null } : {}) },
+    )
+    if (!link) return
+    if (admin) {
+      await follow(link.userId, id)
+      await send(link.chatId, `I’m reading <b>${html(title)}</b> now. Calls posted there go to your glasses.`)
+    } else {
+      await send(link.chatId, `I can’t read <b>${html(title)}</b> any more.`)
+    }
+  })
+
+  b.catch((error) => console.warn(`[telegram] update failed: ${String(error.error).slice(0, 160)}`))
+  return b
+}
+
+/**
+ * Development: long polling (no public address needed). Production: set
+ * TELEGRAM_WEBHOOK_SECRET; updates then arrive at /api/telegram-webhook.
+ */
+export async function startTelegramBot(): Promise<void> {
+  const b = getBot()
+  if (!b) return
+  await b.init()
+  setBotUsername(b.botInfo.username)
+  void syncBotProfile(b.api, b.botInfo)
+    .then((changed) => {
+      if (changed.length) console.log(`[telegram] @${b.botInfo.username} updated: ${changed.join(', ')}`)
+    })
+    .catch((error) =>
+      console.warn(`[telegram] couldn’t update the bot’s settings: ${String(error).slice(0, 160)}`),
+    )
+  if (env.TELEGRAM_WEBHOOK_SECRET) return
+  void b.start({
+    allowed_updates: ['message', 'callback_query', 'channel_post', 'my_chat_member', 'guest_message'],
+    onStart: (info) => console.log(`[telegram] @${info.username} is listening (long polling)`),
+  })
+}
+
+export async function stopTelegramBot(): Promise<void> {
+  if (bot?.isRunning()) await bot.stop()
+}

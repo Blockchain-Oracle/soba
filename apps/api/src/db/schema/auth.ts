@@ -93,6 +93,25 @@ export const deviceCode = pgTable(
   ],
 )
 
+/** Wallets that sign in to a user (Better Auth `siwe` plugin). One wallet belongs to one user. */
+export const walletAddress = pgTable(
+  'wallet_address',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    address: text('address').notNull(),
+    chainId: integer('chain_id').notNull(),
+    isPrimary: boolean('is_primary').default(false).notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('walletAddress_userId_idx').on(table.userId),
+    index('walletAddress_address_idx').on(table.address),
+  ],
+)
+
 export const userRelations = relations(user, ({ many }) => ({
   sessions: many(session),
   accounts: many(account),

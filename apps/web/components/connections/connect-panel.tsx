@@ -1,11 +1,19 @@
 'use client'
 
 import { VENUES, type VenueId } from '@soba/core'
-import { AlertTriangle, Check, Info } from 'lucide-react'
+import { AlertTriangle, Check, Info, X } from 'lucide-react'
 import Image from 'next/image'
 import type { ReactNode } from 'react'
-import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
+import {
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from '@/components/ui/drawer'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { useFocusOnMount } from '@/lib/use-focus-on-mount'
 import { useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { VENUE_LOGOS } from '@/lib/venues'
@@ -34,7 +42,9 @@ export function ConnectPanel({
     <div className="flex items-center gap-3">
       {logo && <Image src={logo} alt="" width={40} height={40} className="size-10 rounded-[9px]" />}
       <div className="text-left">
-        <p className="text-[22px] leading-tight tracking-[-0.03em] text-headline">Connect {info.name}</p>
+        <p className="text-[22px] leading-tight font-bold tracking-[-0.02em] text-headline">
+          Connect {info.name}
+        </p>
         <p className="text-[14px] text-caption">{info.blurb}</p>
       </div>
     </div>
@@ -45,9 +55,9 @@ export function ConnectPanel({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
           side="right"
-          className="w-full gap-0 overflow-y-auto border-edge bg-canvas p-0 sm:max-w-[560px]"
+          className="w-full gap-0 overflow-y-auto border-edge bg-panel p-0 sm:max-w-[560px]"
         >
-          <SheetHeader className="sticky top-0 z-10 border-b border-edge bg-canvas/95 p-6 backdrop-blur">
+          <SheetHeader className="sticky top-0 z-10 border-b border-edge bg-panel/95 p-6 pr-16 backdrop-blur">
             <SheetTitle asChild>{header ?? <span />}</SheetTitle>
             <SheetDescription className="sr-only">{info?.connectWith}</SheetDescription>
           </SheetHeader>
@@ -59,10 +69,18 @@ export function ConnectPanel({
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="max-h-[94dvh] border-edge bg-canvas">
-        <DrawerHeader className="border-b border-edge px-5 pb-4">
-          <DrawerTitle asChild>{header ?? <span />}</DrawerTitle>
-          <DrawerDescription className="sr-only">{info?.connectWith}</DrawerDescription>
+      <DrawerContent className="max-h-[94dvh] rounded-t-[20px] border-none bg-panel">
+        <DrawerHeader className="flex-row items-start justify-between gap-3 border-b border-edge px-5 pb-4">
+          <div className="min-w-0">
+            <DrawerTitle asChild>{header ?? <span />}</DrawerTitle>
+            <DrawerDescription className="sr-only">{info?.connectWith}</DrawerDescription>
+          </div>
+          <DrawerClose
+            aria-label="Close"
+            className="-mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-[12px] text-caption hover:bg-control hover:text-headline"
+          >
+            <X className="size-5" strokeWidth={1.75} aria-hidden />
+          </DrawerClose>
         </DrawerHeader>
         <div className="overflow-y-auto px-5 pt-5 pb-[max(env(safe-area-inset-bottom),24px)]">{children}</div>
       </DrawerContent>
@@ -88,6 +106,8 @@ export function SafetyReceipt({
   report: ReportLine[]
   actions: ReactNode
 }) {
+  // The flow just finished: say so by moving focus to the result.
+  const heading = useFocusOnMount<HTMLHeadingElement>(true)
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-4">
@@ -95,13 +115,19 @@ export function SafetyReceipt({
           <Check aria-hidden className="size-5" />
         </span>
         <div>
-          <p className="text-[26px] tracking-[-0.03em] text-headline">{title}</p>
+          <h2
+            ref={heading}
+            tabIndex={-1}
+            className="text-[26px] font-bold tracking-[-0.02em] text-headline outline-none"
+          >
+            {title}
+          </h2>
           {accountRef && <p className="mt-1 font-mono text-[13px] text-caption">{accountRef}</p>}
         </div>
       </div>
       <div className="flex flex-col gap-3">
-        <p className="eyebrow">What the exchange reported</p>
-        <ul className="ruled grid-cols-1">
+        <p className="text-[13px] font-medium text-caption">What the exchange reported</p>
+        <ul className="divide-y divide-edge overflow-hidden rounded-[14px] border border-edge">
           {report.map((line) => (
             <li key={line.label} className="flex items-start gap-3 px-4 py-3">
               <span
@@ -109,7 +135,7 @@ export function SafetyReceipt({
                   'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full',
                   line.status === 'pass' && 'bg-command/15 text-command',
                   line.status === 'warn' && 'bg-warn/15 text-warn',
-                  line.status === 'info' && 'bg-band text-caption',
+                  line.status === 'info' && 'bg-control text-caption',
                 )}
               >
                 {line.status === 'pass' ? (

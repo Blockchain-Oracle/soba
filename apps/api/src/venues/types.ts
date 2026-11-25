@@ -1,44 +1,7 @@
-import type { Mode, VenueId } from '@soba/core'
+import type { Holding, Mode, Position, PredictionPosition, VenueId } from '@soba/core'
 
-/**
- * One normalised shape for every venue, so the card composer, alerts and
- * voice never care whether a position came from Hyperliquid or Bybit.
- */
-export interface Position {
-  connectionId: string
-  venue: VenueId
-  mode: Mode
-  /** The coin or ticker as the user knows it: "ETH", "BTC", "AAPL". */
-  symbol: string
-  /**
-   * The venue's own market id, unique within a connection: "ETH" on
-   * Hyperliquid, "BTC/USDT:USDT" on an exchange (CCXT symbol). Used in ids.
-   */
-  instrument: string
-  side: 'long' | 'short'
-  /** Absolute size in the instrument's units. */
-  size: number
-  entryPrice: number
-  markPrice: number
-  unrealizedPnlUsd: number
-  /** Return on margin as a fraction (0.021 = +2.1%). */
-  returnOnMargin: number
-  leverage: number
-  marginMode: 'cross' | 'isolated'
-  liquidationPrice: number | null
-  /** Percent move against the position that would liquidate it. */
-  liquidationDistancePct: number | null
-  /** Existing reduce-only stop, if any. */
-  stopPrice: number | null
-  asOf: number
-}
-
-/** A spot holding, for accounts that hold coins rather than positions (Coinbase). */
-export interface Holding {
-  asset: string
-  amount: number
-  valueUsd: number
-}
+// The shapes every venue is normalised to live in @soba/core (the website reads them too).
+export type { Holding, Position, PredictionPosition } from '@soba/core'
 
 export interface AccountSnapshot {
   connectionId: string
@@ -51,6 +14,8 @@ export interface AccountSnapshot {
   positions: Position[]
   /** Largest holdings first. Only for spot accounts. */
   holdings?: Holding[]
+  /** Prediction-market holdings (Polymarket). */
+  predictions?: PredictionPosition[]
   asOf: number
 }
 
@@ -69,6 +34,61 @@ export type VenueAction =
   | (ActionTarget & { kind: 'stop'; distancePct: number })
   | (ActionTarget & { kind: 'clearStop' })
 
+/** Actions on a prediction holding, named by the outcome's token id. */
+export type PredictionAction =
+  | { kind: 'sell'; tokenId: string; percent: number }
+  | { kind: 'buy'; tokenId: string; usd: number }
+
+/** A trade that filled at the venue (by the user anywhere, or by Sōba). */
+export interface Fill {
+  connectionId: string
+  /** The venue's order id, when it reports one: matches a Sōba receipt's venueRef. */
+  orderId: string | null
+  /** Unique per fill at the venue, for de-duplication. */
+  fillId: string
+  /** What was traded, as the user knows it: "ETH", or a market question. */
+  market: string
+  side: 'buy' | 'sell'
+  size: number
+  price: number
+  /** USD value of the fill, when known. */
+  valueUsd: number | null
+  /** Outcome traded, for prediction markets ("Yes"), and its token. */
+  outcome?: string
+  tokenId?: string
+  at: number
+}
+
+/** What a running stream reports back. */
+export interface WatchEvents {
+  onSnapshot: (snapshot: AccountSnapshot) => void
+  onError: (message: string) => void
+  /** New fills since the stream started (never the history before it). */
+  onFill?: (fill: Fill) => void
+}
+
+/**
+ * Open a new position (copying a call): a margin in USD at a leverage, with an
+ * optional stop and first take-profit placed right after the fill.
+ */
+export interface OpenOrder {
+  /** The base asset as people write it: "SOL". */
+  symbol: string
+  side: 'long' | 'short'
+  marginUsd: number
+  leverage: number
+  stop: number | null
+  takeProfit: number | null
+}
+
+export interface OpenResult extends ActionResult {
+  fillPrice?: number
+  /** Size filled, in the base asset. */
+  size?: number
+  /** The leverage used (the asked one, capped to what the market allows). */
+  leverage?: number
+}
+
 /** A running stream for one connection. */
 export interface VenueWatch {
   stop: () => void
@@ -76,6 +96,12 @@ export interface VenueWatch {
   refresh: () => Promise<void>
   /** Present only when this connection can act (it holds a trading key). */
   execute?: (action: VenueAction, position: Position) => Promise<ActionResult>
+  /** Prediction venues: present only when this connection can trade. */
+  executePrediction?: (action: PredictionAction, prediction: PredictionPosition) => Promise<ActionResult>
+  /** Perps venues that can trade: open a new position (copying a call). */
+  open?: (order: OpenOrder) => Promise<OpenResult>
+  /** Whether this venue lists a perp for the symbol (undefined while unknown). */
+  lists?: (symbol: string) => boolean | undefined
 }
 
 export interface ActionResult {

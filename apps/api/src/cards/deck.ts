@@ -1,5 +1,6 @@
-import { APP, type Card, GLYPH } from '@soba/core'
+import { APP, type Card, GLYPH, type Mode } from '@soba/core'
 import { env } from '../env'
+import { DEMO_EXIT_ACTION } from './setup'
 
 /**
  * The deck a linked user sees. Index 0 is always the session card. Venue cards
@@ -11,6 +12,8 @@ export interface DeckUser {
   firstName: string
   email: string
   linkedSince: Date
+  /** The glasses' time zone (IANA), for clock times on the lens. */
+  timeZone?: string
 }
 
 export function sessionCard(user: DeckUser, connectedApps: number): Card {
@@ -33,6 +36,47 @@ export function sessionCard(user: DeckUser, connectedApps: number): Card {
     title: APP.name,
     body: [{ text: `${connectedApps} apps connected`, tone: 'normal' }],
     actions: [],
+  }
+}
+
+/** Every app the user connected is in the other mode: say so instead of "no apps". */
+export function otherModeCard(user: DeckUser, mode: Mode, otherApps: number): Card {
+  const here = mode === 'live' ? 'Live' : 'Practice'
+  const there = mode === 'live' ? 'Practice' : 'Live'
+  return {
+    id: 'session',
+    kind: 'session',
+    title: APP.name,
+    mode,
+    body: [
+      { text: `Hi ${user.firstName}`, tone: 'bright' },
+      { text: `No ${here} apps connected`, tone: 'normal' },
+      { text: `${otherApps} in ${there} ${GLYPH.dot} switch at ${env.WEB_DISPLAY_HOST}`, tone: 'dim' },
+    ],
+    actions: [],
+  }
+}
+
+/** The last card of the public demo: what this is, and the way out to linking your own. */
+export function demoCard(): Card {
+  return {
+    id: 'demo',
+    kind: 'notice',
+    title: 'Live demo',
+    body: [
+      { text: 'Real public accounts, read-only', tone: 'normal' },
+      { text: `Yours: link at ${env.WEB_DISPLAY_HOST}`, tone: 'dim' },
+    ],
+    actions: [
+      {
+        id: DEMO_EXIT_ACTION,
+        label: 'Link your own glasses',
+        confirm: [
+          { text: 'Leave the demo?', tone: 'bright' },
+          { text: "You'll get a code to link", tone: 'dim' },
+        ],
+      },
+    ],
   }
 }
 

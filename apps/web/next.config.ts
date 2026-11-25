@@ -11,6 +11,10 @@ const config: NextConfig = {
   transpilePackages: ['@soba/core', '@soba/glass-format'],
   reactStrictMode: true,
   poweredByHeader: false,
+  // Renamed pages keep their old addresses working.
+  async redirects() {
+    return [{ source: '/app/connections', destination: '/app/apps', permanent: true }]
+  },
 }
 
 export default config

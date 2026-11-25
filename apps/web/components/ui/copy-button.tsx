@@ -96,59 +96,62 @@ export function CopyButton({
   const iconOnly = display === 'icon'
 
   return (
-    <motion.button
-      type="button"
-      onClick={copy}
-      aria-label={iconOnly ? current : undefined}
-      whileTap={{ scale: 0.96 }}
-      animate={{ width: width || 'auto' }}
-      transition={{ duration: 0.3, ease: EASE_OUT }}
-      style={{
-        height: s.height,
-        fontSize: s.font,
-        borderRadius: radius,
-        color: copied && tintSuccess ? successColor : undefined,
-      }}
-      className={cn(
-        'relative cursor-pointer overflow-hidden font-medium tracking-tight text-foreground outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-neutral-400 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-        VARIANTS[variant],
-        className,
-      )}
-    >
-      <span
-        ref={ref}
-        className="flex h-full w-max items-center gap-1.5"
-        // Icon-only is a square: the icon centred in the button's height.
-        style={
-          iconOnly
-            ? { width: s.height, justifyContent: 'center' }
-            : { paddingLeft: s.padX - 1, paddingRight: s.padX }
-        }
-      >
-        <CopyIcon copied={copied} size={s.icon} />
-        {!iconOnly && (
-          // Clipped to one line, so the outgoing label rolls up and out of
-          // view while the next one rolls in underneath it.
-          <span className="relative overflow-hidden">
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span
-                key={current}
-                initial={{ y: '100%', opacity: 0, filter: 'blur(2px)' }}
-                animate={{ y: 0, opacity: 1, filter: 'blur(0px)' }}
-                exit={{ y: '-100%', opacity: 0, filter: 'blur(2px)' }}
-                transition={{ duration: 0.3, ease: EASE_OUT }}
-                className="block whitespace-nowrap"
-              >
-                {current}
-              </motion.span>
-            </AnimatePresence>
-          </span>
+    <>
+      <motion.button
+        type="button"
+        onClick={copy}
+        aria-label={iconOnly ? current : undefined}
+        whileTap={{ scale: 0.96 }}
+        animate={{ width: width || 'auto' }}
+        transition={{ duration: 0.3, ease: EASE_OUT }}
+        style={{
+          height: s.height,
+          fontSize: s.font,
+          borderRadius: radius,
+          color: copied && tintSuccess ? successColor : undefined,
+        }}
+        className={cn(
+          'relative cursor-pointer overflow-hidden font-medium tracking-tight text-foreground transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-command',
+          VARIANTS[variant],
+          className,
         )}
-      </span>
+      >
+        <span
+          ref={ref}
+          className="flex h-full w-max items-center gap-1.5"
+          // Icon-only is a square: the icon centred in the button's height.
+          style={
+            iconOnly
+              ? { width: s.height, justifyContent: 'center' }
+              : { paddingLeft: s.padX - 1, paddingRight: s.padX }
+          }
+        >
+          <CopyIcon copied={copied} size={s.icon} />
+          {!iconOnly && (
+            // Clipped to one line, so the outgoing label rolls up and out of
+            // view while the next one rolls in underneath it.
+            <span className="relative overflow-hidden">
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.span
+                  key={current}
+                  initial={{ y: '100%', opacity: 0, filter: 'blur(2px)' }}
+                  animate={{ y: 0, opacity: 1, filter: 'blur(0px)' }}
+                  exit={{ y: '-100%', opacity: 0, filter: 'blur(2px)' }}
+                  transition={{ duration: 0.3, ease: EASE_OUT }}
+                  className="block whitespace-nowrap"
+                >
+                  {current}
+                </motion.span>
+              </AnimatePresence>
+            </span>
+          )}
+        </span>
+      </motion.button>
+      {/* Outside the button, so its name doesn't change to "Copied Copied". */}
       <span aria-live="polite" className="sr-only">
         {copied ? copiedLabel : ''}
       </span>
-    </motion.button>
+    </>
   )
 }
 
