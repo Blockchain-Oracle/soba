@@ -11,7 +11,7 @@ import { type Gesture, GLASSES_TIMING } from '@soba/core'
  * from both sysEvent and textEvent because hardware and simulator differ.
  */
 
-export type LifecycleEvent = 'foreground-enter' | 'foreground-exit' | 'exit'
+type LifecycleEvent = 'foreground-enter' | 'foreground-exit' | 'exit'
 
 export interface InputHandlers {
   gesture: (gesture: Gesture) => void
