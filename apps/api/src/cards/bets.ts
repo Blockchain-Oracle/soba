@@ -23,7 +23,7 @@ import { cutLine, questionLines } from './predictions'
  */
 
 /** Shares are bought in hundredths; never more than the dollars pay for. */
-export const floorShares = (shares: number) => Math.floor(shares * 100) / 100
+const floorShares = (shares: number) => Math.floor(shares * 100) / 100
 
 /** A read-back holds four lines (the lens's own limit). */
 const READ_BACK_LINES = 4
@@ -37,7 +37,7 @@ export function betName(event: BetEvent, market: BetMarket): string {
 }
 
 /** The question in at most two lens lines: the second cut with "..." when it runs on. */
-export function betHead(question: string): CardLine[] {
+function betHead(question: string): CardLine[] {
   const q = questionLines(question)
   const lines = q.length > 2 ? [q[0]!, cutLine(q.slice(1).join(' '))] : q
   return lines.map((text) => ({ text, tone: 'bright' }))
@@ -142,7 +142,7 @@ export function decodeBet(id: string): { connectionId: string; tokenId: string; 
 }
 
 /** What a lens bet's review promised: the event (to find the market again) and the price it showed. */
-export function betReviewTerms(slug: string, price: number): string {
+function betReviewTerms(slug: string, price: number): string {
   return JSON.stringify({ s: slug, p: price })
 }
 
@@ -318,7 +318,7 @@ export function pickSpokenBet(
 }
 
 /** Events on the Trending card (each offers Bet Yes and Bet No on its leading market). */
-export const TRENDING_ON_LENS = 3
+const TRENDING_ON_LENS = 3
 /** The chances a trending market's lead must sit between to make the card. */
 const TRENDING_IN_PLAY = { min: 0.03, max: 0.97 } as const
 

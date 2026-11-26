@@ -84,9 +84,6 @@ export function cutLine(text: string): string {
 /** Characters on a lens line. */
 const LINE_CHARS = 40
 
-/** One line of question: there's room for the chart under it on Detail. */
-export const questionFitsOneLine = (title: string) => questionLines(title).length <= 1
-
 /** "+21.9%": the holding's return, not a cents move. */
 function holdingPct(value: number): string {
   const abs = Math.abs(value)
@@ -175,7 +172,7 @@ export function predictionTradable(p: PredictionPosition): boolean {
   return p.canTrade && p.mode === 'live' && !p.redeemable && p.price > 0 && questionLines(p.title).length <= 2
 }
 
-export function predictionActions(p: PredictionPosition, presets: Presets, account?: string): CardAction[] {
+function predictionActions(p: PredictionPosition, presets: Presets, account?: string): CardAction[] {
   if (!predictionTradable(p)) return []
   const make = (action: PredictionAction): CardAction => {
     const id = encodePredictionAction(p.connectionId, action)

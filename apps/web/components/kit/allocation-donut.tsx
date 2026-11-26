@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { Money } from './money'
 
 /** Slices in fixed order (never by rank): the first six take the series colours, the rest fold into "Other". */
-export const SERIES = [1, 2, 3, 4, 5, 6].map((n) => `var(--soba-series-${n})`)
+const SERIES = [1, 2, 3, 4, 5, 6].map((n) => `var(--soba-series-${n})`)
 const OTHER_COLOR = 'var(--soba-muted)'
 const EASE = [0.16, 1, 0.3, 1] as const
 
@@ -26,7 +26,7 @@ const C = 2 * Math.PI * R
 const GAP = 2
 
 /** The largest slices, and "Other" for the rest once there are more than six. */
-export function fold(slices: Slice[], max = SERIES.length): Slice[] {
+function fold(slices: Slice[], max = SERIES.length): Slice[] {
   if (slices.length <= max) return slices
   const kept = slices.slice(0, max - 1)
   const rest = slices.slice(max - 1)

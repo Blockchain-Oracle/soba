@@ -13,20 +13,6 @@ import { formatUsdPrice, signedPct } from './numbers'
 export const MUTE_ACTION = 'alerts.mute'
 export const UNMUTE_ACTION = 'alerts.unmute'
 
-/** Pause, as voice offers it (the lens menu doesn't: the phone page has the switch). */
-export function muteAction(): CardAction {
-  return {
-    id: MUTE_ACTION,
-    label: 'Pause alerts and requests for 15 min',
-    verb: 'apply',
-    confirm: [
-      { text: 'Pause alerts and requests?', tone: 'bright' },
-      { text: 'For 15 minutes, on the lens', tone: 'normal' },
-      { text: 'They still land in Activity', tone: 'dim' },
-    ],
-  }
-}
-
 /** Home's first row while paused: "Alerts paused · resume". */
 export function unmuteAction(): CardAction {
   return {

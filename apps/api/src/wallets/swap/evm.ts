@@ -53,7 +53,7 @@ export function evmSwapScope(chain: WalletChain): 'all' | 'native' | null {
   return PROXY_CHAINS.has(id) ? 'all' : 'native'
 }
 
-export class UniswapError extends Error {
+class UniswapError extends Error {
   constructor(
     readonly status: number,
     readonly code: string | undefined,

@@ -15,7 +15,7 @@ import { caip, chainByKey, type WalletChain, walletChains } from './chains'
  */
 
 /** A send waits this long for the person to approve (WalletConnect's minimum). */
-export const WC_REQUEST_EXPIRY_S = 300
+const WC_REQUEST_EXPIRY_S = 300
 const METHODS = ['eth_sendTransaction', 'personal_sign']
 const EVENTS = ['accountsChanged', 'chainChanged']
 

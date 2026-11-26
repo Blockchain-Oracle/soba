@@ -19,11 +19,11 @@ export { PHOSPHOR }
  */
 
 export const LENS_X = 1.2
-export const RIM_A = 1.08
+const RIM_A = 1.08
 const RIM_B = 0.8
 const RIM_WIDTH = 0.1
-export const HUD_W = 1.62
-export const HUD_H = 0.81
+const HUD_W = 1.62
+const HUD_H = 0.81
 
 function superellipse(a: number, b: number, n: number, segments = 96): THREE.Vector2[] {
   const points: THREE.Vector2[] = []
@@ -69,7 +69,7 @@ export function sweepGlint(
 }
 
 /** A band of light that sweeps across glass; move it with `sweepGlint`. Shared by every glass scene. */
-export function useGlintMaterial(): THREE.ShaderMaterial {
+function useGlintMaterial(): THREE.ShaderMaterial {
   return useMemo(
     () =>
       new THREE.ShaderMaterial({

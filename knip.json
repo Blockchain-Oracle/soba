@@ -1,0 +1,1 @@
+{ "workspaces": { "apps/web": { "entry": ["scripts/scenes/{generate,finalize}.mjs"] } } }

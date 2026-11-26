@@ -33,7 +33,7 @@ export function LensImagesLayer({ view }: { view: Imaged }) {
 }
 
 /** Paint a view's images at 1:1 into a 576×288 context (cleared first), where the glasses put them. */
-export function paintImages(ctx: CanvasRenderingContext2D, view: Imaged): void {
+function paintImages(ctx: CanvasRenderingContext2D, view: Imaged): void {
   ctx.clearRect(0, 0, DISPLAY.width, DISPLAY.height)
   for (const tile of lensImages(view)) {
     ctx.putImageData(new ImageData(tileRgba(tile), tile.width, tile.height), tile.x, tile.y)

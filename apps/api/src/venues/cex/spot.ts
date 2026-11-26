@@ -22,7 +22,7 @@ export const CEX_QUOTE = 'USDT'
 const STABLES = new Set(['USDT', 'USDC', 'FDUSD', 'USD'])
 const MIN_HOLDING_USD = 1
 
-export const spotSymbol = (coin: string, quote: string = CEX_QUOTE) => `${coin}/${quote}`
+const spotSymbol = (coin: string, quote: string = CEX_QUOTE) => `${coin}/${quote}`
 
 /** Can this login move money between spot and futures through Sōba? */
 export function canTransfer(venue: CexVenue, mode: Mode, keyMayTransfer: boolean): boolean {

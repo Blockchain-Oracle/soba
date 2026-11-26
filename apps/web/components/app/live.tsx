@@ -18,7 +18,7 @@ import { ROUTES } from '@/lib/routes'
  * `demo` the public demo's.
  */
 
-export type GlassesPresence = 'connecting' | 'online' | 'offline'
+type GlassesPresence = 'connecting' | 'online' | 'offline'
 
 interface LiveState {
   source: Source

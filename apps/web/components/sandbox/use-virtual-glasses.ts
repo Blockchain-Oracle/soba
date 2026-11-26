@@ -27,7 +27,7 @@ import { API_ORIGIN } from '@/lib/config'
 const SEEN_KEY = 'soba.sandbox.seenAt'
 const socketUrl = `${API_ORIGIN.replace(/^http/, 'ws')}${SOCKET.path}`
 
-export type VoicePhase = 'off' | 'listening' | 'thinking'
+type VoicePhase = 'off' | 'listening' | 'thinking'
 
 export interface VirtualGlasses {
   view: GlassView | null

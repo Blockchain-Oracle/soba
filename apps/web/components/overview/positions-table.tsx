@@ -45,7 +45,7 @@ const FIRST_ROWS = 10
 /** The liquidation bar is full at this distance: anything further is comfortably safe. */
 const LIQ_BAR_FULL_PCT = 50
 
-export function rowsOf(connections: PortfolioConnection[]): Row[] {
+function rowsOf(connections: PortfolioConnection[]): Row[] {
   return connections
     .flatMap((conn): Row[] => [
       ...conn.positions.map((p) => ({

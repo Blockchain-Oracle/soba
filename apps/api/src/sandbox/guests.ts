@@ -59,7 +59,7 @@ export async function startSandbox(
 }
 
 /** Delete guests older than their hour: their rows cascade, their engines stop. */
-export async function sweepGuests(): Promise<number> {
+async function sweepGuests(): Promise<number> {
   const before = new Date(Date.now() - SANDBOX.guestTtlMs)
   const gone = await db
     .delete(user)

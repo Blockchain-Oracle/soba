@@ -140,7 +140,7 @@ export function concreteAction(p: Position, action: VenueAction): VenueAction {
 }
 
 /** A trigger still on the safe side of the mark: a long's stop below it, its target above. */
-export function stillValid(p: Position, kind: 'stop' | 'target', price: number): boolean {
+function stillValid(p: Position, kind: 'stop' | 'target', price: number): boolean {
   const below = (p.side === 'long') === (kind === 'stop')
   return below ? price < p.markPrice : price > p.markPrice
 }

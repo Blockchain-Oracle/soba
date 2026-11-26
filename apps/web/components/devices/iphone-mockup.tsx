@@ -395,4 +395,3 @@ export const IPhoneMockup: React.FC<IPhoneMockupProps> = ({
 }
 
 // Default export
-export default IPhoneMockup

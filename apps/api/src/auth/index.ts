@@ -126,6 +126,5 @@ export const auth = betterAuth({
   ],
 })
 
-export type Auth = typeof auth
 export const telegramLoginEnabled = Boolean(telegram)
 export const googleLoginEnabled = Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET)

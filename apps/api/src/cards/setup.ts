@@ -34,7 +34,7 @@ export function setupCard(input: { displayHost: string; userCode?: string }): Ca
 }
 
 /** "ABCD1234" → "ABCD 1234" so it reads easily on the lens. */
-export function formatUserCode(code: string): string {
+function formatUserCode(code: string): string {
   const clean = code.replace(/[^A-Z0-9]/gi, '').toUpperCase()
   const half = Math.ceil(clean.length / 2)
   return `${clean.slice(0, half)} ${clean.slice(half)}`.trim()

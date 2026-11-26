@@ -9,7 +9,7 @@ import { env } from '../env'
 let api: Api | null = null
 let username: string | null = null
 
-export function telegramApi(): Api | null {
+function telegramApi(): Api | null {
   if (!env.TELEGRAM_BOT_TOKEN) return null
   api ??= new Api(env.TELEGRAM_BOT_TOKEN)
   return api

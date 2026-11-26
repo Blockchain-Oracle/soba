@@ -14,7 +14,7 @@ import { spotPrices } from './spot'
  * `clearinghouseState` costs 2, open orders, fills and the total 20 each. A
  * user without a stream slot costs about 24 + 20 + 20 + 42 ≈ 106 a minute.
  */
-export const HL_TIMING = {
+const HL_TIMING = {
   /** Without a stream: positions and marks. */
   pollPositionsMs: 5_000,
   /** Without a stream: open orders (stops) and new fills. */

@@ -41,8 +41,3 @@ export function startShortcutWatcher(): void {
   void resync()
   setInterval(() => void resync(), RESYNC_MS)
 }
-
-/** How many users' rules run with nothing open (for the health route and logs). */
-export function watchedUsers(): number {
-  return holds.size
-}

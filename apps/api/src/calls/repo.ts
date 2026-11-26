@@ -194,7 +194,7 @@ export function sourceUrl(row: { username: string | null } | null): string | nul
   return row?.username ? `https://t.me/${row.username}` : null
 }
 
-export function toCallDto(row: CallRow, source: SourceRow | null): CallDto {
+function toCallDto(row: CallRow, source: SourceRow | null): CallDto {
   return {
     id: row.id,
     via: row.via,

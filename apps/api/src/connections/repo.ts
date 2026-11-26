@@ -266,7 +266,7 @@ export async function recentAlertKeys(userId: string, since: Date): Promise<Map<
 }
 
 /** Kinds that are trades (Sōba's own orders and fills from anywhere). */
-export const ORDER_KINDS = [
+const ORDER_KINDS = [
   'close',
   'margin',
   'stop',

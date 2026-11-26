@@ -57,7 +57,7 @@ const listedDecimals = new Map<string, number>()
 export function rememberDecimals(decimals: Record<string, number>): void {
   for (const [coin, n] of Object.entries(decimals)) listedDecimals.set(coin, n)
 }
-export const decimalsOf = (coin: string) =>
+const decimalsOf = (coin: string) =>
   listedDecimals.get(coin) ?? PAPER.sizeDecimals[coin] ?? PAPER.defaultSizeDecimals
 
 /** A coin's paper mark: the live mid, nudged. */
@@ -79,7 +79,7 @@ export function paperLiquidation(p: PaperPosition): number {
 }
 
 /** What it would make or lose at `mark`, before fees. */
-export const paperPnl = (p: Pick<PaperPosition, 'entry' | 'side'>, size: number, mark: number) =>
+const paperPnl = (p: Pick<PaperPosition, 'entry' | 'side'>, size: number, mark: number) =>
   (mark - p.entry) * size * dir(p.side)
 
 /** The position as every venue reports one (`Position`), at `mark`. */

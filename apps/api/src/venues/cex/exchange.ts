@@ -13,7 +13,7 @@ import { type Exchange, pro } from 'ccxt'
  */
 
 export type CexVenue = 'binance' | 'bybit' | 'okx' | 'coinbase'
-export const CEX_VENUES: readonly CexVenue[] = ['binance', 'bybit', 'okx', 'coinbase']
+const CEX_VENUES: readonly CexVenue[] = ['binance', 'bybit', 'okx', 'coinbase']
 
 export function isCexVenue(venue: string): venue is CexVenue {
   return (CEX_VENUES as readonly string[]).includes(venue)
@@ -126,11 +126,7 @@ export function publicClient(venue: CexVenue, mode: Mode, kind: CexMarkets = 'pe
   return entry.exchange
 }
 
-export async function sharedMarkets(
-  venue: CexVenue,
-  mode: Mode,
-  kind: CexMarkets = 'perps',
-): Promise<Exchange> {
+async function sharedMarkets(venue: CexVenue, mode: Mode, kind: CexMarkets = 'perps'): Promise<Exchange> {
   const exchange = publicClient(venue, mode, kind)
   const entry = publicClients.get(`${venue}:${mode}:${kind}`)!
   if (Date.now() - entry.loadedAt < MARKETS_TTL_MS) return exchange

@@ -25,7 +25,7 @@ import { RecentActivity } from './recent-activity'
 import { WatchlistCard } from './watchlist-card'
 
 /** The page and its right rail (Zentra: workspace · rail), one column on smaller screens. */
-export function WithRail({ rail, children }: { rail: React.ReactNode; children: React.ReactNode }) {
+function WithRail({ rail, children }: { rail: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="flex min-w-0 flex-col gap-5">{children}</div>

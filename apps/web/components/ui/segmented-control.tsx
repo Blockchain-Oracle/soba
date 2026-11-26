@@ -21,9 +21,7 @@ import { cn } from '@/lib/utils'
 // It's a radio group: Tab lands on the selected segment, arrows move the
 // choice, Home and End jump to the ends.
 
-export type SegmentedOption =
-  | string
-  | { value: string; label: ReactNode; icon?: ReactNode; disabled?: boolean }
+type SegmentedOption = string | { value: string; label: ReactNode; icon?: ReactNode; disabled?: boolean }
 
 export type SegmentedControlProps = {
   options: readonly SegmentedOption[]

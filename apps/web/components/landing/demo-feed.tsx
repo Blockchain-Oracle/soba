@@ -1,10 +1,8 @@
 'use client'
 
-import type { Card, GlassView, Portfolio, Ticker } from '@soba/core'
-import { cardView } from '@soba/glass-format'
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from 'react'
+import type { Card, Portfolio, Ticker } from '@soba/core'
+import { createContext, type ReactNode, useContext, useEffect, useState } from 'react'
 import { API_ORIGIN } from '@/lib/config'
-import { type LensRotation, useLensRotation } from '@/lib/use-lens-rotation'
 
 /**
  * The public demo, live: real public accounts (a Hyperliquid trader and a
@@ -90,32 +88,6 @@ export function DemoFeedProvider({ initial, children }: { initial: DemoSnapshot;
 
 export function useDemoFeed(): DemoFeed {
   return useContext(DemoContext)
-}
-
-/**
- * What the demo's glasses would show, cycling the cards that tell the story:
- * the session, the most urgent position, then a prediction. Drawn by the
- * glasses' own formatter, so it is the real lens text.
- */
-export function useDemoLens(): { view: GlassView | null; rotation: LensRotation; labels: string[] } {
-  const { cards, live } = useDemoFeed()
-  const story = useMemo(() => {
-    const picks = [
-      cards.findIndex((c) => c.kind === 'session'),
-      cards.findIndex((c) => c.kind === 'position'),
-      cards.findIndex((c) => c.kind === 'prediction'),
-    ].filter((i) => i >= 0)
-    return picks.map((i) => ({ card: cards[i]!, position: `${i + 1}/${cards.length}` }))
-  }, [cards])
-  const rotation = useLensRotation(story.length)
-  const labels = story.map(({ card }) => STORY_LABEL[card.kind] ?? 'a card')
-
-  const current = story[rotation.index]
-  if (!current) return { view: null, rotation, labels }
-  // Until the stream is live, draw at the card's own time: the server and the
-  // browser then write the same text (no hydration mismatch, no false "STALE").
-  const now = live ? Date.now() : (current.card.asOf ?? 0)
-  return { view: cardView(current.card, { now, connected: true }, current.position), rotation, labels }
 }
 
 /** What each lens card is, for the controls' names. */

@@ -20,7 +20,7 @@ export interface Signals {
   shortcuts: ShortcutsDto['items'] | undefined
 }
 
-export interface StoryStep {
+interface StoryStep {
   text: string
   cue?: Cue
   done: (s: Signals) => boolean

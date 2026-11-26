@@ -59,7 +59,7 @@ const RuleIntentSchema = z.object({
   once: z.boolean().nullable(),
 })
 
-export const IntentSchema = z.object({
+const IntentSchema = z.object({
   kind: z.enum(['answer', 'price', 'action', 'alert', 'rule', 'unclear']),
   /** answer: one or two short lines. unclear: one short line on why, and what to say instead. */
   lines: z.array(z.string()),

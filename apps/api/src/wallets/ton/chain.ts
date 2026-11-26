@@ -75,7 +75,7 @@ export async function readTonBalances(address: string, mode: Mode): Promise<Hold
  * The hash a signed external message is known by once it lands (TEP-467):
  * the message with its source, import fee and state init cleared.
  */
-export function normalizedMessageHash(bocBase64: string): string {
+function normalizedMessageHash(bocBase64: string): string {
   const message = loadMessage(Cell.fromBase64(bocBase64).beginParse())
   if (message.info.type !== 'external-in') throw new Error('Not an external message')
   const normalized = {

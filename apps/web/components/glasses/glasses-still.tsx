@@ -98,7 +98,7 @@ export function GlassesStill({
  * projective map, scaled from the box): the lens lies on the glass in
  * perspective, the way the render sees it.
  */
-export function rectToQuad(w: number, h: number, quad: Quad, W: number, H: number): string {
+function rectToQuad(w: number, h: number, quad: Quad, W: number, H: number): string {
   const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = quad.map(([x, y]) => [x * W, y * H] as const) as [
     readonly [number, number],
     readonly [number, number],

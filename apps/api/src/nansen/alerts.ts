@@ -22,7 +22,7 @@ export function walletAlertsAvailable(): boolean {
 }
 
 /** Sōba's wallet networks → Nansen chains (mainnets only). */
-export const NANSEN_CHAINS = ['ethereum', 'base', 'arbitrum', 'polygon', 'bnb'] as const
+const NANSEN_CHAINS = ['ethereum', 'base', 'arbitrum', 'polygon', 'bnb'] as const
 
 /** Start watching an address; returns Nansen's alert id, or null when it couldn't. */
 export async function watchWalletAddress(address: string, label: string): Promise<string | null> {

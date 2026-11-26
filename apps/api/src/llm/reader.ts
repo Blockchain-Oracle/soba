@@ -12,7 +12,7 @@ import { env } from '../env'
  */
 
 /** OpenAI's most efficient model: image input and structured outputs, $0.10 / $0.50 per 1M tokens. */
-export const READER_MODEL = 'gpt-6-luna'
+const READER_MODEL = 'gpt-6-luna'
 
 /** Room for the answer and any reasoning before it. */
 const MAX_OUTPUT_TOKENS = 2_000
@@ -25,7 +25,7 @@ export function readerAvailable(): boolean {
 }
 
 /** `quota`: the OpenAI account behind the key has no API credit (a ChatGPT plan doesn't include any). */
-export type ReadFailure = 'unset' | 'refused' | 'busy' | 'quota' | 'network' | 'auth' | 'failed'
+type ReadFailure = 'unset' | 'refused' | 'busy' | 'quota' | 'network' | 'auth' | 'failed'
 
 /** OpenAI answers 429 both for "slow down" and for "no credit left"; only the first is worth retrying. */
 const outOfCredit = (error: InstanceType<typeof OpenAI.APIError>) =>

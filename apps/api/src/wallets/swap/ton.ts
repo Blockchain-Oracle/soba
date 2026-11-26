@@ -18,7 +18,7 @@ import type { TonMessage } from '../ton/connect'
  */
 
 /** USD₮ on TON mainnet (Tether's jetton master). */
-export const TON_USDT = 'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs'
+const TON_USDT = 'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs'
 const OMNISTON_URL = 'wss://omni-ws.ston.fi'
 /** How long to wait for Omniston's first quote. */
 const QUOTE_WAIT_MS = 8_000

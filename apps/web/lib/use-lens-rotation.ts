@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { usePrefersReducedMotion } from './use-media-query'
 
 /** How long the lens shows each card before turning to the next. */
-export const LENS_DWELL_MS = 4_500
+const LENS_DWELL_MS = 4_500
 
 export interface LensRotation {
   index: number

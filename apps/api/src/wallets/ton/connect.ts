@@ -20,7 +20,7 @@ import { SealedKv } from '../kv'
  */
 
 /** A send waits this long for approval; wallets refuse it afterwards. */
-export const TON_SEND_WINDOW_S = 300
+const TON_SEND_WINDOW_S = 300
 /** TON wallets offered for connecting, Gram first (names from the TON Connect wallets list). */
 export const TON_WALLET_APPS = ['gramwallet', 'tonkeeper', 'telegram-wallet', 'mytonwallet'] as const
 export type TonWalletApp = (typeof TON_WALLET_APPS)[number]
@@ -54,7 +54,7 @@ export function isTonManifestError(error: unknown): boolean {
   )
 }
 
-export function tonNamespace(connectionId: string): string {
+function tonNamespace(connectionId: string): string {
   return `ton:${connectionId}`
 }
 
@@ -212,13 +212,6 @@ export async function tonSendMessages(input: {
     { signal: AbortSignal.timeout((TON_SEND_WINDOW_S + 30) * 1000) },
   )
   return boc
-}
-
-/** The connected wallet's own address (raw `0:<hex>`), or null when it isn't connected. */
-export async function tonWalletAddress(connectionId: string): Promise<string | null> {
-  const connector = connectorFor(connectionId)
-  if (!connector.connected) await connector.restoreConnection().catch(() => {})
-  return connector.wallet?.account.address ?? null
 }
 
 export async function tonDisconnect(connectionId: string): Promise<void> {

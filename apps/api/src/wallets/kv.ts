@@ -1,4 +1,4 @@
-import { and, eq, like } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { db } from '../db/client'
 import { walletKv } from '../db/schema'
 import { openValue, sealValue } from '../vault'
@@ -61,13 +61,4 @@ export class SealedKv {
     this.cache = new Map()
     await db.delete(walletKv).where(eq(walletKv.namespace, this.namespace))
   }
-}
-
-/** Namespaces that start with a prefix (every TON connection's sessions). */
-export async function namespacesWithPrefix(prefix: string): Promise<string[]> {
-  const rows = await db
-    .selectDistinct({ namespace: walletKv.namespace })
-    .from(walletKv)
-    .where(like(walletKv.namespace, `${prefix}%`))
-  return rows.map((r) => r.namespace)
 }

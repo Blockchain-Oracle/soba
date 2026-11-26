@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils'
  */
 
 /** How far the handle goes, either way (the API's cap). */
-export const MAX_OFFSET = 0.3
+const MAX_OFFSET = 0.3
 /** One arrow-key press moves it this much. */
 const KEY_STEP = 0.005
 

@@ -1,4 +1,4 @@
-import { type Card, type CardAction, type CardLine, type EarnProduct, GLYPH, VENUES } from '@soba/core'
+import { type Card, type CardAction, type CardLine, type EarnProduct, GLYPH } from '@soba/core'
 import type { EarnOrder } from '../venues/types'
 import { formatQty, formatUsd } from './numbers'
 
@@ -8,7 +8,7 @@ import { formatQty, formatUsd } from './numbers'
  */
 
 /** "4.7%", "<0.1%", or null when the app gives no rate. */
-export function apyText(apy: number | null): string | null {
+function apyText(apy: number | null): string | null {
   if (apy === null || !Number.isFinite(apy)) return null
   const pct = apy * 100
   return pct > 0 && pct < 0.1 ? '<0.1%' : `${pct.toFixed(pct >= 10 ? 1 : 2).replace(/\.?0+$/, '')}%`
@@ -100,9 +100,4 @@ export function earningCard(products: EarnProduct[], now = Date.now()): Card | n
     ],
     actions: [],
   }
-}
-
-/** Where an Earn product runs, as the lens and website name it: "HLP vault · Hyperliquid". */
-export function earnWhere(product: EarnProduct): string {
-  return `${product.name} ${GLYPH.dot} ${VENUES[product.venue].name}`
 }

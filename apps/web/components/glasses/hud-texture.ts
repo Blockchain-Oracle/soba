@@ -8,7 +8,7 @@ import { SCENE } from '@/components/glasses/scene-palette'
 
 /** The G2's light: one green, at three strengths. */
 export const PHOSPHOR = SCENE.phosphor
-export const PHOSPHOR_DIM = SCENE.phosphorDim
+const PHOSPHOR_DIM = SCENE.phosphorDim
 const PHOSPHOR_NORMAL = 'rgba(125,255,180,0.85)'
 
 /**

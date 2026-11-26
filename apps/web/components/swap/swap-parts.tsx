@@ -24,7 +24,7 @@ import { amountSize, iconOf, qty, readAmount, showAmount } from './coins'
 
 export const EASE = [0.16, 1, 0.3, 1] as const
 
-export const chip =
+const chip =
   'num rounded-full bg-surface px-2 py-0.5 text-xs font-semibold text-accent-ink shadow-xs ring-1 ring-hairline transition-colors hover:bg-accent-soft disabled:pointer-events-none disabled:opacity-40'
 export const pill =
   'flex shrink-0 items-center gap-2 rounded-full bg-surface py-1.5 pr-3 pl-1.5 text-md font-semibold text-ink shadow-sm'
@@ -41,7 +41,7 @@ export type Stage =
   | { kind: 'review'; ticket: TicketView; pay: Leg; get: Leg; what: Job }
   | { kind: 'done'; receipt: TradeReceipt; pay: Leg; get: Leg; what: Job; at: number }
 
-export type Job = 'swap' | 'move' | 'send'
+type Job = 'swap' | 'move' | 'send'
 
 /** One side of a swap or move: what it is, its balance, the amount, and the dollars under it. */
 export function Well({
@@ -237,7 +237,7 @@ export function OffNote({ lines }: { lines: string[] }) {
 }
 
 /** Two tiles, what goes and what comes (the success shot's pair), with an arrow between. */
-export function Legs({ pay, get, estimate }: { pay: Leg; get: Leg; estimate: boolean }) {
+function Legs({ pay, get, estimate }: { pay: Leg; get: Leg; estimate: boolean }) {
   const tile = (leg: Leg, approx: boolean) => (
     <div className="flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-lg bg-raised px-2 py-3 ring-1 ring-hairline ring-inset">
       {leg.place ? (

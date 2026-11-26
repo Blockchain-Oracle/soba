@@ -19,9 +19,9 @@ import { formatQty, formatUsdPrice } from './numbers'
  * The read-back says exactly what opens. The server re-checks everything.
  */
 
-export const callCardId = (callId: string) => `call:${callId}`
+const callCardId = (callId: string) => `call:${callId}`
 
-export function encodeCopy(callId: string, connectionId: string): string {
+function encodeCopy(callId: string, connectionId: string): string {
   return `copy|${callId}|${connectionId}`
 }
 
@@ -31,7 +31,7 @@ export function decodeCopy(id: string): { callId: string; connectionId: string }
   return { callId, connectionId }
 }
 
-export const ignoreActionId = (callId: string) => `callignore|${callId}`
+const ignoreActionId = (callId: string) => `callignore|${callId}`
 
 export function decodeIgnore(id: string): string | null {
   const [kind, callId, extra] = id.split('|')

@@ -10,8 +10,7 @@ const SIZE = { xs: 16, sm: 20, md: 28, lg: 36, xl: 44 } as const
 export type IconSize = keyof typeof SIZE
 
 /** Hyperliquid's own coin icons (the same source as the prices). */
-export const coinIconUrl = (symbol: string) =>
-  `https://app.hyperliquid.xyz/coins/${encodeURIComponent(symbol)}.svg`
+const coinIconUrl = (symbol: string) => `https://app.hyperliquid.xyz/coins/${encodeURIComponent(symbol)}.svg`
 
 /**
  * A coin's icon, round, with a lettered disc when there is none. `src` overrides

@@ -16,11 +16,11 @@ const GeoSchema = z.object({
   country: z.string().optional(),
   region: z.string().optional(),
 })
-export type Geo = z.infer<typeof GeoSchema>
+type Geo = z.infer<typeof GeoSchema>
 
 let cached: { at: number; geo: Geo | null } | null = null
 
-export async function serverRegion(): Promise<Geo | null> {
+async function serverRegion(): Promise<Geo | null> {
   if (cached && Date.now() - cached.at < CACHE_MS) return cached.geo
   let geo: Geo | null = null
   try {

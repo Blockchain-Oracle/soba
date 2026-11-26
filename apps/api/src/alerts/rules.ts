@@ -42,7 +42,7 @@ export type Trigger =
   | { kind: 'price'; key: string; itemId: string; alert: PriceAlert; price: number }
 
 /** Most urgent first: when several fire at once, the lens shows the first. */
-export const URGENCY: Record<Trigger['kind'], number> = { liquidation: 0, price: 1, odds: 2, move: 3 }
+const URGENCY: Record<Trigger['kind'], number> = { liquidation: 0, price: 1, odds: 2, move: 3 }
 
 const positionKey = (p: Position) => `${p.connectionId}:${p.instrument}:${p.side}`
 

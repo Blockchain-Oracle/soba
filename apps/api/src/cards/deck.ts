@@ -16,7 +16,7 @@ export interface DeckUser {
   timeZone?: string
 }
 
-export function sessionCard(_user: DeckUser, connectedApps: number): Card {
+function sessionCard(_user: DeckUser, connectedApps: number): Card {
   // Empty Home (final spec): what's true, and the one thing to do about it.
   return {
     id: 'session',
@@ -96,7 +96,7 @@ export function buildDeck(user: DeckUser, connectedApps = 0): Card[] {
 }
 
 /** Days before Sōba's Hyperliquid approval runs out that the lens starts saying so. */
-export const AGENT_EXPIRY_WARN_DAYS = 14
+const AGENT_EXPIRY_WARN_DAYS = 14
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /**

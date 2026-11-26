@@ -237,7 +237,7 @@ const LIDO_ABI = parseAbi(['function submit(address referral) payable returns (u
 const SECONDS_PER_YEAR = 31_536_000
 
 /** Aave's supply rate (ray, per year, simple) as a compounded yearly rate (aave-utilities). */
-export function aaveApy(liquidityRateRay: bigint): number {
+function aaveApy(liquidityRateRay: bigint): number {
   const apr = Number(liquidityRateRay) / 1e27
   return (1 + apr / SECONDS_PER_YEAR) ** SECONDS_PER_YEAR - 1
 }

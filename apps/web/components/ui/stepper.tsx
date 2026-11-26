@@ -236,14 +236,4 @@ const StepperSeparator = React.forwardRef<HTMLDivElement, React.HTMLAttributes<H
 )
 StepperSeparator.displayName = 'StepperSeparator'
 
-export {
-  Stepper,
-  StepperDescription,
-  StepperIndicator,
-  StepperItem,
-  StepperSeparator,
-  StepperTitle,
-  StepperTrigger,
-}
-
-export default Stepper
+export { Stepper, StepperIndicator, StepperItem, StepperSeparator, StepperTitle }

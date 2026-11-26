@@ -202,8 +202,6 @@ app.get(
   }),
 )
 
-export type AppType = typeof app
-
 /** Open demo sockets per visitor IP: the demo is public, so keep any one visitor modest. */
 const demoSockets = new Map<string, number>()
 

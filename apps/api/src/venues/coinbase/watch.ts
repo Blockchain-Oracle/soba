@@ -30,7 +30,7 @@ type CoinbaseRaw = Exchange & {
  * The cash a buy spends and a sell returns: whichever of USD and USDC the
  * account holds more of (USD when it holds neither).
  */
-export function coinbaseQuote(holdings: Holding[]): (typeof CASH)[number] {
+function coinbaseQuote(holdings: Holding[]): (typeof CASH)[number] {
   const held = (asset: string) => holdings.find((h) => h.asset === asset)?.valueUsd ?? 0
   return held('USDC') > held('USD') ? 'USDC' : 'USD'
 }

@@ -30,7 +30,7 @@ const LINE = 40
 const lensLength = (text: string) => lensSafe(text).length
 
 /** The open P/L a close of `size` takes, at today's price, before fees. */
-export function closePnl(p: Position, size: number): number {
+function closePnl(p: Position, size: number): number {
   return p.size > 0 ? p.unrealizedPnlUsd * (size / p.size) : 0
 }
 
@@ -48,7 +48,7 @@ export function pnlWords(value: number): string {
 }
 
 /** "2", "2.5", "12": a distance from the price now, as a share (0.02 → "2%"). */
-export function awayPct(share: number): string {
+function awayPct(share: number): string {
   const pct = share * 100
   return `${Number(pct.toFixed(pct >= 10 ? 0 : 1))}%`
 }
@@ -187,7 +187,7 @@ export function marginPct(value: number): string {
 }
 
 /** The venue, and which account when the user has more than one there. */
-export function venueAccount(p: { venue: Position['venue'] }, account?: string): string {
+function venueAccount(p: { venue: Position['venue'] }, account?: string): string {
   return account ?? VENUES[p.venue].name
 }
 
@@ -342,7 +342,7 @@ export function venueWords(
  * (isolated only). Leverage and removing margin stay off the lens list
  * (voice and the website keep them).
  */
-export function positionActions(p: Position, presets: Presets, account?: string): CardAction[] {
+function positionActions(p: Position, presets: Presets, account?: string): CardAction[] {
   const make = (action: VenueAction): CardAction => {
     const id = encodeAction(p.connectionId, action)
     // The plan the read-back shows, sealed by the server for this action.

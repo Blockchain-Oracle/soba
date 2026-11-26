@@ -458,7 +458,7 @@ connections.put('/:id/trading', async (c) => {
 })
 
 /** Networks a deposit address can be asked for (CCXT's shared names). */
-export const DEPOSIT_NETWORKS = ['TRC20', 'ERC20', 'ARB', 'SOL', 'BEP20'] as const
+const DEPOSIT_NETWORKS = ['TRC20', 'ERC20', 'ARB', 'SOL', 'BEP20'] as const
 const DepositQuery = z.object({
   coin: z.string().regex(/^[A-Z0-9]{2,10}$/, 'Unknown coin'),
   network: z.enum(DEPOSIT_NETWORKS).optional(),

@@ -21,7 +21,7 @@ import type { Position, PredictionPosition } from '../venues/types'
 const HOUR = 60 * 60 * 1000
 
 /** A return in the row: one decimal under 10%, whole numbers above (the row stays inside 40 characters). */
-export function rowPct(value: number): string {
+function rowPct(value: number): string {
   const abs = Math.abs(value)
   return `${value >= 0 ? '+' : '-'}${abs.toFixed(abs >= 10 ? 0 : 1)}%`
 }

@@ -9,7 +9,7 @@
 const PICKER = 'w3m-modal, appkit-modal'
 
 /** True when an outside event came from the wallet picker. */
-export function fromWalletPicker(event: { target: EventTarget | null }): boolean {
+function fromWalletPicker(event: { target: EventTarget | null }): boolean {
   const el = event.target as Element | null
   return typeof el?.closest === 'function' && el.closest(PICKER) !== null
 }

@@ -15,7 +15,7 @@ export function nansenAvailable(): boolean {
   return Boolean(env.NANSEN_API_KEY)
 }
 
-export type NansenFailure = 'unset' | 'budget' | 'quota' | 'busy' | 'refused' | 'failed'
+type NansenFailure = 'unset' | 'budget' | 'quota' | 'busy' | 'refused' | 'failed'
 export type NansenResult<T> = { ok: true; value: T } | { ok: false; failure: NansenFailure }
 
 /** Credits spent today (UTC), so a busy day can't drain the account. */

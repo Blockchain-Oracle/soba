@@ -17,7 +17,7 @@ import {
  * payments, cards, borrowing) gets the key refused.
  */
 /** One line of the safety receipt: something the exchange itself reported about the key. */
-export interface ReportLine {
+interface ReportLine {
   label: string
   status: 'pass' | 'warn' | 'info'
   detail?: string
@@ -106,7 +106,7 @@ export type Refusal = { problem: string; fix: string }
  * exchange's JSON through in the message). Null when the code isn't one we
  * know, so the caller keeps its general wording.
  */
-export function keyReason(venue: CexVenue, mode: Mode, message: string): Refusal | null {
+function keyReason(venue: CexVenue, mode: Mode, message: string): Refusal | null {
   const demo = mode === 'test'
   const network = demo ? 'Demo Trading' : 'live'
   const ip = {

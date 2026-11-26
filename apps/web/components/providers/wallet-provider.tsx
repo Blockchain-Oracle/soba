@@ -15,7 +15,7 @@ import { setWalletPickerOpenCheck } from '@/lib/wallet-picker'
  * Components call its methods from handlers and effects rather than through
  * AppKit's hooks, which throw while a page renders on the server.
  */
-export const appKit =
+const appKit =
   wagmiAdapter && typeof window !== 'undefined'
     ? createAppKit({
         adapters: [wagmiAdapter],

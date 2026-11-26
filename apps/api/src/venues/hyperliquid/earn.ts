@@ -13,9 +13,9 @@ import { plain } from './open'
  */
 
 /** Hyperliquid's own vault (HLP), Mainnet. */
-export const HLP_VAULT = '0xdfc24b077bc1425ad1dea75bcb6f8158e10df303' as const
+const HLP_VAULT = '0xdfc24b077bc1425ad1dea75bcb6f8158e10df303' as const
 /** Hyperliquid counts HYPE in staking in units of 1e-8 and vault dollars in 1e-6. */
-export const HYPE_WEI = 1e8
+const HYPE_WEI = 1e8
 const USD_UNITS = 1e6
 const VALIDATORS_TTL_MS = 10 * 60_000
 

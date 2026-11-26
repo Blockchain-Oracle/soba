@@ -7,7 +7,7 @@
 import { DAY, PLATES } from '../../components/landing/day/scenes.ts'
 
 /** One look for every plate: first person, calm centre, Abu's render palette. */
-export const STYLE = [
+const STYLE = [
   'Photorealistic first-person photograph at eye level, looking straight ahead, as if through your own eyes.',
   'Shallow depth of field; the centre of the frame is calm and open, with nothing important in the middle.',
   'Cinematic colour grade: desaturated teal-green, deep soft shadows, pale smoky grey-green highlights, a muted spruce film look, gentle film grain.',
@@ -17,7 +17,7 @@ export const STYLE = [
 ].join(' ')
 
 /** How the light reads at a step's daylight (0 night → 1 noon). */
-export function lightFor(daylight) {
+function lightFor(daylight) {
   if (daylight <= 0.1) return 'night, warm low candle and lamp light, deep dark corners'
   if (daylight <= 0.32) return 'dusk, the last blue light, shop windows and street lamps coming on'
   if (daylight <= 0.45) return 'dawn, soft cool blue light through the window, the room still dim'
@@ -26,7 +26,7 @@ export function lightFor(daylight) {
 }
 
 /** Each plate's light is the first step's that uses it. */
-export function plateDaylight(plate) {
+function plateDaylight(plate) {
   return DAY.find((s) => s.plate === plate)?.daylight ?? 0.6
 }
 

@@ -15,7 +15,6 @@
     "@evenrealities/pretext": "0.1.4",
     "@soba/core": "workspace:*",
     "@soba/glass-format": "workspace:*",
-    "uqr": "0.1.3",
     "zod": "4.6.7"
   },
   "devDependencies": {

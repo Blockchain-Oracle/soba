@@ -12,8 +12,6 @@ export const VENUE_LOGOS: Record<VenueId, string> = {
   coinbase: '/logos/coinbase.svg',
 }
 
-export const TRACK_LABEL = { crypto: 'Crypto & DeFi', exchanges: 'Exchanges & Stocks' } as const
-
 /** Venues whose connect flow is live on this build; the rest land stage by stage. */
 export const CONNECTABLE: VenueId[] = [
   'hyperliquid',

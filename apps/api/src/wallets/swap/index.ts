@@ -294,8 +294,3 @@ export async function runWalletSwap(conn: ConnectionRow, order: WalletSwapOrder)
 export function walletQuoteCoin(conn: ConnectionRow): string {
   return conn.venue === 'gram' ? TON_SWAP.quote : 'USDC'
 }
-
-/** Coins any of this wallet's networks swap (the union), for the lens's offered coins. */
-export function walletSwapCoins(conn: ConnectionRow): string[] {
-  return [...new Set(walletSwapNetworks(conn).flatMap((n) => n.coins))]
-}

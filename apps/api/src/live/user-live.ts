@@ -339,9 +339,9 @@ const PREVIEW: GlassesSink = {
 const VOICE_PREFIX = 'voice|'
 
 /** A shortcut proposal's action ids: run it, skip it (sent when the wearer dismisses), and a test's. */
-export const SHORTCUT_PREFIX = 'sc|'
+const SHORTCUT_PREFIX = 'sc|'
 /** A proposal's action names its plan version: "sc|<id>|v2". */
-export const shortcutActionId = (id: string, version: number) => `${SHORTCUT_PREFIX}${id}|v${version}`
+const shortcutActionId = (id: string, version: number) => `${SHORTCUT_PREFIX}${id}|v${version}`
 export const SHORTCUT_SKIP_PREFIX = 'sc-skip|'
 const SHORTCUT_TEST = 'sc-test'
 /** A fill lands a moment before the position it changed: wait for it before proposing on it. */

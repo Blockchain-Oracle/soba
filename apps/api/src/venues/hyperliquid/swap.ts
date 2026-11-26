@@ -20,8 +20,6 @@ import { plain, type Status } from './open'
 export const HL_QUOTE = 'USDC'
 /** How far past the mid a swap may fill. */
 const SLIPPAGE = 0.01
-/** Hyperliquid's smallest order, in dollars. */
-export const HL_MIN_ORDER_USD = 10
 
 function statusesOf(error: unknown): Status[] | null {
   if (!(error instanceof ApiRequestError)) return null
