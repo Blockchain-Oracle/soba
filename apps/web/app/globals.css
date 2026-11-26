@@ -57,6 +57,10 @@
   --color-warn: var(--soba-warn);
   --color-warn-soft: var(--soba-warn-soft);
   --color-status: var(--soba-status);
+  --color-focus: var(--soba-focus);
+  --color-on-up: var(--soba-on-up);
+  --color-practice: var(--soba-practice);
+  --color-practice-soft: var(--soba-practice-soft);
 
   /* The lens and the dark stage (landing), the same in both themes */
   --color-stage: var(--soba-stage-base);
@@ -100,7 +104,7 @@
   --color-destructive: var(--soba-down);
   --color-border: var(--soba-hairline);
   --color-input: var(--soba-rule);
-  --color-ring: var(--soba-accent);
+  --color-ring: var(--soba-focus);
 
   /* The installed sidebar (shadcn) speaks Sōba too. */
   --color-sidebar: var(--soba-surface);
@@ -185,43 +189,49 @@
 :root {
   color-scheme: dark;
   /* Surfaces: the render's fog, darkest at the bottom of the stack. */
-  --soba-canvas: #1c2523;
-  --soba-surface: #232e2c;
+  --soba-canvas: #090a0d;
+  --soba-surface: #101214;
   /* The product tour's dimmed page. */
-  --soba-scrim: rgb(3 5 4 / 0.7);
-  --soba-raised: #283432;
-  --soba-sunken: #161e1d;
-  --soba-control: #2a3634;
-  --soba-control-hover: #33403e;
-  --soba-hairline: #2e3a38;
-  --soba-rule: #384644;
-  --soba-outline: #55635f;
-  --soba-field: #74827e;
+  --soba-scrim: rgb(0 0 0 / 0.72);
+  --soba-raised: #18191c;
+  --soba-sunken: #040507;
+  --soba-control: #1f2023;
+  --soba-control-hover: #282a2d;
+  --soba-hairline: rgb(255 255 255 / 0.08);
+  --soba-rule: rgb(255 255 255 / 0.14);
+  --soba-outline: #696c71;
+  --soba-field: #898c91;
 
   /* Text: the lens's pale mint-white, stepping down into the fog. */
-  --soba-ink: #e8f3ee;
-  --soba-body: #c3cfca;
-  --soba-muted: #94a39e;
-  --soba-faint: #68766f;
+  --soba-ink: #f2f3f6;
+  --soba-body: #d2d4d8;
+  --soba-muted: #a2a5aa;
+  --soba-faint: #888b90;
 
   /* The action: pale mint with dark text, like the lit text in the render. */
-  --soba-accent: #e3f1e9;
-  --soba-accent-hover: #f4faf6;
-  --soba-accent-ink: #a8e6be;
-  --soba-accent-soft: rgb(227 241 233 / 0.1);
-  --soba-accent-soft-hover: rgb(227 241 233 / 0.16);
-  --soba-on-accent: #17201e;
-  --soba-accent-fill: linear-gradient(180deg, #f3f9f5 0%, #e3f1e9 55%, #cfe2d8 100%);
+  --soba-accent: #e6e8eb;
+  --soba-accent-hover: #f6f7f9;
+  --soba-accent-ink: #f2f3f6;
+  --soba-accent-soft: rgb(255 255 255 / 0.07);
+  --soba-accent-soft-hover: rgb(255 255 255 / 0.11);
+  --soba-on-accent: #090a0d;
+  --soba-accent-fill: linear-gradient(180deg, #f6f7f9 0%, #e6e8eb 100%);
 
   /* Money only. Softened so they sit in the fog instead of shouting over it. */
-  --soba-up: #86d9a6;
-  --soba-up-soft: rgb(134 217 166 / 0.14);
-  --soba-down: #f0897d;
-  --soba-down-soft: rgb(240 137 125 / 0.14);
-  --soba-on-down: #1b0b08;
-  --soba-warn: #e8c07c;
-  --soba-warn-soft: rgb(232 192 124 / 0.14);
-  --soba-status: #86d9a6;
+  --soba-up: #52db9c;
+  --soba-up-soft: rgb(82 219 156 / 0.14);
+  --soba-down: #f8535a;
+  --soba-down-soft: rgb(248 83 90 / 0.14);
+  --soba-on-down: #090a0d;
+  --soba-warn: #f4b93c;
+  --soba-warn-soft: rgb(244 185 60 / 0.14);
+  --soba-status: #7dffb4;
+  /* The G2 light: the focus ring and the glasses-online dot only. */
+  --soba-focus: #7dffb4;
+  --soba-on-up: #090a0d;
+  /* Practice: always with the word, nowhere else. */
+  --soba-practice: #a99bff;
+  --soba-practice-soft: rgb(169 155 255 / 0.14);
 
   /* Chart series (categorical, fixed order): checked for colour-blind separation on the dark surface. */
   --soba-series-1: #3987e5;
@@ -229,49 +239,40 @@
   --soba-series-3: #199e70;
   --soba-series-4: #c98500;
   --soba-series-5: #d55181;
-  --soba-series-6: #9085e9;
+  --soba-series-6: #8a8d93;
 
   /* The ring around Ask Sōba and the main trade action: mint and teal light. */
-  --soba-glow: conic-gradient(from 140deg, #a8e6be, #5f8f7c, #e3f1e9, #86d9a6, #3a4a46, #a8e6be);
-  --soba-glow-shadow: 0 12px 38px -14px rgb(134 217 166 / 0.3), 0 0 0 4px rgb(227 241 233 / 0.05);
+  --soba-glow: conic-gradient(from 140deg, #f2f3f6, #3a3c40, #a2a5aa, #1f2023, #d2d4d8, #f2f3f6);
+  --soba-glow-shadow: 0 12px 38px -14px rgb(0 0 0 / 0.8), 0 0 0 4px rgb(255 255 255 / 0.04);
   /* Ask Sōba's orb (Siri Orb): mint, teal and green light. */
-  --soba-orb-1: oklch(82% 0.11 160);
-  --soba-orb-2: oklch(72% 0.05 190);
-  --soba-orb-3: oklch(62% 0.08 165);
+  --soba-orb-1: oklch(91% 0.157 156);
+  --soba-orb-2: oklch(72% 0.12 162);
+  --soba-orb-3: oklch(45% 0.02 262);
 
   --soba-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
-  --soba-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(255 255 255 / 0.04);
-  --soba-shadow-md: 0 8px 22px -10px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.05);
-  --soba-shadow-lg: 0 24px 54px -18px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --soba-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --soba-shadow-md: 0 8px 22px -10px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(255 255 255 / 0.07);
+  --soba-shadow-lg: 0 24px 54px -18px rgb(0 0 0 / 0.9), 0 0 0 1px rgb(255 255 255 / 0.08);
 
   /*
    * The stage (landing, sign-in): the render itself. Black at the top falling
    * into the pale floor, a little brighter on the lower right as in the image.
    */
-  --soba-stage-base: #030504;
-  --soba-stage-lift: #33403d;
+  --soba-stage-base: #000000;
+  --soba-stage-lift: #18191c;
   --soba-stage:
-    radial-gradient(90% 70% at 72% 105%, rgb(58 70 68 / 0.85) 0%, rgb(58 70 68 / 0) 70%),
-    linear-gradient(
-      180deg,
-      #030504 0%,
-      #060a09 14%,
-      #0e1716 30%,
-      #1a2422 46%,
-      #232f2d 62%,
-      #2b3734 80%,
-      #323f3c 100%
-    );
-  --soba-on-stage: #e8f3ee;
-  --soba-on-stage-dim: #a3b2ad;
-  --soba-stage-accent: #e3f1e9;
-  --soba-stage-accent-hover: #f4faf6;
-  --soba-stage-on-accent: #17201e;
-  --soba-stage-accent-ink: #a8e6be;
-  --soba-stage-accent-fill: linear-gradient(180deg, #f3f9f5 0%, #e3f1e9 55%, #cfe2d8 100%);
+    radial-gradient(80% 60% at 72% 100%, rgb(255 255 255 / 0.05) 0%, transparent 70%),
+    linear-gradient(180deg, #000000 0%, #050608 45%, #090a0d 100%);
+  --soba-on-stage: #f2f3f6;
+  --soba-on-stage-dim: #a2a5aa;
+  --soba-stage-accent: #e6e8eb;
+  --soba-stage-accent-hover: #f6f7f9;
+  --soba-stage-on-accent: #090a0d;
+  --soba-stage-accent-ink: #f2f3f6;
+  --soba-stage-accent-fill: linear-gradient(180deg, #f6f7f9 0%, #e6e8eb 100%);
   /* The Finish setup card's soft wash. */
-  --soba-wash-1: rgb(134 217 166 / 0.16);
-  --soba-wash-2: rgb(58 74 70 / 0.5);
+  --soba-wash-1: rgb(255 255 255 / 0.06);
+  --soba-wash-2: rgb(255 255 255 / 0.02);
   /* The lens is a display: the G2's phosphor green, whatever the page does. */
   --soba-lens: #7dffb4;
   --soba-lens-dim: #3d9b6b;
@@ -556,8 +557,9 @@ html {
   font-feature-settings: "tnum" 1;
 }
 
+/* Keyboard focus is the G2's light: the one place green shows outside the lens. */
 :focus-visible {
-  outline: 2px solid var(--soba-accent);
+  outline: 2px solid var(--soba-focus);
   outline-offset: 2px;
   border-radius: var(--radius-focus);
 }

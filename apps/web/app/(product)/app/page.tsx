@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
-import { Overview } from '@/components/overview/overview'
+import { Home } from '@/features/home/home'
 
-export const metadata: Metadata = { title: 'Overview' }
+export const metadata: Metadata = { title: 'Home' }
 
-export default function OverviewPage() {
-  return <Overview source="me" />
+export default function HomePage() {
+  return <Home />
 }

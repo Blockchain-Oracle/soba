@@ -253,6 +253,7 @@ import type {
   WatchPriority,
 } from '../venues/types'
 import { type Intent, intentAvailable, readIntent } from '../voice/intent'
+import { recheckAgent } from './agent-check'
 import { geographicRefusal, loginOf } from './login'
 
 /** The money menu's names and words (final spec, "System menu" and "Read-back"). */
@@ -2175,6 +2176,7 @@ export class UserLive {
       lines: text.lines,
       summary: text.summary,
       replaces: text.replaces,
+      about: text.about ? { mode: text.mode, ...text.about } : undefined,
       at: Date.now(),
     })
     if (options.telegram !== false)
@@ -3441,6 +3443,20 @@ export class UserLive {
           detail: decision.condition.fixCopy ?? undefined,
         },
       })
+    return this.dispatchOrder(order, extra).then((executed) => {
+      // Hyperliquid says the approval is gone: check it now, so the graph says "Approve again"
+      // before the next try instead of a day later (the daily sweep).
+      if (
+        conn?.venue === 'hyperliquid' &&
+        !executed.result.ok &&
+        /^Approval expired/.test(executed.result.detail ?? '')
+      )
+        void recheckAgent(conn).catch(() => {})
+      return executed
+    })
+  }
+
+  private dispatchOrder(order: TradeOrder, extra: Record<string, unknown>): Promise<Executed> {
     switch (order.kind) {
       case 'venue':
         return this.runVenueAction(order.connectionId, order.action, extra)
@@ -5205,7 +5221,18 @@ export class UserLive {
       const coin = fill.outcome ? 'bet' : fill.market
       // What it did to the position, in dollars (round 3): "ETH long reduced outside Soba".
       this.notify(
-        { title: 'Order filled', mode: conn.mode, lines: words, summary, replaces: `fill:${conn.id}` },
+        {
+          title: 'Order filled',
+          mode: conn.mode,
+          lines: words,
+          summary,
+          replaces: `fill:${conn.id}`,
+          about: {
+            symbol: fill.outcome ? undefined : fill.market,
+            venue: conn.venue,
+            tone: fill.side === 'buy' ? 'up' : 'down',
+          },
+        },
         {
           telegram: false,
           card: {
@@ -5263,7 +5290,14 @@ export class UserLive {
     hub.publishActivity(this.userId)
     if (!this.readOnly && (kind !== 'target' || this.prefs.settings.alerts.fills.on))
       this.notify(
-        { title, mode: conn.mode, lines, summary, icon: 'warning' },
+        {
+          title,
+          mode: conn.mode,
+          lines,
+          summary,
+          icon: 'warning',
+          about: { symbol: fill.market, venue: conn.venue, tone: kind === 'target' ? 'up' : 'down' },
+        },
         { telegram: true, card: { id: `hit:${conn.id}:${fill.fillId}`, subject: fill.market } },
       )
   }

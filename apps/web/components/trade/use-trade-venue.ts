@@ -19,13 +19,14 @@ function tradable(connections: PortfolioConnection[]): PortfolioConnection[] {
  * network its prices come from (Practice trades Hyperliquid Testnet), the
  * coin's market and its live stats. Shared by the trade page and the rail.
  */
-export function useTradeVenue(symbol: string) {
+/** `initial` picks the app first (from an app page's "New trade"); otherwise Hyperliquid leads. */
+export function useTradeVenue(symbol: string, initial: string | null = null) {
   const me = useMe()
   const portfolio = usePortfolio('me')
   const viewMode: Mode = portfolio.data?.mode ?? me.data?.viewMode ?? 'live'
   const connections = portfolio.data?.connections ?? []
   const canOpen = useMemo(() => tradable(connections), [connections])
-  const [picked, setPicked] = useState<string | null>(null)
+  const [picked, setPicked] = useState<string | null>(initial)
   const selected = canOpen.find((c) => c.connectionId === picked) ?? canOpen[0] ?? null
   // Exchange orders are priced like Hyperliquid's mainnet; Hyperliquid logins use their own network.
   const network: Mode = selected && selected.venue !== 'hyperliquid' ? 'live' : (selected?.mode ?? viewMode)

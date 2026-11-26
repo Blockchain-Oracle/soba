@@ -15,8 +15,8 @@ import { authClient, isGuest } from '@/lib/auth-client'
 import { useMe, useSetMode } from '@/lib/queries'
 import { cn } from '@/lib/utils'
 
-/** What the account modes are called on the website. */
-export const MODE_NAME: Record<Mode, string> = { live: 'Mainnet', test: 'Testnet' }
+/** Sōba's two worlds, one word each, on every surface (N1). Provider names live in connect flows only. */
+export const MODE_NAME: Record<Mode, string> = { live: 'Real', test: 'Practice' }
 
 export function otherMode(mode: Mode): Mode {
   return mode === 'live' ? 'test' : 'live'
@@ -44,20 +44,22 @@ export function ShowModeButton({
 }
 
 /** What each network holds, in a few words, for the picker. */
-const MODE_LINE: Record<Mode, string> = { live: 'Your real accounts', test: 'Test money, no risk' }
+const MODE_LINE: Record<Mode, string> = {
+  live: 'Your real accounts and money',
+  test: 'Pretend money, no risk',
+}
 
 /**
- * Mainnet or Testnet for the whole account (the dashboard, the apps list and
- * the glasses all follow it; each app keeps a login on both). A network
- * picker like a wallet's: the current one in a pill with its colour (green
- * for real money, amber for test money), the other one in a menu.
+ * Real or Practice for the whole account: the website, the glasses and
+ * Telegram all follow it. Practice is the one violet in the product, always
+ * with its word; Real is neutral. The other world sits in a menu.
  */
 export function ModeSwitch({ className }: { className?: string }) {
   const me = useMe()
   const setMode = useSetMode()
   const session = authClient.useSession()
   const mode = me.data?.viewMode ?? 'live'
-  // Say the switch out loud once it lands, from here or from any "Show Testnet" button.
+  // Say the switch out loud once it lands, from here or from any "Show Practice" button.
   const [said, setSaid] = useState('')
   const previous = useRef<Mode | null>(null)
   useEffect(() => {
@@ -65,17 +67,17 @@ export function ModeSwitch({ className }: { className?: string }) {
     if (previous.current && previous.current !== mode) setSaid(`Now showing ${MODE_NAME[mode]} accounts`)
     previous.current = mode
   }, [me.data, mode])
-  // A sandbox guest holds one practice account and nothing on Mainnet: no network to switch to.
+  // A sandbox guest holds one practice account and nothing Real: no world to switch to.
   if (isGuest(session.data?.user))
     return (
       <span
         className={cn(
-          'flex h-9 items-center gap-2 rounded-full bg-warn-soft px-3 text-sm font-medium text-warn max-sm:h-8 max-sm:gap-1.5 max-sm:px-2.5 max-sm:text-xs',
+          'flex h-9 items-center gap-2 rounded-full bg-practice-soft px-3 text-sm font-medium text-practice max-sm:h-8 max-sm:gap-1.5 max-sm:px-2.5 max-sm:text-xs',
           className,
         )}
       >
-        <span aria-hidden className="size-2 rounded-full bg-warn" />
-        Sandbox
+        <span aria-hidden className="size-2 rounded-full bg-practice" />
+        Practice
       </span>
     )
   return (
@@ -86,12 +88,15 @@ export function ModeSwitch({ className }: { className?: string }) {
           className={cn(
             'flex h-9 items-center gap-2 rounded-full px-3 text-sm font-medium transition-colors max-sm:h-8 max-sm:gap-1.5 max-sm:px-2.5 max-sm:text-xs',
             mode === 'test'
-              ? 'bg-warn-soft text-warn hover:bg-warn-soft/80'
+              ? 'bg-practice-soft text-practice hover:bg-practice-soft/80'
               : 'bg-control text-ink hover:bg-control-hover',
             className,
           )}
         >
-          <span aria-hidden className={cn('size-2 rounded-full', mode === 'test' ? 'bg-warn' : 'bg-up')} />
+          <span
+            aria-hidden
+            className={cn('size-2 rounded-full', mode === 'test' ? 'bg-practice' : 'bg-faint')}
+          />
           {MODE_NAME[mode]}
           <ChevronDown className="size-3.5 opacity-60" aria-hidden />
         </DropdownMenuTrigger>
@@ -103,7 +108,7 @@ export function ModeSwitch({ className }: { className?: string }) {
                   <span className="flex items-center gap-2 font-medium text-ink">
                     <span
                       aria-hidden
-                      className={cn('size-2 rounded-full', m === 'test' ? 'bg-warn' : 'bg-up')}
+                      className={cn('size-2 rounded-full', m === 'test' ? 'bg-practice' : 'bg-faint')}
                     />
                     {MODE_NAME[m]}
                   </span>

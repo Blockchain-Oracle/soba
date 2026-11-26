@@ -1,4 +1,12 @@
-import { type Card, type CardAction, GLYPH, type LensIcon, type Mode, type WatchItem } from '@soba/core'
+import {
+  type Card,
+  type CardAction,
+  GLYPH,
+  type LensIcon,
+  type Mode,
+  type NoticeAbout,
+  type WatchItem,
+} from '@soba/core'
 import { formatCents, signedCents } from '@soba/glass-format'
 import type { Trigger } from '../alerts/rules'
 import { formatUsdPrice, signedPct } from './numbers'
@@ -49,6 +57,8 @@ export interface AlertText {
   icon?: LensIcon
   /** The holding it's about, still open: the frame offers View position. */
   opens?: string
+  /** For the website's toast: the coin, the app and the tone. */
+  about?: NoticeAbout
 }
 
 /** A line someone typed, as typed (59,928.4), not rounded like a live price. */

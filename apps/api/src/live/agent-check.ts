@@ -17,7 +17,7 @@ export function agentCheckDue(conn: ConnectionRow, now: number): boolean {
 }
 
 /** Compare credential identity AND query start. A delayed result cannot revoke a replacement. */
-async function recheckAgent(conn: ConnectionRow): Promise<boolean> {
+export async function recheckAgent(conn: ConnectionRow): Promise<boolean> {
   const checkedAt = Date.now()
   const address = String(conn.meta.agentAddress).toLowerCase()
   // Failure throws: absence and an unreachable provider are never the same evidence.

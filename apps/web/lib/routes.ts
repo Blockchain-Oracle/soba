@@ -27,6 +27,9 @@ export const ROUTES = {
   settings: '/app/settings',
 } as const
 
+/** One app's own page ("hyperliquid" → /app/hyperliquid): its money, positions, orders and settings. */
+export const appRoute = (venue: string) => `/app/${encodeURIComponent(venue)}`
+
 /** The trade page for a coin ("BTC" → /app/trade/BTC). */
 export const tradeRoute = (symbol: string) => `${ROUTES.trade}/${encodeURIComponent(symbol)}`
 

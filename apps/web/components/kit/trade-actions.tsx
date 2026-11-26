@@ -16,7 +16,7 @@ import { ApiError } from '@/lib/api'
 import { canOn } from '@/lib/graph'
 import { useAlertPrefs, usePrepareTrade } from '@/lib/queries'
 import { FixLink } from './fix-link'
-import { ReceiptLine, TicketCard } from './ticket-card'
+import { MoneyResult, TicketCard } from './money-flow'
 
 interface Choice {
   label: string
@@ -171,7 +171,7 @@ export function TradeActions({
           ))}
         </div>
       )}
-      {receipt && <ReceiptLine receipt={receipt} />}
+      {receipt && <MoneyResult receipt={receipt} />}
       <p className="text-xs text-faint">
         The same sizes as your glasses. Change them in Glasses → Action sizes.
       </p>

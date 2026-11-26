@@ -7,13 +7,12 @@ import { ClipboardPaste } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useAccount } from 'wagmi'
-import { SafetyReceipt } from '@/components/connections/connect-panel'
 import { ConnectedWallet } from '@/components/connections/connected-wallet'
+import { SafetyReceipt } from '@/components/connections/safety-receipt'
 import { openWallet } from '@/components/providers/wallet-provider'
 import { Button, buttonClasses } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/inline-alert'
 import { Input } from '@/components/ui/input'
-import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError, api } from '@/lib/api'
 import { ROUTES } from '@/lib/routes'
@@ -42,7 +41,7 @@ const ADDRESS = /^0x[a-fA-F0-9]{40}$/
  */
 export function PolymarketConnect({ onDone, presetMode }: { onDone: () => void; presetMode?: Mode }) {
   const venue = VENUES.polymarket
-  const [mode, setMode] = useState<Mode>(presetMode ?? 'live')
+  const [mode, _setMode] = useState<Mode>(presetMode ?? 'live')
   const { address: walletAddress, isConnected } = useAccount()
   const [typed, setTyped] = useState('')
   const [found, setFound] = useState<PolymarketLookup | null>(null)
@@ -146,22 +145,7 @@ export function PolymarketConnect({ onDone, presetMode }: { onDone: () => void; 
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-3">
-        {!presetMode && (
-          <SegmentedControl
-            label="Account type"
-            value={mode}
-            onChange={(next) => setMode(next as Mode)}
-            options={[
-              { value: 'live', label: 'Mainnet' },
-              { value: 'test', label: `Testnet · ${venue.test.label}` },
-            ]}
-          />
-        )}
-        <p className="text-md text-muted-ink">
-          {mode === 'test'
-            ? venue.test.note
-            : 'Your real Polymarket account. Read-only now; turn on trading later.'}
-        </p>
+        {mode === 'test' ? <p className="text-md text-muted-ink">{venue.test.note}</p> : null}
       </div>
 
       <section className="flex flex-col gap-4">

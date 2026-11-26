@@ -348,6 +348,8 @@ export async function listActivity(
     before?: Date
     kind?: 'orders' | 'swaps' | 'connections' | 'alerts' | 'shortcuts'
     mode?: Mode
+    /** One app's history only (its own page). The user filter still applies. */
+    connectionId?: string
     /** Only fills, or everything but fills (the lens reads them apart, so a bot's fills can't crowd out the rest). */
     fills?: 'only' | 'none'
     /** Rows strictly after this one in the list's order (time, then id): a stable page cursor. */
@@ -355,6 +357,7 @@ export async function listActivity(
   } = {},
 ) {
   const conditions = [eq(activity.userId, userId)]
+  if (options.connectionId) conditions.push(eq(activity.connectionId, options.connectionId))
   if (options.mode) {
     const inMode = or(eq(activity.mode, options.mode), isNull(activity.mode))
     if (inMode) conditions.push(inMode)

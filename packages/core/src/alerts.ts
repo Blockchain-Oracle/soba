@@ -1,6 +1,7 @@
 import { z } from 'zod'
+import type { Mode } from './card'
 import { TRADE, TradeLimitsSchema } from './trade'
-import { PRESETS, RISK } from './venues'
+import { PRESETS, RISK, type VenueId } from './venues'
 import { VoiceSettingsSchema } from './voice'
 
 /**
@@ -214,5 +215,15 @@ export interface AlertNotice {
   summary?: string
   /** A newer notice with the same key replaces this one instead of stacking. */
   replaces?: string
+  /** What it's about, for the website's toast: the coin's icon, the app's badge, the colour. */
+  about?: NoticeAbout
   at: number
+}
+
+/** The subject of a notice: a coin (or market) on an app, and whether it's good, bad or a warning. */
+export interface NoticeAbout {
+  symbol?: string
+  venue?: VenueId
+  mode?: Mode
+  tone?: 'up' | 'down' | 'warn'
 }

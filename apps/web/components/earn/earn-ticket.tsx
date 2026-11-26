@@ -4,8 +4,8 @@ import type { EarnAction, EarnProduct, TicketView, TradeReceipt } from '@soba/co
 import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
-import { ReceiptLine, TicketCard } from '@/components/kit/ticket-card'
-import { AmountField } from '@/components/trade/trade-ticket'
+import { AmountField } from '@/components/kit/amount-input'
+import { MoneyResult, TicketCard } from '@/components/kit/money-flow'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
 import { usePrepareTrade } from '@/lib/queries'
@@ -100,7 +100,7 @@ export function EarnTicket({ product, action }: { product: EarnProduct; action: 
             : `${actionLabel(product, action)} ${value > 0 ? `${amount} ${product.asset}` : ''}`}
         </Button>
       )}
-      {receipt && <ReceiptLine receipt={receipt} />}
+      {receipt && <MoneyResult receipt={receipt} />}
       {product.signer === 'wallet' && !receipt && (
         <p className="text-xs text-faint">
           Your wallet asks you to approve it

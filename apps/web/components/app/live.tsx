@@ -2,12 +2,10 @@
 
 import type { AlertNotice, Card, GlassView, Portfolio } from '@soba/core'
 import { useQueryClient } from '@tanstack/react-query'
-import { BellRing } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react'
-import { toast } from 'sonner'
+import { showNotice } from '@/components/kit/notice-toast'
 import { API_ORIGIN } from '@/lib/config'
-import { splitSummary } from '@/lib/format'
 import { keys, type Source } from '@/lib/queries'
 import { ROUTES } from '@/lib/routes'
 
@@ -44,8 +42,6 @@ const RECONNECT_MS = [1_000, 3_000, 10_000]
 const PAUSED_AFTER_MS = 5_000
 /** How long "Live again" stays up once the numbers flow again. */
 const BACK_SHOWN_MS = 3_000
-/** How long an alert toast stays (it is in Activity for good). */
-const ALERT_SHOWN_MS = 12_000
 
 export function LiveProvider({ source, children }: { source: Source; children: ReactNode }) {
   const client = useQueryClient()
@@ -223,21 +219,7 @@ function AlertToast({ alert, onClose }: { alert: AlertNotice | null; onClose: ()
   const router = useRouter()
   useEffect(() => {
     if (!alert) return
-    // A sentence on the website (the lens's clipped lines read oddly in a
-    // toast). What follows the summary's last " · " (a fill's dollar value, a
-    // market's name) moves under it beside the app, so the headline stays one line.
-    const [headline, tail] = alert.summary
-      ? splitSummary(alert.summary)
-      : [alert.lines[0] ?? alert.title, null]
-    toast(headline, {
-      id: alert.replaces,
-      description: alert.summary
-        ? [alert.title, tail].filter(Boolean).join(' · ')
-        : [alert.title, ...alert.lines.slice(1, 3)].join(' · '),
-      icon: <BellRing className="size-4 text-accent-ink" aria-hidden />,
-      duration: ALERT_SHOWN_MS,
-      action: { label: 'Activity', onClick: () => router.push(`${ROUTES.activity}?kind=alerts`) },
-    })
+    showNotice(alert, () => router.push(`${ROUTES.activity}?kind=alerts`))
     onClose()
   }, [alert, onClose, router])
   return null

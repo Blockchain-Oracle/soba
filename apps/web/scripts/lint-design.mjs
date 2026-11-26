@@ -9,6 +9,7 @@ import { join, relative } from 'node:path'
 
 const ROOT = new URL('..', import.meta.url).pathname
 const CLEAN = [
+  'features',
   'components/ui',
   'components/kit',
   'components/shell',

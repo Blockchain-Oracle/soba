@@ -2,20 +2,29 @@
 
 import { type Mode, VENUES } from '@soba/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, ClipboardPaste, ExternalLink, X } from 'lucide-react'
-import Link from 'next/link'
+import {
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ClipboardPaste,
+  ExternalLink,
+  Loader2,
+  X,
+} from 'lucide-react'
+import { Collapsible } from 'radix-ui'
 import { type ReactNode, useId, useState } from 'react'
-import { type ReportLine, SafetyReceipt } from '@/components/connections/connect-panel'
+import { MODE_NAME } from '@/components/app/mode-switch'
+import type { ReportLine } from '@/components/connections/safety-receipt'
+import { VenueLogo } from '@/components/kit/asset-icon'
 import { Button, buttonClasses } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
-import { InlineAlert } from '@/components/ui/inline-alert'
 import { Input } from '@/components/ui/input'
-import { SegmentedControl } from '@/components/ui/segmented-control'
-import { Stepper, StepperIndicator, StepperItem, StepperSeparator } from '@/components/ui/stepper'
 import { Textarea } from '@/components/ui/textarea'
+import { WizardSteps } from '@/components/ui/wizard-steps'
 import { ApiError, api } from '@/lib/api'
 import { EXCHANGE_GUIDES, type ExchangeVenue, type GuideStep } from '@/lib/exchange-guides'
-import { ROUTES } from '@/lib/routes'
+import { cn } from '@/lib/utils'
 
 interface ConnectResult {
   ok: true
@@ -24,37 +33,38 @@ interface ConnectResult {
   report: ReportLine[]
 }
 
+const STEPS = [
+  { id: 'key', label: 'Make a key' },
+  { id: 'paste', label: 'Paste' },
+  { id: 'check', label: 'Check' },
+  { id: 'done', label: 'Done' },
+] as const
+/** What the server checks, drawn while it does (`34-connect-flows.md`, exchanges ③). */
+const CHECKS = ['Key works', 'Can trade', 'Can’t withdraw']
+
 /**
- * Connect an exchange with an API key, step by step: open the exchange's key
- * page, tick exactly these permissions, lock it to Sōba's IP (order follows each
- * exchange's rules), paste. The server asks the exchange what the key can do and
- * refuses any key that could withdraw or move funds, then shows what it found.
+ * Connect an exchange with an API key, in four short steps: make the key
+ * (open the page, tick these, leave those off, lock the IP), paste it, let
+ * Sōba check it with the exchange, done. Pictures and chips, not paragraphs;
+ * the menu path is one tap away under "Where to click".
  */
 export function ExchangeConnect({
   venue,
+  mode,
   onDone,
-  presetMode,
 }: {
   venue: ExchangeVenue
+  mode: Mode
   onDone: () => void
-  presetMode?: Mode
 }) {
   const info = VENUES[venue]
   const guide = EXCHANGE_GUIDES[venue]
-  const [mode, setMode] = useState<Mode>(presetMode ?? (info.test.available ? 'test' : 'live'))
+  const steps = guide[mode].steps
+  const [step, setStep] = useState(0)
   const [apiKey, setApiKey] = useState('')
   const [secret, setSecret] = useState('')
   const [passphrase, setPassphrase] = useState('')
-  const [pasteError, setPasteError] = useState<string | null>(null)
-  const fieldId = useId()
   const queryClient = useQueryClient()
-  const g = guide[mode]
-
-  const egress = useQuery({
-    queryKey: ['egress'],
-    queryFn: () => api<{ ips: string[] }>('/api/connections/egress').then((r) => r.ips),
-    staleTime: Number.POSITIVE_INFINITY,
-  })
 
   const connect = useMutation({
     mutationFn: () =>
@@ -62,272 +72,306 @@ export function ExchangeConnect({
         method: 'POST',
         json: { venue, mode, apiKey, secret, passphrase: guide.passphrase ? passphrase : undefined },
       }),
+    onMutate: () => setStep(2),
     onSuccess: async () => {
       setApiKey('')
       setSecret('')
       setPassphrase('')
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['connections'] }),
-        queryClient.invalidateQueries({ queryKey: ['activity'] }),
-      ])
+      setStep(3)
+      await Promise.all(
+        ['connections', 'portfolio', 'activity'].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
+      )
     },
   })
-
-  const ips = egress.data ?? []
-  const ready = apiKey.trim().length > 0 && secret.trim().length > 0 && (!guide.passphrase || passphrase)
   const failure = connect.error instanceof ApiError ? connect.error : null
-
-  async function paste(set: (value: string) => void) {
-    setPasteError(null)
-    try {
-      const text = (await navigator.clipboard.readText()).trim()
-      if (!text) setPasteError('Your clipboard is empty. Copy the key on the exchange first.')
-      else set(text)
-    } catch {
-      setPasteError('Your browser blocked reading the clipboard. Paste into the box instead.')
-    }
-  }
-
-  if (connect.data) {
-    return (
-      <SafetyReceipt
-        title={`${info.name} ${mode === 'test' ? info.test.label : 'Mainnet'} connected`}
-        accountRef={connect.data.accountRef}
-        report={connect.data.report}
-        actions={
-          <>
-            <Button onClick={onDone}>Done</Button>
-            <Link href={ROUTES.app} className={buttonClasses('secondary')}>
-              See it on Home
-            </Link>
-          </>
-        }
-      />
-    )
-  }
-
-  const fields = (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (ready && !connect.isPending) connect.mutate()
-      }}
-    >
-      <Field id={`${fieldId}-key`} label={guide.fields.apiKey} onPaste={() => void paste(setApiKey)}>
-        <Input
-          id={`${fieldId}-key`}
-          value={apiKey}
-          onChange={(e) => setApiKey(e.target.value)}
-          autoComplete="off"
-          spellCheck={false}
-          aria-invalid={failure ? true : undefined}
-        />
-      </Field>
-      <Field id={`${fieldId}-secret`} label={guide.fields.secret} onPaste={() => void paste(setSecret)}>
-        {guide.multilineSecret ? (
-          <Textarea
-            id={`${fieldId}-secret`}
-            value={secret}
-            onChange={(e) => setSecret(e.target.value)}
-            autoComplete="off"
-            spellCheck={false}
-            placeholder={guide.secretPlaceholder}
-            aria-invalid={failure ? true : undefined}
-          />
-        ) : (
-          <Input
-            id={`${fieldId}-secret`}
-            type="password"
-            value={secret}
-            onChange={(e) => setSecret(e.target.value)}
-            autoComplete="off"
-            spellCheck={false}
-            aria-invalid={failure ? true : undefined}
-          />
-        )}
-      </Field>
-      {guide.passphrase && (
-        <Field id={`${fieldId}-pass`} label={guide.passphrase} onPaste={() => void paste(setPassphrase)}>
-          <Input
-            id={`${fieldId}-pass`}
-            type="password"
-            value={passphrase}
-            onChange={(e) => setPassphrase(e.target.value)}
-            autoComplete="off"
-            aria-invalid={failure ? true : undefined}
-          />
-        </Field>
-      )}
-      {pasteError && <p className="text-md text-warn">{pasteError}</p>}
-      <Button type="submit" className="mt-2 w-full" disabled={!ready || connect.isPending}>
-        {connect.isPending ? `Checking with ${info.name}…` : 'Check and connect'}
-      </Button>
-    </form>
-  )
+  const ready = apiKey.trim() && secret.trim() && (!guide.passphrase || passphrase.trim())
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-3">
-        {info.test.available && !presetMode ? (
-          <SegmentedControl
-            label="Account type"
-            size="md"
-            value={mode}
-            onChange={(next) => {
-              setMode(next as Mode)
-              connect.reset()
-            }}
-            options={[
-              { value: 'test', label: info.test.label },
-              { value: 'live', label: 'Mainnet' },
-            ]}
+    <WizardSteps steps={STEPS} index={step} failed={step === 2 && connect.isError}>
+      {step === 0 ? (
+        <div className="flex flex-col gap-5">
+          {steps.map((s) => (
+            <GuidePart key={s.title} step={s} venueName={info.name} venue={venue} />
+          ))}
+          <Button className="w-full" onClick={() => setStep(1)}>
+            I have the key <ArrowRight className="size-4" aria-hidden />
+          </Button>
+        </div>
+      ) : step === 1 ? (
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (ready && !connect.isPending) connect.mutate()
+          }}
+        >
+          <KeyField label={guide.fields.apiKey} value={apiKey} onChange={setApiKey} />
+          <KeyField
+            label={guide.fields.secret}
+            value={secret}
+            onChange={setSecret}
+            secret
+            multiline={guide.multilineSecret}
+            placeholder={guide.secretPlaceholder}
           />
-        ) : (
-          <span className="self-start rounded-sm bg-control px-2.5 py-1 text-sm font-medium text-ink">
-            {mode === 'test' ? info.test.label : info.test.available ? 'Mainnet' : 'Mainnet · read-only'}
-          </span>
-        )}
-        <p className="text-md text-muted-ink">{mode === 'test' ? info.test.note : g.liveNote}</p>
-      </div>
-
-      <Stepper orientation="vertical" value={0}>
-        {[...g.steps, null].map((step, index, all) => (
-          <StepperItem
-            key={step?.title ?? 'paste'}
-            step={index + 1}
-            className="relative items-start not-last:flex-1"
-          >
-            <div className="flex w-full items-start gap-4 pb-8">
-              <StepperIndicator className="size-7 shrink-0 bg-control text-xs font-semibold text-ink" />
-              <div className="flex min-w-0 flex-1 flex-col gap-3">
-                {step ? (
-                  <GuideStepBody step={step} ips={ips} ipsPending={egress.isPending} venueName={info.name} />
+          {guide.passphrase ? (
+            <KeyField label={guide.passphrase} value={passphrase} onChange={setPassphrase} secret />
+          ) : null}
+          <div className="mt-1 flex gap-2">
+            <Button type="button" variant="ghost" onClick={() => setStep(0)}>
+              Back
+            </Button>
+            <Button type="submit" className="flex-1" disabled={!ready}>
+              Check and connect
+            </Button>
+          </div>
+        </form>
+      ) : step === 2 ? (
+        <div className="flex flex-col gap-4">
+          <ul className="flex flex-col gap-2.5">
+            {CHECKS.map((label) => (
+              <li key={label} className="flex items-center gap-3 text-md text-body">
+                {connect.isError ? (
+                  <X className="size-4 text-faint" aria-hidden />
                 ) : (
-                  <>
-                    <p className="text-lg tracking-[-0.02em] text-ink">Paste your key</p>
-                    {fields}
-                  </>
+                  <Loader2 className="size-4 animate-spin text-muted-ink" aria-hidden />
                 )}
-              </div>
+                {label}
+              </li>
+            ))}
+          </ul>
+          {connect.isError ? (
+            <div className="flex flex-col gap-3 rounded-lg bg-down-soft px-3.5 py-3" role="alert">
+              <p className="text-md font-medium text-ink">{connect.error.message}</p>
+              {failure?.fix ? <p className="text-sm text-body">{failure.fix}</p> : null}
+              <p className="text-sm text-muted-ink">Nothing was saved.</p>
+              <Button size="sm" variant="secondary" className="self-start" onClick={() => setStep(1)}>
+                Change the key
+              </Button>
             </div>
-            {index < all.length - 1 && (
-              <StepperSeparator className="absolute top-8 bottom-0 left-3.5 m-0 w-px -translate-x-1/2 bg-hairline" />
-            )}
-          </StepperItem>
-        ))}
-      </Stepper>
-
-      {connect.error && (
-        <InlineAlert tone="error" title={connect.error.message}>
-          {failure?.fix && <p>{failure.fix}</p>}
-          <p className="text-muted-ink">Nothing was saved.</p>
-        </InlineAlert>
+          ) : (
+            <p className="text-sm text-muted-ink">Asking {info.name}…</p>
+          )}
+        </div>
+      ) : (
+        <Connected
+          venue={venue}
+          mode={mode}
+          accountRef={connect.data?.accountRef}
+          report={connect.data?.report ?? []}
+          onDone={onDone}
+        />
       )}
+    </WizardSteps>
+  )
+}
 
-      <p className="border-t border-hairline pt-5 text-sm text-muted-ink">
-        Sōba asks {info.name} what the key can do before saving it, and refuses any key that can withdraw or
-        move money. Keys are encrypted and deleted when you disconnect.
-      </p>
+/** One part of making the key: the page to open, the boxes to tick, the IP to lock to. */
+function GuidePart({ step, venueName, venue }: { step: GuideStep; venueName: string; venue: ExchangeVenue }) {
+  if (step.kind === 'open')
+    return (
+      <Collapsible.Root className="flex flex-col gap-2">
+        <a
+          href={step.url}
+          target="_blank"
+          rel="noreferrer"
+          className="flex items-center gap-3 rounded-lg bg-raised px-3.5 py-3 ring-1 ring-hairline ring-inset transition-colors hover:bg-control"
+        >
+          <VenueLogo venue={venue} size="md" />
+          <span className="min-w-0 flex-1 text-md font-medium text-ink">{step.title}</span>
+          <ExternalLink className="size-4 text-muted-ink" aria-hidden />
+          <span className="sr-only">(opens {venueName} in a new tab)</span>
+        </a>
+        <Collapsible.Trigger className="group flex items-center gap-1 self-start text-sm text-muted-ink hover:text-ink">
+          Where to click
+          <ChevronDown
+            className="size-3.5 transition-transform group-data-[state=open]:rotate-180"
+            aria-hidden
+          />
+        </Collapsible.Trigger>
+        <Collapsible.Content className="text-sm text-body data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=open]:fade-in-0">
+          {step.detail}
+        </Collapsible.Content>
+      </Collapsible.Root>
+    )
+  if (step.kind === 'permissions')
+    return (
+      <div className="flex flex-col gap-2.5">
+        <Chips label="Tick" items={step.on} tone="on" />
+        <Chips label="Leave off" items={step.off} tone="off" />
+      </div>
+    )
+  if (step.kind === 'ip') return <IpChip title={step.title} />
+  return (
+    <p className="flex items-center gap-2 text-sm text-muted-ink">
+      <Check className="size-3.5 text-up" aria-hidden />
+      {step.title}
+    </p>
+  )
+}
+
+function Chips({ label, items, tone }: { label: string; items: string[]; tone: 'on' | 'off' }) {
+  const Icon = tone === 'on' ? Check : X
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="text-xs text-muted-ink">{label}</p>
+      <ul className="flex flex-wrap gap-1.5">
+        {items.map((item) => (
+          <li
+            key={item}
+            className={cn(
+              'flex items-center gap-1.5 rounded-sm px-2 py-1 text-sm',
+              tone === 'on' ? 'bg-up-soft text-ink' : 'bg-control text-muted-ink',
+            )}
+          >
+            <Icon className={cn('size-3.5', tone === 'on' ? 'text-up' : 'text-down')} aria-hidden />
+            {item}
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
 
-function GuideStepBody({
-  step,
-  ips,
-  ipsPending,
-  venueName,
-}: {
-  step: GuideStep
-  ips: string[]
-  ipsPending: boolean
-  venueName: string
-}) {
+/** Sōba's address, to lock the key to (with a copy button). */
+function IpChip({ title }: { title: string }) {
+  const egress = useQuery({
+    queryKey: ['egress'],
+    queryFn: () => api<{ ips: string[] }>('/api/connections/egress').then((r) => r.ips),
+    staleTime: Number.POSITIVE_INFINITY,
+  })
+  const ips = egress.data ?? []
   return (
-    <>
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-lg tracking-[-0.02em] text-ink">{step.title}</p>
-          <p className="mt-1 text-md text-muted-ink">{step.detail}</p>
-        </div>
-        {step.kind === 'open' && (
-          <a href={step.url} target="_blank" rel="noreferrer" className={buttonClasses('secondary', 'sm')}>
-            {step.linkLabel ?? 'Open'} <ExternalLink aria-hidden className="size-3.5" />
-            <span className="sr-only">(opens {venueName} in a new tab)</span>
-          </a>
-        )}
+    <div className="flex flex-col gap-1.5">
+      <p className="text-xs text-muted-ink">{title}</p>
+      <div className="flex items-center justify-between gap-3 rounded-lg bg-raised py-1.5 pr-1.5 pl-3.5 ring-1 ring-hairline ring-inset">
+        <code className="num truncate text-md text-ink">
+          {egress.isPending ? 'Finding it…' : ips.length ? ips.join(', ') : 'Couldn’t load it · reload'}
+        </code>
+        {ips.length ? (
+          <CopyButton text={ips.join(',')} variant="outline" size="sm" label="Copy" copiedLabel="Copied" />
+        ) : null}
       </div>
-      {step.kind === 'permissions' && (
-        <div className="grid gap-4 border border-hairline bg-surface p-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-2">
-            <p className="text-sm font-medium text-muted-ink">Turn on</p>
-            <ul className="flex flex-col gap-1.5">
-              {step.on.map((label) => (
-                <li key={label} className="flex items-start gap-2 text-md text-body">
-                  <Check aria-hidden className="mt-0.5 size-3.5 shrink-0 text-accent-ink" />
-                  {label}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="flex flex-col gap-2">
-            <p className="text-sm font-medium text-muted-ink">Leave off</p>
-            <ul className="flex flex-col gap-1.5">
-              {step.off.map((label) => (
-                <li key={label} className="flex items-start gap-2 text-md text-muted-ink">
-                  <X aria-hidden className="mt-0.5 size-3.5 shrink-0 text-down" />
-                  {label}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
-      {step.kind === 'ip' && (
-        <div className="flex items-center justify-between gap-3 border border-hairline bg-surface py-2 pr-2 pl-4">
-          <code className="truncate font-mono text-base text-ink">
-            {ipsPending
-              ? 'Finding Sōba’s address…'
-              : ips.length
-                ? ips.join(', ')
-                : 'Couldn’t load Sōba’s address. Reload the page.'}
-          </code>
-          {ips.length > 0 && (
-            <CopyButton text={ips.join(',')} variant="outline" size="sm" label="Copy" copiedLabel="Copied" />
-          )}
-        </div>
-      )}
-    </>
+    </div>
   )
 }
 
-function Field({
-  id,
+function KeyField({
   label,
-  onPaste,
-  children,
+  value,
+  onChange,
+  secret,
+  multiline,
+  placeholder,
 }: {
-  id: string
   label: string
-  onPaste: () => void
-  children: ReactNode
+  value: string
+  onChange: (v: string) => void
+  secret?: boolean
+  multiline?: boolean
+  placeholder?: string
 }) {
+  const id = useId()
+  const [blocked, setBlocked] = useState(false)
+  const paste = async () => {
+    try {
+      const text = (await navigator.clipboard.readText()).trim()
+      if (text) onChange(text)
+      setBlocked(false)
+    } catch {
+      setBlocked(true)
+    }
+  }
+  const field = { id, value, autoComplete: 'off', spellCheck: false, placeholder }
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-3">
-        <label htmlFor={id} className="text-sm font-medium text-muted-ink">
+        <label htmlFor={id} className="text-sm text-muted-ink">
           {label}
         </label>
         <button
           type="button"
-          onClick={onPaste}
-          className="touch-target flex items-center gap-1.5 rounded-xs text-sm text-muted-ink transition-colors hover:text-ink"
+          onClick={() => void paste()}
+          className="touch-target flex items-center gap-1.5 text-sm text-muted-ink hover:text-ink"
         >
-          <ClipboardPaste aria-hidden className="size-3.5" /> Paste
+          <ClipboardPaste className="size-3.5" aria-hidden />
+          {blocked ? 'Paste in the box' : 'Paste'}
         </button>
       </div>
-      {children}
+      {multiline ? (
+        <Textarea {...field} onChange={(e) => onChange(e.target.value)} />
+      ) : (
+        <Input {...field} type={secret ? 'password' : 'text'} onChange={(e) => onChange(e.target.value)} />
+      )}
+    </div>
+  )
+}
+
+/** Done: what the exchange said the key can do, as ticks, then the app's page. */
+function Connected({
+  venue,
+  mode,
+  accountRef,
+  report,
+  onDone,
+}: {
+  venue: ExchangeVenue
+  mode: Mode
+  accountRef?: string
+  report: ReportLine[]
+  onDone: () => void
+}): ReactNode {
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex items-center gap-3">
+        <span className="flex size-10 items-center justify-center rounded-full bg-up text-on-up">
+          <Check className="size-5" aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <p className="text-md font-semibold text-ink">
+            {VENUES[venue].name} connected · {MODE_NAME[mode]}
+          </p>
+          {accountRef ? <p className="num truncate text-sm text-muted-ink">{accountRef}</p> : null}
+        </div>
+      </div>
+      <ul className="flex flex-wrap gap-1.5">
+        {report.map((line) => (
+          <li
+            key={line.label}
+            title={line.detail}
+            className={cn(
+              'flex items-center gap-1.5 rounded-sm px-2 py-1 text-sm',
+              line.status === 'pass'
+                ? 'bg-up-soft text-ink'
+                : line.status === 'warn'
+                  ? 'bg-warn-soft text-ink'
+                  : 'bg-control text-muted-ink',
+            )}
+          >
+            {line.status === 'warn' ? (
+              <AlertTriangle className="size-3.5 text-warn" aria-hidden />
+            ) : (
+              <Check
+                className={cn('size-3.5', line.status === 'pass' ? 'text-up' : 'text-faint')}
+                aria-hidden
+              />
+            )}
+            {line.label}
+          </li>
+        ))}
+      </ul>
+      {report
+        .filter((line) => line.status === 'warn' && line.detail)
+        .map((line) => (
+          <p key={line.label} className="-mt-2 text-sm text-muted-ink">
+            {line.detail}
+          </p>
+        ))}
+      <button type="button" onClick={onDone} className={buttonClasses('primary', 'md', 'w-full')}>
+        Open {VENUES[venue].name}
+      </button>
     </div>
   )
 }

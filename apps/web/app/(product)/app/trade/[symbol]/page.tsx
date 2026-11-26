@@ -10,7 +10,15 @@ export async function generateMetadata({
   return { title: `Trade ${decodeURIComponent(symbol)}` }
 }
 
-export default async function Page({ params }: { params: Promise<{ symbol: string }> }) {
+/** `?connection=` opens the ticket on that app (an app page's "New trade"). */
+export default async function Page({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ symbol: string }>
+  searchParams: Promise<{ connection?: string }>
+}) {
   const { symbol } = await params
-  return <TradePage symbol={decodeURIComponent(symbol)} />
+  const { connection } = await searchParams
+  return <TradePage symbol={decodeURIComponent(symbol)} connectionId={connection ?? null} />
 }

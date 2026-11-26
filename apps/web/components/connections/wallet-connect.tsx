@@ -6,7 +6,7 @@ import { Loader2, Smartphone } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { renderSVG } from 'uqr'
-import { SafetyReceipt } from '@/components/connections/connect-panel'
+import { SafetyReceipt } from '@/components/connections/safety-receipt'
 import { Button, buttonClasses } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -52,7 +52,7 @@ export function WalletConnect({
   onDone: () => void
 }) {
   const info = VENUES[venue]
-  const [mode, setMode] = useState<Mode>(presetMode ?? 'test')
+  const [mode, _setMode] = useState<Mode>(presetMode ?? 'test')
   const [app, setApp] = useState<TonApp>('gramwallet')
   const [state, setState] = useState<State>({ k: 'idle' })
   const phone = useMediaQuery('(max-width: 640px)')
@@ -159,24 +159,13 @@ export function WalletConnect({
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-3">
-        {!presetMode && (
-          <SegmentedControl
-            label="Account type"
-            value={mode}
-            onChange={(next) => setMode(next as Mode)}
-            options={[
-              { value: 'test', label: info.test.label },
-              { value: 'live', label: 'Mainnet' },
-            ]}
-          />
-        )}
-        <p className="text-md text-muted-ink">
-          {mode === 'test'
-            ? venue === 'gram'
+        {mode === 'test' ? (
+          <p className="text-md text-muted-ink">
+            {venue === 'gram'
               ? 'Switch your wallet to TON testnet first.'
-              : 'Testnet uses Sepolia, Base Sepolia and others. Your wallet must allow them.'
-            : 'Your real wallet. Every send needs your approval in the wallet app.'}
-        </p>
+              : 'Testnet uses Sepolia, Base Sepolia and others. Your wallet must allow them.'}
+          </p>
+        ) : null}
         {mode === 'test' && venue === 'gram' && (
           <details className="group text-sm text-muted-ink">
             <summary className="touch-target w-fit cursor-pointer list-none font-medium hover:text-ink">

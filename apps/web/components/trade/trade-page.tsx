@@ -4,6 +4,7 @@ import { SearchX } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
 import { MODE_NAME } from '@/components/app/mode-switch'
+import { AssetIcon } from '@/components/kit/asset-icon'
 import { buttonClasses } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -24,8 +25,8 @@ import { useTradeVenue } from './use-trade-venue'
  * coin. Market data comes from the network the order would go to: Practice
  * trades Hyperliquid Testnet, so its prices are Testnet's.
  */
-export function TradePage({ symbol }: { symbol: string }) {
-  const venue = useTradeVenue(symbol)
+export function TradePage({ symbol, connectionId = null }: { symbol: string; connectionId?: string | null }) {
+  const venue = useTradeVenue(symbol, connectionId)
   const { network, market, stats, mark } = venue
   const [pickedPrice, setPickedPrice] = useState<{ price: number; at: number } | null>(null)
   const phone = useMediaQuery('(max-width: 767px)')
@@ -103,15 +104,17 @@ export function TradePage({ symbol }: { symbol: string }) {
             <button
               type="button"
               onClick={() => setSheet('long')}
-              className="h-11 rounded-md bg-up text-md font-semibold text-on-down"
+              className="flex h-11 items-center justify-center gap-2 rounded-md bg-up text-md font-semibold text-on-up"
             >
+              <AssetIcon symbol={symbol} size="xs" />
               Long {symbol}
             </button>
             <button
               type="button"
               onClick={() => setSheet('short')}
-              className="h-11 rounded-md bg-down text-md font-semibold text-on-down"
+              className="flex h-11 items-center justify-center gap-2 rounded-md bg-down text-md font-semibold text-on-down"
             >
+              <AssetIcon symbol={symbol} size="xs" />
               Short {symbol}
             </button>
           </div>

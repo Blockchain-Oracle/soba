@@ -6,12 +6,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useState } from 'react'
 import { useAccount, useWalletClient } from 'wagmi'
-import { SafetyReceipt } from '@/components/connections/connect-panel'
 import { ConnectedWallet, SwitchWalletButton } from '@/components/connections/connected-wallet'
+import { SafetyReceipt } from '@/components/connections/safety-receipt'
 import { openWallet } from '@/components/providers/wallet-provider'
 import { Button, buttonClasses } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/inline-alert'
-import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Stepper, StepperIndicator, StepperItem, StepperSeparator } from '@/components/ui/stepper'
 import { ApiError, api, friendlyError } from '@/lib/api'
 import { keys } from '@/lib/query-keys'
@@ -29,7 +28,7 @@ const FAUCET_URL = 'https://app.hyperliquid-testnet.xyz/drip'
  */
 export function HyperliquidConnect({ onDone, presetMode }: { onDone: () => void; presetMode?: Mode }) {
   const venue = VENUES.hyperliquid
-  const [mode, setMode] = useState<Mode>(presetMode ?? 'test')
+  const [mode, _setMode] = useState<Mode>(presetMode ?? 'test')
   const [step, setStep] = useState<Step>('idle')
   /** `wallet`: the wallet itself is the problem (no account, no deposit): offer another one. */
   const [error, setError] = useState<{
@@ -131,22 +130,7 @@ export function HyperliquidConnect({ onDone, presetMode }: { onDone: () => void;
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-3">
-        {!presetMode && (
-          <SegmentedControl
-            label="Account type"
-            value={mode}
-            onChange={(next) => setMode(next as Mode)}
-            options={[
-              { value: 'test', label: venue.test.label },
-              { value: 'live', label: 'Mainnet' },
-            ]}
-          />
-        )}
-        <p className="text-md text-muted-ink">
-          {mode === 'test'
-            ? venue.test.note
-            : 'Live uses your real Hyperliquid account. Every order still needs your tap on the glasses.'}
-        </p>
+        {mode === 'test' ? <p className="text-md text-muted-ink">{venue.test.note}</p> : null}
       </div>
 
       <Stepper orientation="vertical" value={walletReady ? 2 : 1}>

@@ -5,10 +5,10 @@ import { availability, type Condition, type Mode, networkOf } from '@soba/core'
 import { Loader2, Minus, Plus, Wallet } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { MODE_NAME } from '@/components/app/mode-switch'
+import { AmountField } from '@/components/kit/amount-input'
 import { VenueLogo } from '@/components/kit/asset-icon'
 import { FixLink } from '@/components/kit/fix-link'
-import { ReceiptLine, TicketCard } from '@/components/kit/ticket-card'
-import { AmountField } from '@/components/trade/trade-ticket'
+import { MoneyResult, TicketCard } from '@/components/kit/money-flow'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ResponsiveSheet } from '@/components/ui/responsive-sheet'
@@ -296,7 +296,7 @@ export function BetTicket({
           {closed ? 'Paused by Polymarket' : `Bet $${usd || 0} on ${outcome.name}`}
         </Button>
       )}
-      {receipt && <ReceiptLine receipt={receipt} />}
+      {receipt && <MoneyResult receipt={receipt} />}
       <p className="text-xs text-faint">
         A share pays $1 if {outcome.name} happens, $0 if not. You review the exact price before it’s sent.
       </p>

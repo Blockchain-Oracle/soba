@@ -17,7 +17,7 @@ import { motion } from 'motion/react'
 import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { MODE_NAME } from '@/components/app/mode-switch'
 import { Change, Money } from '@/components/kit/money'
-import { ReceiptLine, TicketCard } from '@/components/kit/ticket-card'
+import { MoneyResult, TicketCard } from '@/components/kit/money-flow'
 import { Button } from '@/components/ui/button'
 import {
   PromptInput,
@@ -453,7 +453,7 @@ export function AskPanel() {
               </FromSoba>
             ) : 'receipt' in turn ? (
               <FromSoba key={turn.id}>
-                <ReceiptLine receipt={turn.receipt} />
+                <MoneyResult receipt={turn.receipt} />
               </FromSoba>
             ) : turn.reply.kind === 'ticket' ? (
               <FromSoba key={turn.id}>

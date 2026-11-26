@@ -1,36 +1,22 @@
 'use client'
 
-import {
-  condition,
-  type Mode,
-  networkOf,
-  supportsNetwork,
-  VENUE_ORDER,
-  VENUES,
-  type VenueId,
-} from '@soba/core'
+import { type Mode, supportsNetwork, VENUE_ORDER, VENUES, type VenueId } from '@soba/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import Image from 'next/image'
 import { useEffect, useState } from 'react'
 import { Contacts } from '@/components/apps/contacts'
-import { ConnectPanel } from '@/components/connections/connect-panel'
-import { ExchangeConnect } from '@/components/connections/exchange-connect'
-import { HyperliquidConnect } from '@/components/connections/hyperliquid-connect'
 import { HyperliquidRevoke } from '@/components/connections/hyperliquid-revoke'
-import { PolymarketConnect } from '@/components/connections/polymarket-connect'
 import { PolymarketTrading } from '@/components/connections/polymarket-trading'
-import { WalletConnect } from '@/components/connections/wallet-connect'
 import { VenueLogo } from '@/components/kit/asset-icon'
-import { FixLink } from '@/components/kit/fix-link'
 import { WalletProvider, walletsEnabled } from '@/components/providers/wallet-provider'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/inline-alert'
 import { ResponsiveSheet } from '@/components/ui/responsive-sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { useConnectDialog } from '@/features/connect/connect-dialog'
 import { api, type ConnectionDto } from '@/lib/api'
-import { isExchangeVenue } from '@/lib/exchange-guides'
 import { ago } from '@/lib/format'
 import { keys, useConnections, usePortfolio } from '@/lib/queries'
 import { useConfirmFocus } from '@/lib/use-confirm-focus'
@@ -54,20 +40,19 @@ export function AppsPage() {
 
 function AppsList() {
   const connections = useConnections()
-  const [opening, setOpening] = useState<Opening>(null)
+  const openConnect = useConnectDialog()
   const [managing, setManaging] = useState<Opening>(null)
   const live = (connections.data ?? []).filter((c) => c.status === 'active' || c.status === 'error')
 
-  // Arriving from a setup step ("?connect=hyperliquid&mode=test") opens that app's rounded-lg bg-surface shadow-sm straight away.
+  // A fix link naming a login ("?connect=bybit&mode=test&manage=…") opens its sheet; plain
+  // "?connect=" links open the connect dialog from the shell.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const venue = params.get('connect')
     const mode = params.get('mode') === 'live' ? 'live' : 'test'
-    if (venue && (VENUE_ORDER as readonly string[]).includes(venue)) {
-      if (params.get('manage'))
-        setManaging({ venue: venue as VenueId, mode, connectionId: params.get('manage') ?? undefined })
-      else setOpening({ venue: venue as VenueId, mode })
-    }
+    const manage = params.get('manage')
+    if (manage && venue && (VENUE_ORDER as readonly string[]).includes(venue))
+      setManaging({ venue: venue as VenueId, mode, connectionId: manage })
   }, [])
 
   return (
@@ -98,7 +83,7 @@ function AppsList() {
                     key={id}
                     id={id}
                     connections={live.filter((c) => c.venue === id)}
-                    onConnect={(mode) => setOpening({ venue: id, mode })}
+                    onConnect={(mode) => openConnect(id, mode)}
                     onManage={(mode) => setManaging({ venue: id, mode })}
                   />
                 ))}
@@ -114,46 +99,9 @@ function AppsList() {
         onClose={() => setManaging(null)}
         onConnect={(m) => {
           setManaging(null)
-          setOpening(m)
+          openConnect(m.venue, m.mode)
         }}
       />
-
-      <ConnectPanel
-        venue={opening?.venue ?? null}
-        open={opening !== null}
-        onOpenChange={(o) => !o && setOpening(null)}
-      >
-        {opening && !supportsNetwork(opening.venue, opening.mode) ? (
-          <div className="flex flex-col gap-3">
-            <p>{condition('practice-none', opening.venue, networkOf(opening.mode)).copy}</p>
-            <FixLink condition={condition('practice-none', opening.venue, networkOf(opening.mode))} />
-          </div>
-        ) : opening && isExchangeVenue(opening.venue) ? (
-          <ExchangeConnect
-            key={`${opening.venue}-${opening.mode}`}
-            venue={opening.venue}
-            presetMode={opening.mode}
-            onDone={() => setOpening(null)}
-          />
-        ) : opening?.venue === 'gram' || opening?.venue === 'trust' ? (
-          <WalletConnect
-            key={`${opening.venue}-${opening.mode}`}
-            venue={opening.venue}
-            presetMode={opening.mode}
-            onDone={() => setOpening(null)}
-          />
-        ) : opening?.venue === 'hyperliquid' || opening?.venue === 'polymarket' ? (
-          walletsEnabled ? (
-            opening.venue === 'hyperliquid' ? (
-              <HyperliquidConnect presetMode={opening.mode} onDone={() => setOpening(null)} />
-            ) : (
-              <PolymarketConnect presetMode={opening.mode} onDone={() => setOpening(null)} />
-            )
-          ) : (
-            <InlineAlert tone="error">Hyperliquid and Polymarket can’t be connected right now.</InlineAlert>
-          )
-        ) : null}
-      </ConnectPanel>
     </div>
   )
 }

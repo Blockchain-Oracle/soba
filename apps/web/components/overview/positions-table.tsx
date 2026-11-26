@@ -228,13 +228,17 @@ export function PositionsTable({
   source,
   connectionId,
   onClearConnection,
+  only,
 }: {
   source: Source
   connectionId?: string | null
   onClearConnection?: () => void
+  /** One kind only, with no switcher of its own (an app page's tab owns the choice). */
+  only?: Exclude<Tab, 'all'>
 }) {
   const portfolio = usePortfolio(source)
-  const [tab, setTab] = useState<Tab>('all')
+  const [picked, setTab] = useState<Tab>('all')
+  const tab = only ?? picked
   const [showAll, setShowAll] = useState(false)
   const [openKey, setOpenKey] = useState<string | null>(null)
 
@@ -286,31 +290,34 @@ export function PositionsTable({
   ).filter((t): t is { value: Tab; label: string } => t !== null)
 
   return (
-    <Card padded={false} aria-labelledby="positions-title">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
-        <div className="flex items-center gap-2">
-          <h2 id="positions-title" className="text-base font-semibold text-ink">
-            Positions and holdings
-          </h2>
-          {narrowedTo && onClearConnection && (
-            <Button size="sm" variant="soft" onClick={onClearConnection}>
-              {VENUES[narrowedTo.venue].name} only · show all
-            </Button>
+    <Card padded={false} aria-labelledby={only ? undefined : 'positions-title'}>
+      {/* Inside an app's tab, the tab is the heading. */}
+      {only ? null : (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
+          <div className="flex items-center gap-2">
+            <h2 id="positions-title" className="text-base font-semibold text-ink">
+              Positions and holdings
+            </h2>
+            {narrowedTo && onClearConnection && (
+              <Button size="sm" variant="soft" onClick={onClearConnection}>
+                {VENUES[narrowedTo.venue].name} only · show all
+              </Button>
+            )}
+          </div>
+          {(tabs.length > 2 || orders.length > 0) && (
+            <SegmentedControl
+              label="Show"
+              size="sm"
+              options={tabs}
+              value={tab}
+              onChange={(value) => {
+                setTab(value as Tab)
+                setShowAll(false)
+              }}
+            />
           )}
         </div>
-        {(tabs.length > 2 || orders.length > 0) && (
-          <SegmentedControl
-            label="Show"
-            size="sm"
-            options={tabs}
-            value={tab}
-            onChange={(value) => {
-              setTab(value as Tab)
-              setShowAll(false)
-            }}
-          />
-        )}
-      </div>
+      )}
 
       {tab === 'orders' ? (
         <OrderList

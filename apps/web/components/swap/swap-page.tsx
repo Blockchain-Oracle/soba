@@ -30,9 +30,19 @@ function swappers(connections: SpotConnection[]): SpotConnection[] {
  * job of the page is on screen without scrolling.
  */
 export function SwapPage() {
+  return <WalletPanel />
+}
+
+/**
+ * Spot, swap, move, deposit and send for one app (its Wallet tab) or, with no
+ * app given, any app that can swap (the Swap page until it folds into each
+ * app's page).
+ */
+export function WalletPanel({ connectionId }: { connectionId?: string }) {
   const portfolio = usePortfolio('me')
   const mode = useMe().data?.viewMode
-  const list = swappers((portfolio.data?.connections ?? []) as SpotConnection[])
+  const all = swappers((portfolio.data?.connections ?? []) as SpotConnection[])
+  const list = connectionId ? all.filter((c) => c.connectionId === connectionId) : all
   const [picked, setPicked] = useState<string | null>(null)
   const conn = list.find((c) => c.connectionId === picked) ?? list[0] ?? null
   const [networkPick, setNetworkPick] = useState<string | null>(null)
@@ -82,8 +92,16 @@ export function SwapPage() {
         <Card>
           <EmptyState
             icon={ArrowLeftRight}
-            title={`No app can swap on ${MODE_NAME[mode ?? 'live']} yet`}
-            body="Connect Hyperliquid, an exchange key with spot on, or a wallet. Or switch network at the top."
+            title={
+              connectionId
+                ? 'This app can’t swap from Sōba yet'
+                : `No app can swap on ${MODE_NAME[mode ?? 'live']} yet`
+            }
+            body={
+              connectionId
+                ? 'Its login can only read, or its key has no spot trading. Its Settings tab says how to turn it on.'
+                : 'Connect Hyperliquid, an exchange key with spot on, or a wallet. Or switch to the other world at the top.'
+            }
             action={
               <Link href={ROUTES.apps} className={buttonClasses('primary', 'sm')}>
                 Open Apps

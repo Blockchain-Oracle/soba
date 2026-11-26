@@ -1,0 +1,94 @@
+'use client'
+
+import type { PortfolioConnection } from '@soba/core'
+import { ChartCandlestick, Send, Settings, Trophy } from 'lucide-react'
+import Link from 'next/link'
+import { AppMark, LoginPill, WorldPill } from '@/components/kit/app-mark'
+import { LiveNumber } from '@/components/kit/live-number'
+import { buttonClasses } from '@/components/ui/button'
+import { Tip } from '@/components/ui/tooltip'
+import { loginStatus } from '@/lib/graph'
+import { appRoute, DEFAULT_TRADE_COIN, ROUTES, tradeRoute } from '@/lib/routes'
+import { shortAddress, VENUE_TINT } from '@/lib/venues'
+
+/** The one thing you'd do here first, by kind of app. */
+function primaryOf(c: PortfolioConnection) {
+  const app = appRoute(c.venue)
+  if (c.venue === 'polymarket') return { href: ROUTES.bets, label: 'New bet', icon: <Trophy /> }
+  if (c.venue === 'gram' || c.venue === 'trust' || c.venue === 'coinbase')
+    return {
+      href: `${app}?tab=coins`,
+      label: c.venue === 'coinbase' ? 'Buy or sell' : 'Send or swap',
+      icon: <Send />,
+    }
+  return {
+    href: `${tradeRoute(DEFAULT_TRADE_COIN)}?connection=${encodeURIComponent(c.connectionId)}`,
+    label: 'New trade',
+    icon: <ChartCandlestick />,
+  }
+}
+
+/**
+ * An app's page header: whose page this is (the real logo, and a faint tint
+ * of that app's brand colour behind it, nowhere else), Real or Practice, what
+ * it can do now with its one fix, its value, and the first thing to do here.
+ */
+export function AppHeader({ connection }: { connection: PortfolioConnection }) {
+  const c = connection
+  const blocked = loginStatus(c)
+  const primary = primaryOf(c)
+  return (
+    <header className="relative overflow-hidden rounded-xl bg-surface p-5 shadow-sm sm:p-6">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 opacity-20"
+        style={{
+          background: `radial-gradient(90% 120% at 0% 0%, ${VENUE_TINT[c.venue]} 0%, transparent 55%)`,
+        }}
+      />
+      <div className="relative flex flex-wrap items-start justify-between gap-5">
+        <div className="flex min-w-0 flex-col gap-3">
+          <AppMark venue={c.venue} size="lg" sub={c.accountRef ? shortAddress(c.accountRef) : undefined} />
+          <div className="flex flex-wrap items-center gap-2">
+            <WorldPill mode={c.mode} />
+            <LoginPill condition={blocked} />
+          </div>
+        </div>
+        <div className="flex flex-col items-end gap-1 max-sm:items-start">
+          <LiveNumber
+            value={c.valueUsd}
+            className="text-4xl font-semibold tracking-tight text-ink max-sm:text-3xl"
+          />
+          <span className="flex items-center gap-1 text-sm text-muted-ink">
+            {c.freeUsd !== null && c.freeUsd !== undefined ? (
+              <>
+                <LiveNumber value={c.freeUsd} className="text-body" /> free to trade
+              </>
+            ) : (
+              'Value now'
+            )}
+          </span>
+        </div>
+      </div>
+      <div className="relative mt-5 flex items-center gap-2">
+        <Link
+          href={primary.href}
+          aria-disabled={blocked ? true : undefined}
+          className={buttonClasses('primary', 'md', blocked ? 'pointer-events-none opacity-45' : undefined)}
+        >
+          <span className="[&>svg]:size-4">{primary.icon}</span>
+          {primary.label}
+        </Link>
+        <Tip label="This app's settings">
+          <Link
+            href={`${appRoute(c.venue)}?tab=settings`}
+            aria-label={`${c.venue} settings`}
+            className={buttonClasses('secondary', 'md', undefined, { icon: true })}
+          >
+            <Settings className="size-4" aria-hidden />
+          </Link>
+        </Tip>
+      </div>
+    </header>
+  )
+}

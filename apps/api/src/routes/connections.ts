@@ -578,6 +578,7 @@ activityRoutes.get('/', async (c) => {
       kind: z.enum(['orders', 'swaps', 'connections', 'alerts', 'shortcuts']).optional(),
       mode: ModeSchema.optional(),
       limit: z.coerce.number().int().min(1).max(100).optional(),
+      connectionId: z.string().min(1).max(64).optional(),
     })
     .safeParse(c.req.query())
   if (!query.success) return c.json({ error: 'Bad activity query.' }, 400)
@@ -587,6 +588,7 @@ activityRoutes.get('/', async (c) => {
     before: query.data.before ? new Date(query.data.before) : undefined,
     kind: query.data.kind,
     mode: query.data.mode ?? (await getViewMode(c.get('userId'))),
+    connectionId: query.data.connectionId,
   })
   const page = rows.slice(0, limit)
   return c.json({

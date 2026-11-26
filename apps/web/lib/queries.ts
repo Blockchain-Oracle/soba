@@ -132,18 +132,19 @@ interface ActivityPage {
 }
 
 /** Activity in the mode being viewed (Live or Practice), a page at a time. */
-export function useActivity(kind: ActivityKind = 'all', limit = 30) {
+export function useActivity(kind: ActivityKind = 'all', limit = 30, connectionId?: string) {
   const me = useMe()
   const mode = me.data?.viewMode
   return useInfiniteQuery<ActivityPage, Error, InfiniteData<ActivityPage>, readonly unknown[], string | null>(
     {
-      queryKey: [...keys.activity(kind), mode, limit],
+      queryKey: [...keys.activity(kind), mode, limit, connectionId ?? null],
       initialPageParam: null,
       enabled: Boolean(mode),
       queryFn: ({ pageParam }) => {
         const params = new URLSearchParams({ limit: String(limit) })
         if (kind !== 'all') params.set('kind', kind)
         if (mode) params.set('mode', mode)
+        if (connectionId) params.set('connectionId', connectionId)
         if (pageParam) params.set('before', pageParam)
         return api<ActivityPage>(`/api/activity?${params}`)
       },

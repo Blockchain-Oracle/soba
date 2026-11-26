@@ -13,6 +13,22 @@ export const VENUE_LOGOS: Record<VenueId, string> = {
 }
 
 /** Venues whose connect flow is live on this build; the rest land stage by stage. */
+/**
+ * Each app's own brand colour. Used only as a faint tint behind that app's
+ * page header, so you know whose page you're on at a glance. Never on text,
+ * buttons or numbers.
+ */
+export const VENUE_TINT: Record<VenueId, string> = {
+  hyperliquid: '#50d2c1',
+  polymarket: '#2e5cff',
+  binance: '#f0b90b',
+  bybit: '#f7a600',
+  okx: '#c9ccd1',
+  coinbase: '#0052ff',
+  gram: '#0098ea',
+  trust: '#3375bb',
+}
+
 export const CONNECTABLE: VenueId[] = [
   'hyperliquid',
   'polymarket',

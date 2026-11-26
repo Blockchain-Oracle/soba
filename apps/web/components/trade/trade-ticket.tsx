@@ -17,82 +17,43 @@ import Link from 'next/link'
 import { Popover, Slider } from 'radix-ui'
 import { useEffect, useState } from 'react'
 import { MODE_NAME } from '@/components/app/mode-switch'
-import { VenueLogo } from '@/components/kit/asset-icon'
+import { AmountField, AmountInput, amountProblem, isDecimal } from '@/components/kit/amount-input'
+import { AssetIcon, VenueLogo } from '@/components/kit/asset-icon'
 import { FixLink } from '@/components/kit/fix-link'
-import { ReceiptLine, TicketCard } from '@/components/kit/ticket-card'
+import {
+  MoneyResult,
+  type MoneyState,
+  RetryButton,
+  TicketCard,
+  type TicketFact,
+} from '@/components/kit/money-flow'
 import { buttonClasses } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Loading, Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Tip } from '@/components/ui/tooltip'
+import { useConnectDialog } from '@/features/connect/connect-dialog'
 import { ApiError } from '@/lib/api'
 import { marketPrice, money } from '@/lib/format'
-import { usePrepareTrade } from '@/lib/queries'
-import { ROUTES } from '@/lib/routes'
+import { useAlertPrefs, usePrepareTrade } from '@/lib/queries'
+import { appRoute } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 
 /**
- * The trade ticket (Shakuro's terminal and Zentra's rail ticket, in ssych
- * ui's Swap Ticket parts: amount cards, % chips, one coloured action). It
- * asks the server to check and word the order; the read-back and Confirm
- * are the same TicketCard every Sōba trade uses, so nothing is sent until
- * Confirm.
+ * The trade ticket: side, type, margin and leverage, the size (`AmountInput`,
+ * limits checked as you type), then the money flow (`41-money-flow.md`): the
+ * server checks and words the order, the review card reads it back, Confirm
+ * sends it, and the result lands in its own state with the next step.
  */
 
 /** Hyperliquid's base fees (fees docs): taking liquidity, and resting on the book. */
 const FEE = { taker: 0.00045, maker: 0.00015 }
-const PERCENTS = [25, 50, 75, 100] as const
 const LEVERAGE_CHIPS = [1, 2, 3, 5, 10, 20, 25, 40, 50]
 const TYPE_LABEL: Record<OrderType, string> = { market: 'Market', limit: 'Limit', stop: 'Stop', twap: 'TWAP' }
 
-const decimal = (v: string) => /^\d*\.?\d*$/.test(v)
 const num = (v: string) => {
   const n = Number.parseFloat(v)
   return Number.isFinite(n) ? n : null
-}
-
-/** One amount box (Swap Ticket's AmountCard): a label row, a big number, a unit or action at its end. */
-export function AmountField({
-  label,
-  hint,
-  value,
-  onChange,
-  unit,
-  action,
-  sub,
-  id,
-}: {
-  label: string
-  hint?: React.ReactNode
-  value: string
-  onChange: (v: string) => void
-  unit?: string
-  action?: React.ReactNode
-  sub?: React.ReactNode
-  id: string
-}) {
-  return (
-    <div className="flex flex-col gap-1.5 rounded-lg bg-raised px-3.5 py-3 ring-1 ring-hairline ring-inset focus-within:ring-2 focus-within:ring-accent">
-      <div className="flex items-center justify-between text-xs text-muted-ink">
-        <label htmlFor={id}>{label}</label>
-        {hint}
-      </div>
-      <div className="flex items-center gap-2">
-        <input
-          id={id}
-          value={value}
-          onChange={(e) => decimal(e.target.value) && onChange(e.target.value)}
-          inputMode="decimal"
-          placeholder="0"
-          autoComplete="off"
-          className="num w-full min-w-0 bg-transparent text-2xl font-medium text-ink outline-none! placeholder:text-faint"
-        />
-        {action}
-        {unit && <span className="shrink-0 text-sm font-medium text-muted-ink">{unit}</span>}
-      </div>
-      {sub && <div className="num text-xs text-muted-ink">{sub}</div>}
-    </div>
-  )
 }
 
 /** Leverage: a slider and quick picks, up to the coin's cap. */
@@ -254,6 +215,8 @@ export function TradeTicket({
 }: TicketProps) {
   const reduced = useReducedMotion()
   const prepare = usePrepareTrade()
+  const limit = useAlertPrefs().data?.settings.trading.maxOrderUsd
+  const openConnect = useConnectDialog()
   const position: Position | undefined = selected?.positions.find((p) => p.symbol === symbol)
   const [side, setSide] = useState<'long' | 'short'>(initialSide)
   const [orderType, setOrderType] = useState<OrderType>('market')
@@ -267,7 +230,10 @@ export function TradeTicket({
   const [tpText, setTpText] = useState('')
   const [slText, setSlText] = useState('')
   const [ticket, setTicket] = useState<TicketView | null>(null)
-  const [receipt, setReceipt] = useState<TradeReceipt | null>(null)
+  // The last answer, and whether it came after a send (a failed send can be tried again).
+  const [result, setResult] = useState<{ receipt: TradeReceipt; sent: boolean } | null>(null)
+  // The type that was sent: a market order fills, the others wait at the app.
+  const [sent, setSent] = useState<OrderType>('market')
   // What the picked login's venue can take (core ENTRY_RULES): the API refuses the rest.
   const rules = entryRules(selected?.venue ?? 'hyperliquid')
   const crossOnly = !rules.isolated && !onlyIsolated
@@ -300,7 +266,7 @@ export function TradeTicket({
     setTpText('')
     setSlText('')
     setTicket(null)
-    setReceipt(null)
+    setResult(null)
   }, [symbol])
 
   if (!selected && loading) {
@@ -320,9 +286,9 @@ export function TradeTicket({
         <p className="text-sm text-muted-ink">
           Connect an app to trade. Review each order before sending it.
         </p>
-        <Link href={ROUTES.apps} className={buttonClasses('primary', 'sm')}>
-          Connect in Apps
-        </Link>
+        <button type="button" onClick={() => openConnect()} className={buttonClasses('primary', 'sm')}>
+          Connect an app
+        </button>
       </div>
     )
   }
@@ -334,9 +300,23 @@ export function TradeTicket({
   const price = num(priceText)
   const entry = orderType === 'limit' || orderType === 'stop' ? (price ?? mark) : mark
   const available = Math.max(0, free * leverage)
+  const app = VENUES[selected.venue].name
+  // Closing never counts against the limit; opening can't pass it, so Max stops there too.
+  const orderLimit = reduceOnly ? undefined : limit
+  const sizeMax = known
+    ? orderLimit === undefined
+      ? available
+      : Math.min(available, orderLimit * leverage)
+    : null
+  const problem = amountProblem(size, {
+    min: OPEN.minOrderUsd,
+    limit: orderLimit,
+    max: sizeMax,
+    app,
+    leverage,
+  })
   const margin = size / Math.max(1, leverage)
   const fee = size * (orderType === 'limit' ? FEE.maker : FEE.taker)
-  const qty = entry ? size / entry : null
   const isBuy = side === 'long'
   const tp = num(tpText)
   const sl = num(slText)
@@ -372,17 +352,24 @@ export function TradeTicket({
   const submit = () => {
     const req = request()
     if (!req) return
-    setReceipt(null)
+    setResult(null)
+    setSent(orderType)
     prepare.mutate(req, {
-      onSuccess: (r) => ('ticket' in r ? setTicket(r.ticket) : setReceipt(r.receipt)),
+      onSuccess: (r) =>
+        'ticket' in r ? setTicket(r.ticket) : setResult({ receipt: r.receipt, sent: false }),
       onError: (err) =>
-        setReceipt({
-          ok: false,
-          title: '',
-          headline: err instanceof ApiError ? err.message : 'Couldn’t check that',
+        setResult({
+          receipt: {
+            ok: false,
+            title: '',
+            headline: err instanceof ApiError ? err.message : 'Couldn’t check that',
+          },
+          sent: false,
         }),
     })
   }
+  // Where the answer leaves you (`41-money-flow.md` §1): filled, waiting at the app, or failed.
+  const resultState: MoneyState = !result?.receipt.ok ? 'failed' : sent === 'market' ? 'done' : 'resting'
   const verb = reduceOnly
     ? isBuy
       ? `Buy back ${symbol}`
@@ -397,6 +384,142 @@ export function TradeTicket({
     : (orderType === 'limit' || orderType === 'stop') && !price
       ? `Enter a ${orderType} price`
       : null
+
+  // The side in words and colour: "Long BTC", "Limit buy BTC", "Sell BTC".
+  const action = reduceOnly
+    ? isBuy
+      ? 'Buy back'
+      : 'Sell'
+    : orderType === 'market'
+      ? isBuy
+        ? 'Long'
+        : 'Short'
+      : `${TYPE_LABEL[orderType]} ${isBuy ? 'buy' : 'sell'}`
+  const tone = isBuy ? 'up' : 'down'
+
+  if (ticket) {
+    const coins = entry ? size / entry : null
+    const facts: TicketFact[] = [
+      { label: 'Amount', value: money(size) },
+      {
+        label: symbol,
+        value: coins ? coins.toLocaleString('en-US', { maximumFractionDigits: coins >= 1 ? 4 : 6 }) : '—',
+      },
+      {
+        label: orderType === 'market' ? 'Price now' : `${TYPE_LABEL[orderType]} price`,
+        value: entry ? marketPrice(entry) : '—',
+      },
+      { label: 'Leverage', value: `${leverage}x · ${marginMode === 'cross' ? 'Cross' : 'Isolated'}` },
+      { label: 'Margin', value: money(margin) },
+      ...(orderType === 'twap'
+        ? [{ label: 'Spread over', value: minutes >= 60 ? `${minutes / 60}h` : `${minutes}m` }]
+        : []),
+      ...(canProtect && protect && (tp || sl)
+        ? [
+            {
+              label: 'Take profit · Stop',
+              value: `${tp ? marketPrice(tp) : '—'} · ${sl ? marketPrice(sl) : '—'}`,
+            },
+          ]
+        : []),
+      { label: 'Fee', value: `≈ ${money(fee)}` },
+    ]
+    // What it does to what you already hold (bug 2: never a silent add).
+    const note = position
+      ? position.side === side
+        ? `Adds to your ${symbol} ${position.side}`
+        : `Reduces your ${symbol} ${position.side}`
+      : null
+    return (
+      <div className={cn('flex flex-col', className)}>
+        <TicketCard
+          bare
+          ticket={ticket}
+          tone={tone}
+          confirmLabel={`Confirm ${action.toLowerCase()}`}
+          head={
+            <div className="flex items-center gap-3">
+              <span className="relative shrink-0">
+                <AssetIcon symbol={symbol} size="xl" />
+                <VenueLogo
+                  venue={selected.venue}
+                  size="xs"
+                  className="absolute -right-1 -bottom-1 rounded-full ring-2 ring-surface"
+                />
+              </span>
+              <div className="min-w-0">
+                <p className="text-lg font-semibold text-ink">
+                  <span className={isBuy ? 'text-up' : 'text-down'}>{action}</span> {symbol}
+                </p>
+                <p className="text-sm text-muted-ink">
+                  {app} ·{' '}
+                  <span className={selected.mode === 'test' ? 'text-practice' : undefined}>
+                    {MODE_NAME[selected.mode]}
+                  </span>
+                </p>
+              </div>
+            </div>
+          }
+          facts={facts}
+          note={note}
+          onCancel={() => setTicket(null)}
+          onRecheck={() => {
+            setTicket(null)
+            submit()
+          }}
+          onDone={(r) => {
+            setTicket(null)
+            setResult({ receipt: r, sent: true })
+            if (r.ok) setSizeText('')
+          }}
+        />
+      </div>
+    )
+  }
+
+  if (result?.sent) {
+    const back = (label: string) => (
+      <button
+        type="button"
+        onClick={() => setResult(null)}
+        className={buttonClasses('ghost', 'md', 'w-full')}
+      >
+        {label}
+      </button>
+    )
+    return (
+      <div className={cn('flex flex-col', className)}>
+        <MoneyResult
+          hero
+          receipt={result.receipt}
+          state={resultState}
+          actions={
+            result.receipt.ok ? (
+              <>
+                <Link
+                  href={`${appRoute(selected.venue)}?tab=${resultState === 'done' ? 'positions' : 'orders'}`}
+                  className={buttonClasses('primary', 'md', 'w-full')}
+                >
+                  {resultState === 'done' ? 'View position' : 'View order'}
+                </Link>
+                {back('New trade')}
+              </>
+            ) : (
+              <>
+                {/* The graph knows the fix now (an approval gone, trading off): that, not a retry. */}
+                {blocked ? (
+                  <FixLink condition={blocked} className={buttonClasses('primary', 'md', 'w-full')} />
+                ) : (
+                  <RetryButton onClick={submit} className="h-10 w-full" />
+                )}
+                {back('Change it')}
+              </>
+            )
+          }
+        />
+      </div>
+    )
+  }
 
   return (
     <div className={cn('flex flex-col gap-3', className)}>
@@ -431,7 +554,7 @@ export function TradeTicket({
             onlyIsolated
               ? `${symbol} trades isolated only`
               : crossOnly
-                ? `${VENUES[selected.venue].name} sets margin for the whole account: Sōba opens in cross`
+                ? `${app} sets margin for the whole account: Sōba opens in cross`
                 : (lockedMode ?? 'Cross shares margin across positions; isolated keeps it to this one')
           }
         >
@@ -485,34 +608,18 @@ export function TradeTicket({
         </div>
       )}
 
-      <AmountField
-        id="ticket-size"
-        label="Size"
-        hint={
-          <span className="num">{known ? `Available ${money(available)}` : 'Reading your balance…'}</span>
-        }
-        value={sizeText}
-        onChange={setSizeText}
-        unit="USD"
-        sub={
-          qty
-            ? `≈ ${qty.toLocaleString('en-US', { maximumFractionDigits: qty >= 1 ? 3 : 6 })} ${symbol}`
-            : `${symbol} perpetual`
-        }
+      <AmountInput
+        usd={sizeText}
+        onUsd={setSizeText}
+        price={entry}
+        symbol={symbol}
+        max={sizeMax}
+        maxNote={`at ${leverage}x`}
+        min={OPEN.minOrderUsd}
+        limit={orderLimit}
+        leverage={leverage}
+        app={app}
       />
-      <div className="grid grid-cols-4 gap-1.5">
-        {PERCENTS.map((p) => (
-          <button
-            key={p}
-            type="button"
-            disabled={!available}
-            onClick={() => setSizeText(String(Math.floor(((available * p) / 100) * 100) / 100))}
-            className="h-8 rounded-sm bg-control text-xs font-medium text-body hover:bg-control-hover disabled:opacity-50"
-          >
-            {p}%
-          </button>
-        ))}
-      </div>
 
       <div className="flex flex-col gap-2.5 py-0.5">
         <div className="flex items-center justify-between text-sm text-body">
@@ -521,7 +628,7 @@ export function TradeTicket({
         </div>
         {protectLater && (
           <p className="text-xs text-muted-ink">
-            {VENUES[selected.venue].name} adds a take-profit and stop once it fills: set them on the position.
+            {app} adds a take-profit and stop once it fills: set them on the position.
           </p>
         )}
         {canProtect && (
@@ -545,7 +652,7 @@ export function TradeTicket({
                 <span className="text-xs text-muted-ink">{label}</span>
                 <input
                   value={text}
-                  onChange={(e) => decimal(e.target.value) && set(e.target.value)}
+                  onChange={(e) => isDecimal(e.target.value) && set(e.target.value)}
                   inputMode="decimal"
                   placeholder={
                     entry
@@ -578,43 +685,36 @@ export function TradeTicket({
         </dl>
       )}
 
-      {ticket ? (
-        <TicketCard
-          ticket={ticket}
-          onCancel={() => setTicket(null)}
-          onDone={(r) => {
-            setTicket(null)
-            setReceipt(r)
-            if (r.ok) setSizeText('')
-          }}
-        />
+      {blocked ? (
+        // Refused (`41-money-flow.md`): why, in one line, and the one fix, in place of the action.
+        <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-md bg-raised px-3.5 py-2.5">
+          <span className="text-sm text-body">{blocked.copy}</span>
+          <FixLink condition={blocked} className={buttonClasses('secondary', 'sm')} />
+        </div>
       ) : (
         <motion.button
           type="button"
-          disabled={Boolean(blocked || missing) || prepare.isPending}
+          disabled={Boolean(missing || problem) || prepare.isPending}
           onClick={submit}
           whileTap={reduced ? undefined : { scale: 0.97 }}
           className={cn(
             'flex h-12 items-center justify-center gap-2 rounded-md text-base font-semibold transition-[filter,background-color] duration-150 disabled:cursor-not-allowed',
-            missing
+            missing || problem
               ? 'bg-control text-muted-ink'
               : isBuy
-                ? 'bg-up text-on-down hover:brightness-110'
+                ? 'bg-up text-on-up hover:brightness-110'
                 : 'bg-down text-on-down hover:brightness-110',
           )}
         >
-          {prepare.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}
-          {blocked?.copy ?? missing ?? verb}
+          {prepare.isPending ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden />
+          ) : missing || problem ? null : (
+            <AssetIcon symbol={symbol} size="sm" />
+          )}
+          {prepare.isPending ? 'Checking…' : (missing ?? verb)}
         </motion.button>
       )}
-      {blocked ? (
-        <p className="text-sm text-muted-ink">
-          {blocked.copy}
-          {' · '}
-          <FixLink condition={blocked} className="font-medium text-accent-ink hover:underline" />
-        </p>
-      ) : null}
-      {receipt && <ReceiptLine receipt={receipt} />}
+      {result ? <MoneyResult receipt={result.receipt} state="failed" /> : null}
       <VenuePicker connections={connections} selected={selected} onPick={onPickConnection} />
     </div>
   )

@@ -13,6 +13,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { Loading, Skeleton } from '@/components/ui/skeleton'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { ConnectProvider } from '@/features/connect/connect-dialog'
 import { authClient } from '@/lib/auth-client'
 import type { Source } from '@/lib/queries'
 import { ROUTES } from '@/lib/routes'
@@ -27,28 +28,30 @@ import { Topbar } from './topbar'
 /** How often a page that lost Sōba asks again. */
 const SESSION_RETRY_MS = 5_000
 
-/** Where the sidebar has room to stay open; narrower, it is an icon rail. */
+/** Wide enough to start open; narrower, it starts as an icon rail. */
 const SIDEBAR_WIDE_QUERY = '(min-width: 1280px)'
 const SIDEBAR_CLOSED_KEY = 'soba.sidebarCollapsed'
 
 /**
- * shadcn's SidebarProvider, controlled: open when the screen is wide enough
- * and you haven't collapsed it (remembered on this device).
+ * shadcn's SidebarProvider, controlled. Until you choose, it starts open on
+ * wide screens and as a rail below 1280px. Once you open or collapse it (the
+ * button or ⌘B, at any width), your choice wins and is remembered on this
+ * device.
  */
 function SidebarFrame({ children }: { children: ReactNode }) {
   const wide = useMediaQuery(SIDEBAR_WIDE_QUERY)
-  const [keepOpen, setKeepOpen] = useState(true)
+  const [choice, setChoice] = useState<boolean | null>(null)
   useEffect(() => {
     try {
-      setKeepOpen(localStorage.getItem(SIDEBAR_CLOSED_KEY) !== '1')
+      const saved = localStorage.getItem(SIDEBAR_CLOSED_KEY)
+      if (saved !== null) setChoice(saved !== '1')
     } catch {}
   }, [])
   return (
     <SidebarProvider
-      open={wide && keepOpen}
+      open={choice ?? wide}
       onOpenChange={(open) => {
-        if (!wide) return
-        setKeepOpen(open)
+        setChoice(open)
         try {
           localStorage.setItem(SIDEBAR_CLOSED_KEY, open ? '0' : '1')
         } catch {}
@@ -71,11 +74,14 @@ function ThemedToaster() {
       position={askOpen || phone ? 'top-center' : 'bottom-right'}
       offset={24}
       mobileOffset={{ top: 12 }}
+      // Every toast can be closed (alerts draw their own close; see kit/notice-toast).
+      closeButton
       toastOptions={{
         classNames: {
-          toast: '!rounded-lg !bg-surface !text-ink !shadow-lg !border-0 !font-sans',
+          toast: '!rounded-xl !bg-raised !text-ink !shadow-lg !border-0 !ring-1 !ring-hairline !font-sans',
           description: '!text-muted-ink',
           actionButton: '!bg-accent !text-on-accent !rounded-sm',
+          closeButton: '!bg-raised !text-muted-ink !border-hairline hover:!text-ink',
         },
       }}
     />
@@ -167,7 +173,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (session) {
     return (
       <LiveProvider source="me">
-        <ShellFrame source="me">{children}</ShellFrame>
+        <ConnectProvider>
+          <ShellFrame source="me">{children}</ShellFrame>
+        </ConnectProvider>
       </LiveProvider>
     )
   }

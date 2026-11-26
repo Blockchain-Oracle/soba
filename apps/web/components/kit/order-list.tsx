@@ -12,7 +12,7 @@ import { usePrepareTrade } from '@/lib/queries'
 import { betRoute } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import { AssetIcon, VenueLogo } from './asset-icon'
-import { ReceiptLine, TicketCard } from './ticket-card'
+import { MoneyResult, TicketCard } from './money-flow'
 
 const KIND: Record<VenueOrder['kind'], string> = {
   limit: 'Limit',
@@ -148,7 +148,7 @@ export function OrderList({
           )
         })}
       </ul>
-      {receipt && <ReceiptLine receipt={receipt} />}
+      {receipt && <MoneyResult receipt={receipt} />}
     </div>
   )
 }
