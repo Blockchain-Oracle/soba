@@ -18,6 +18,7 @@ import { Popover, Slider } from 'radix-ui'
 import { useEffect, useState } from 'react'
 import { MODE_NAME } from '@/components/app/mode-switch'
 import { VenueLogo } from '@/components/kit/asset-icon'
+import { FixLink } from '@/components/kit/fix-link'
 import { ReceiptLine, TicketCard } from '@/components/kit/ticket-card'
 import { buttonClasses } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -228,7 +229,7 @@ export interface TicketProps {
   /** Fewer parts for the rail: no TWAP, no summary rows. */
   compact?: boolean
   /** Why no login here can trade, when one is connected but can't (watch-only, paused). */
-  offReason?: string | null
+  blocked?: import('@soba/core').Condition | null
   /** Open on this side (the phone's Long and Short buttons). */
   initialSide?: 'long' | 'short'
   /** Your logins are still being read. */
@@ -246,7 +247,7 @@ export function TradeTicket({
   onlyIsolated,
   pickedPrice,
   compact = false,
-  offReason = null,
+  blocked = null,
   initialSide = 'long',
   loading = false,
   className,
@@ -317,12 +318,10 @@ export function TradeTicket({
       <div className={cn('flex flex-col items-start gap-3 rounded-lg bg-raised p-4', className)}>
         <p className="text-md font-semibold text-ink">Trade {symbol} from Sōba</p>
         <p className="text-sm text-muted-ink">
-          {offReason
-            ? `${offReason}. Sōba trades with a key that can never move money out.`
-            : 'Connect Hyperliquid with trading on (Testnet: no real money). Every order shows its read-back before it’s sent.'}
+          Connect an app to trade. Review each order before sending it.
         </p>
         <Link href={ROUTES.apps} className={buttonClasses('primary', 'sm')}>
-          {offReason ? 'Approve in Apps' : 'Connect in Apps'}
+          Connect in Apps
         </Link>
       </div>
     )
@@ -353,7 +352,7 @@ export function TradeTicket({
   const protectLater = !reduceOnly && orderType !== 'twap' && !canProtect
 
   const request = (): TradeRequest | null => {
-    if (!size) return null
+    if (!size || blocked) return null
     return {
       kind: 'open',
       connectionId: selected.connectionId,
@@ -592,7 +591,7 @@ export function TradeTicket({
       ) : (
         <motion.button
           type="button"
-          disabled={Boolean(missing) || prepare.isPending}
+          disabled={Boolean(blocked || missing) || prepare.isPending}
           onClick={submit}
           whileTap={reduced ? undefined : { scale: 0.97 }}
           className={cn(
@@ -605,9 +604,16 @@ export function TradeTicket({
           )}
         >
           {prepare.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}
-          {missing ?? verb}
+          {blocked?.copy ?? missing ?? verb}
         </motion.button>
       )}
+      {blocked ? (
+        <p className="text-sm text-muted-ink">
+          {blocked.copy}
+          {' · '}
+          <FixLink condition={blocked} className="font-medium text-accent-ink hover:underline" />
+        </p>
+      ) : null}
       {receipt && <ReceiptLine receipt={receipt} />}
       <VenuePicker connections={connections} selected={selected} onPick={onPickConnection} />
     </div>

@@ -2,14 +2,15 @@
 
 import type { Mode, PortfolioConnection } from '@soba/core'
 import { useMemo, useState } from 'react'
+import { appsFor, useCan } from '@/lib/graph'
 import { useAssetStats } from '@/lib/hl-market'
 import { useMe, usePerps, usePortfolio } from '@/lib/queries'
 
 /** Logins that can open trades, Hyperliquid first (the only one with TWAPs). */
 function tradable(connections: PortfolioConnection[]): PortfolioConnection[] {
-  return connections
-    .filter((c) => c.capabilities.can.includes('open'))
-    .sort((a, b) => Number(b.venue === 'hyperliquid') - Number(a.venue === 'hyperliquid'))
+  return appsFor(connections, 'open').sort(
+    (a, b) => Number(b.venue === 'hyperliquid') - Number(a.venue === 'hyperliquid'),
+  )
 }
 
 /**
@@ -32,9 +33,7 @@ export function useTradeVenue(symbol: string) {
   const market = perps.data?.find((m) => m.symbol === symbol)
   const stats = useAssetStats(symbol, network)
   const mark = stats ? (stats.mid ?? stats.mark) : (market?.price ?? null)
-  const offReason =
-    connections.find((c) => c.venue === 'hyperliquid' && !c.capabilities.can.includes('open'))?.capabilities
-      .off ?? null
+  const blocked = useCan('open', selected?.connectionId)?.condition ?? null
   return {
     viewMode,
     connections,
@@ -46,7 +45,7 @@ export function useTradeVenue(symbol: string) {
     market,
     stats,
     mark,
-    offReason,
+    blocked,
     /** The coin isn't listed on this network (known only once the list loaded). */
     unlisted: Boolean(perps.data && !market),
     /** Your logins are still being read: don't say "connect" yet. */

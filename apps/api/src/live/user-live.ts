@@ -1,18 +1,20 @@
 import { randomUUID } from 'node:crypto'
 import {
-  type Ability,
+  ACTIONS,
+  type Action,
   ALERTS,
   type AlertSettings,
   APP,
+  availability,
   type BetEvent,
   type BetMarket,
   BULK,
   type BulkKind,
-  type Capabilities,
   type Card,
   type CardAction,
   type CardLine,
   type ConnectionHealth,
+  conditionLines,
   DECK,
   DEFAULT_GLASSES_SETTINGS,
   describeShortcut,
@@ -27,17 +29,21 @@ import {
   type Mode,
   modeLabelFor,
   NANSEN,
+  networkOf,
   type PerpMarket,
   type Portfolio,
   type PortfolioConnection,
   PRESET_CHOICES,
+  PROVIDER,
   SHORTCUTS,
   type Shortcut,
   type ShortcutOutcome,
   type ShortcutSummary,
   type SpotChartRange,
   type SpotPoint,
+  type Surface,
   SWAP,
+  supportsNetwork,
   type TicketView,
   type Tips,
   type TradeReceipt,
@@ -95,15 +101,7 @@ import {
   decodeIgnore,
   missedReason,
 } from '../cards/calls'
-import {
-  agentExpiryCard,
-  buildDeck,
-  type DeckUser,
-  demoCard,
-  deviceCard,
-  otherModeCard,
-  resultCard,
-} from '../cards/deck'
+import { buildDeck, type DeckUser, demoCard, deviceCard, otherModeCard, resultCard } from '../cards/deck'
 import { earningCard, earnLabel, earnWords } from '../cards/earn'
 import { formatQty, formatUsd, formatUsdPrice, signedUsd } from '../cards/numbers'
 import {
@@ -156,6 +154,7 @@ import {
   type ConnectionRow,
   liveConnections,
   logActivity,
+  mergeConnectionMeta,
   recentAlertKeys,
   setConnectionHealth,
   updateActivity,
@@ -200,6 +199,8 @@ import type { MessageRef } from '../telegram/api'
 import { telegramNotice } from '../telegram/notify'
 import { settleTelegramProposal, telegramProposal } from '../telegram/shortcuts'
 import {
+  actionForOrder,
+  actionForVenue,
   checkOpenOrder,
   checkPredictionAction,
   checkVenueAction,
@@ -233,6 +234,7 @@ import { readSecret } from '../vault'
 import { info, midPrice } from '../venues/hyperliquid/clients'
 import { marketHistory } from '../venues/hyperliquid/swap'
 import { odds } from '../venues/polymarket/odds'
+import { currentTradingAvailability } from '../venues/polymarket/region'
 import { openWatch } from '../venues/registry'
 import type {
   AccountSnapshot,
@@ -251,6 +253,7 @@ import type {
   WatchPriority,
 } from '../venues/types'
 import { type Intent, intentAvailable, readIntent } from '../voice/intent'
+import { geographicRefusal, loginOf } from './login'
 
 /** The money menu's names and words (final spec, "System menu" and "Read-back"). */
 const BULK_NAME: Record<BulkKind, string> = {
@@ -533,6 +536,7 @@ export interface GlassesPrefs {
 }
 
 interface Health {
+  regionBlocked?: boolean
   lastDataAt: number | null
   lastErrorAt: number | null
   lastError: string | null
@@ -823,8 +827,8 @@ export class UserLive {
           valueUsd: s?.accountValueUsd ?? null,
           freeUsd: s?.freeUsd ?? null,
           pnlUsd: openPnl(s),
-          canTrade: this.canTrade(conn.id),
-          capabilities: this.capabilities(conn, watch),
+          login: this.login(conn.id),
+          can: ACTIONS.filter((action) => this.can(conn.id, action, 'web').allowed),
           positions,
           predictions,
           holdings: s?.holdings ?? [],
@@ -931,7 +935,6 @@ export class UserLive {
   // ── Glasses ────────────────────────────────────────────────────────────
 
   deckFor(sink: GlassesSink, opts: { rehearse?: boolean } = {}): Card[] {
-    const tradable = (connectionId: string) => opts.rehearse === true || this.canTrade(connectionId)
     const user = sink.deckUser()
     if (!user) return []
     // A watchlist that can open trades opens them on this network: its reviews say which one.
@@ -976,16 +979,14 @@ export class UserLive {
             })
           : accountCard(s, {
               // Swap and move first (they're what an account card is for), then cancels.
-              actions: tradable(s.connectionId)
-                ? [
-                    ...this.spotActions(s),
-                    ...(s.orders ?? []).slice(0, 8).map((o) => ({
-                      id: encodeCancel(s.connectionId, o.orderId),
-                      ...cancelWords(o, this.accountName(s.connectionId)),
-                      verb: 'cancel order',
-                    })),
-                  ]
-                : [],
+              actions: [
+                ...this.spotActions(s),
+                ...(s.orders ?? []).slice(0, 8).map((o) => ({
+                  id: encodeCancel(s.connectionId, o.orderId),
+                  ...cancelWords(o, this.accountName(s.connectionId)),
+                  verb: 'cancel order',
+                })),
+              ],
             }),
       )
       .filter((card): card is Card => card !== null)
@@ -1006,9 +1007,7 @@ export class UserLive {
     const positionCards = positions.flatMap((p) => {
       const account = this.accountName(p.connectionId)
       const tag = this.accountTag(p.connectionId)
-      const base = tradable(p.connectionId)
-        ? positionCard(p, presets, account, tag)
-        : { ...positionCard(p, presets, account, tag), actions: [] }
+      const base = positionCard(p, presets, account, tag)
       const card = { ...base, chart: positionChart(p) }
       if (shownContext.has(p.symbol) || !contextCoins.includes(p.symbol)) return [card]
       const context = cachedContext(p.symbol)
@@ -1038,7 +1037,7 @@ export class UserLive {
       ...[earningCard(this.earnForLens())].filter((card): card is Card => card !== null),
       ...watch,
       this.readOnly ? demoCard() : deviceCard(user),
-    ]
+    ].map((card) => (opts.rehearse ? card : this.withAvailability(card)))
   }
 
   /**
@@ -1105,65 +1104,109 @@ export class UserLive {
     }
   }
 
-  /** Hyperliquid approvals close to running out (or already out), so trading never just stops. */
+  /** Shared login warnings keep expiry and revocation visible while balances continue streaming. */
   private expiryCards(): Card[] {
     if (this.readOnly) return []
     return this.connections.flatMap((conn) => {
-      const validUntil = conn.meta.validUntil
-      if (conn.venue !== 'hyperliquid' || !conn.secretId || typeof validUntil !== 'number') return []
-      const card = agentExpiryCard({ connectionId: conn.id, mode: conn.mode, validUntil })
-      return card ? [card] : []
+      const login = this.login(conn.id)
+      const action = conn.venue === 'polymarket' ? 'bet' : conn.venue === 'coinbase' ? 'swap' : 'open'
+      const blocked = ['approval-expired', 'agent-removed'].includes(login.state)
+        ? this.can(conn.id, action).condition
+        : null
+      const lines = blocked ? conditionLines(blocked) : login.warnings
+      return lines.length
+        ? [
+            {
+              id: `login:${conn.id}`,
+              kind: 'notice',
+              title: VENUES[conn.venue].name,
+              mode: conn.mode,
+              row: {
+                text: `${VENUES[conn.venue].name} · ${blocked ? 'approval needed' : 'check approval'}`,
+                needs: true,
+                rank: blocked ? 0 : 22,
+              },
+              body: lines.slice(0, 4).map((text) => ({ text, tone: 'normal' as const })),
+              actions: [],
+            } satisfies Card,
+          ]
+        : []
     })
   }
 
-  /** Only apps Sōba can trade on offer actions: watch-only logins, paused ones and the demo show numbers. */
-  private canTrade(connectionId: string): boolean {
-    const watch = this.watches.get(connectionId)?.watch
-    return (
-      !this.readOnly && !this.blocked(connectionId) && Boolean(watch?.execute || watch?.executePrediction)
-    )
-  }
-
-  /**
-   * Why this login can't trade right now even though it holds a key: the owner
-   * paused it (Apps), or its Hyperliquid approval ran out. Null when it can.
-   */
-  private blocked(connectionId: string): string[] | null {
-    const conn = this.watches.get(connectionId)?.conn
-    if (!conn) return null
-    const name = VENUES[conn.venue].name
-    if (conn.meta.tradingPaused === true) return [`Trading is paused on ${name}`, 'Turn it back on in Apps']
-    const validUntil = conn.meta.validUntil
-    if (conn.venue === 'hyperliquid' && typeof validUntil === 'number' && validUntil <= Date.now()) {
-      return ['Sōba’s Hyperliquid approval ran out', 'Approve again in Apps']
-    }
+  /** Decode only the action's identity. Financial terms are still checked by the existing dispatch. */
+  private actionDecision(id: string) {
+    const presets = this.prefs.settings.presets
+    const position = decodeAction(id, presets)
+    if (position) return this.can(position.connectionId, actionForVenue(position.action))
+    const kinds = [
+      [decodeCopy(id), 'copy-call'],
+      [decodeOpen(id), 'open'],
+      [decodeCancel(id), 'cancel'],
+      [decodePredictionAction(id, presets), 'bet'],
+      [decodeBet(id), 'bet'],
+      [decodeSwap(id), 'swap'],
+      [decodeMove(id), 'move'],
+      [decodeSendAction(id), 'send'],
+    ] as const
+    for (const [target, action] of kinds) if (target) return this.can(target.connectionId, action)
     return null
   }
 
-  /** What this login can do now, for the website (which offers only what works) and the lens. */
-  private capabilities(conn: ConnectionRow, watch: VenueWatch | null | undefined): Capabilities {
-    if (this.readOnly) return { can: [], off: 'The demo is read-only' }
-    const can: Ability[] = []
-    if (watch?.execute) can.push('manage')
-    if (watch?.open) can.push('open')
-    if (watch?.executePrediction) can.push('bet')
-    if (VENUES[conn.venue].kind === 'wallet') can.push('send')
-    if (watch?.swap || (VENUES[conn.venue].kind === 'wallet' && !walletSwapsOff(conn))) can.push('swap')
-    if (watch?.transfer) can.push('move')
-    if (watch?.depositAddress) can.push('deposit')
-    const blocked = this.blocked(conn.id)
-    // Paused or expired: nothing that trades, but sending from a wallet and depositing still work.
-    if (blocked) return { can: can.filter((a) => a === 'send' || a === 'deposit'), off: blocked[0] ?? null }
-    return { can, off: can.length ? null : tradingOffReason(conn) }
+  private withAvailability(card: Card): Card {
+    const decorate = <T extends CardAction>(action: T): T => {
+      const decision = this.actionDecision(action.id)
+      return {
+        ...action,
+        ...(decision && !decision.allowed ? { blocked: decision.condition } : {}),
+        ...(action.variants ? { variants: action.variants.map(decorate) } : {}),
+      }
+    }
+    return { ...card, actions: card.actions.map(decorate) }
   }
 
-  /**
-   * The last check before anything runs, whichever surface asked: the login
-   * can trade now (not paused, approval current), and the order stays within
-   * the user's per-order limit.
-   */
-  private guard(connectionId: string, risk: number): string[] | null {
-    return this.blocked(connectionId) ?? overLimit(risk, this.prefs.settings.trading.maxOrderUsd)
+  private readonly walletReady = new Map<string, boolean>()
+
+  private login(connectionId: string) {
+    const entry = this.watches.get(connectionId)
+    const conn = entry?.conn ?? this.connections.find((c) => c.id === connectionId)
+    const pm = conn?.venue === 'polymarket' ? currentTradingAvailability() : null
+    return loginOf(conn, entry?.watch, {
+      demo: this.readOnly,
+      regionBlocked: pm?.state === 'region-blocked' || this.health.get(connectionId)?.regionBlocked,
+      restriction:
+        pm?.state === 'unverified'
+          ? 'region-unverified'
+          : pm?.state === 'unconfigured'
+            ? 'service-unconfigured'
+            : undefined,
+      broken: this.health.get(connectionId)?.regionBlocked ? null : this.health.get(connectionId)?.saved,
+      walletReady: this.walletReady.get(connectionId),
+      walletSwapReady: conn ? walletSwapsOff(conn) === null : false,
+    })
+  }
+
+  private can(connectionId: string, action: Action, surface: Surface = 'lens') {
+    const conn = this.watches.get(connectionId)?.conn ?? this.connections.find((c) => c.id === connectionId)
+    return availability(
+      conn?.venue ?? 'hyperliquid',
+      networkOf(conn?.mode ?? this.mode),
+      action,
+      this.login(connectionId),
+      surface,
+    )
+  }
+
+  private refusal(
+    connectionId: string,
+    action: Action,
+    risk = 0,
+    surface: Surface = 'lens',
+  ): string[] | null {
+    const decision = this.can(connectionId, action, surface)
+    return decision.allowed
+      ? overLimit(risk, this.prefs.settings.trading.maxOrderUsd)
+      : conditionLines(decision.condition)
   }
 
   /** While paused, Home's first row says so and offers to resume (final spec, "Home"). */
@@ -1509,9 +1552,10 @@ export class UserLive {
   }
 
   private proposeContext(): ProposeContext {
-    const tradableHl = (id: string) => this.watches.get(id)?.conn.venue === 'hyperliquid' && this.canTrade(id)
+    const tradableHl = (id: string) =>
+      this.watches.get(id)?.conn.venue === 'hyperliquid' && this.can(id, 'manage').allowed
     return {
-      canTrade: (id) => this.canTrade(id),
+      canTrade: (id) => this.can(id, 'manage').allowed,
       ordersOf: (id) => this.snapshots.get(id)?.orders ?? [],
       hyperliquidFor: (prefer) =>
         prefer && tradableHl(prefer) ? prefer : (this.connections.find((c) => tradableHl(c.id))?.id ?? null),
@@ -2143,7 +2187,8 @@ export class UserLive {
   private copyVenues(call: CallRow): CopyVenue[] {
     return this.connections.flatMap((conn) => {
       const watch = this.watches.get(conn.id)?.watch
-      if (!watch?.open || this.blocked(conn.id) || watch.lists?.(call.symbol) === false) return []
+      if (!PROVIDER[conn.venue].actions.includes('copy-call') || watch?.lists?.(call.symbol) === false)
+        return []
       return [{ connectionId: conn.id, venue: conn.venue, mode: conn.mode }]
     })
   }
@@ -2190,7 +2235,7 @@ export class UserLive {
     const missed = missedReason(call, price)
     if (missed) return { title, result: { ok: false, headline: 'Too late to copy', detail: missed } }
     const presets = this.prefs.settings.presets
-    const blocked = this.guard(connectionId, presets.copyMarginUsd)
+    const blocked = this.refusal(connectionId, 'copy-call', presets.copyMarginUsd)
     if (blocked) return { title, result: { ok: false, headline: blocked[0] ?? '', detail: blocked[1] } }
     const result = await entry.watch.open({
       symbol: call.symbol,
@@ -2334,6 +2379,17 @@ export class UserLive {
         result: { ok: false, headline: 'Not sent', detail: 'The demo is read-only: link your own to trade' },
       }
     }
+    const decision = this.actionDecision(actionId)
+    if (decision && !decision.allowed)
+      return {
+        title: VENUES[decision.condition.app].name,
+        mode: this.mode,
+        result: {
+          ok: false,
+          headline: decision.condition.copy,
+          detail: decision.condition.fixCopy ?? undefined,
+        },
+      }
     if (actionId === MUTE_ACTION || actionId === UNMUTE_ACTION) {
       const until = await this.mute(actionId === MUTE_ACTION)
       return {
@@ -2499,7 +2555,7 @@ export class UserLive {
     }
     const blocked =
       checkVenueAction(position, exact) ??
-      this.guard(conn.id, riskUsd({ kind: 'venue', connectionId, action: exact }))
+      this.refusal(conn.id, actionForVenue(exact), riskUsd({ kind: 'venue', connectionId, action: exact }))
     if (blocked)
       return {
         title,
@@ -2584,7 +2640,7 @@ export class UserLive {
     // (a stop cleared, then a new one set; a part closed, then a stop on the rest).
     const after = new Map<string, Position>()
     for (const order of orders) {
-      const blocked = this.guard(order.connectionId, riskUsd(order))
+      const blocked = this.refusal(order.connectionId, actionForOrder(order), riskUsd(order))
       if (blocked) return blocked[0] ?? 'Not allowed'
       if (order.kind !== 'venue') continue
       const { action } = order
@@ -2613,7 +2669,7 @@ export class UserLive {
     const positions = [...this.snapshots.values()]
       .flatMap((s) => s.positions)
       // The demo shows the real read-back; sending it then says the demo is read-only.
-      .filter((p) => this.readOnly || this.canTrade(p.connectionId))
+      .filter((p) => this.readOnly || this.can(p.connectionId, 'manage').allowed)
       .sort(byUrgency)
     const target = (p: Position) => ({ instrument: p.instrument, side: p.side })
     // Stop at entry: as far from the mark as the entry is (a winner's entry is on the safe side).
@@ -3041,7 +3097,7 @@ export class UserLive {
             result: { ok: false, headline: 'Not sent', detail: 'The holding changed: review it again' },
           }
     }
-    const blocked = this.guard(conn.id, riskUsd({ kind: 'prediction', connectionId, action }))
+    const blocked = this.refusal(conn.id, 'bet', riskUsd({ kind: 'prediction', connectionId, action }))
     if (blocked) {
       return {
         title: VENUES[conn.venue].name,
@@ -3114,7 +3170,7 @@ export class UserLive {
       const title = VENUES[entry.conn.venue].name
       const worded = await this.wordRequest(req)
       if ('refusal' in worded) return refused(title, worded.refusal)
-      const blocked = this.guard(entry.conn.id, riskUsd(worded.order))
+      const blocked = this.refusal(entry.conn.id, actionForOrder(worded.order), riskUsd(worded.order), 'web')
       if (blocked) return refused(title, blocked)
       const { id, expiresAt } = this.tickets.hold(worded.order)
       return {
@@ -3302,7 +3358,7 @@ export class UserLive {
       usd: find.usd,
     })
     if ('refusal' in worded) return { kind: 'refuse', lines: worded.refusal }
-    const blocked = this.guard(find.connectionId, riskUsd(worded.order))
+    const blocked = this.refusal(find.connectionId, actionForOrder(worded.order), riskUsd(worded.order))
     if (blocked) return { kind: 'refuse', lines: blocked }
     return {
       kind: 'ticket',
@@ -3353,12 +3409,38 @@ export class UserLive {
     const { connectionId, order } = outcome.ticket
     const worded = await this.wordRequest({ kind: 'swap', connectionId, ...order })
     if ('refusal' in worded) return { kind: 'refuse', lines: worded.refusal }
-    const blocked = this.guard(connectionId, riskUsd(worded.order))
+    const blocked = this.refusal(connectionId, actionForOrder(worded.order), riskUsd(worded.order))
     if (blocked) return { kind: 'refuse', lines: blocked }
     return { ...outcome, ticket: worded.order, label: worded.label, confirm: worded.confirm }
   }
 
   private runOrder(order: TradeOrder, extra: Record<string, unknown>): Promise<Executed> {
+    const conn = this.watches.get(order.connectionId)?.conn
+    const surface: Surface =
+      extra.via === 'telegram'
+        ? 'telegram'
+        : extra.via === 'web'
+          ? 'web'
+          : extra.via === 'ask'
+            ? 'voice'
+            : 'lens'
+    const decision = availability(
+      conn?.venue ?? 'hyperliquid',
+      networkOf(conn?.mode ?? this.mode),
+      actionForOrder(order),
+      this.login(order.connectionId),
+      surface,
+      extra.via === 'telegram' && extra.shortcut ? 'confirm' : 'initiate',
+    )
+    if (!decision.allowed)
+      return Promise.resolve({
+        title: conn ? VENUES[conn.venue].name : 'Sōba',
+        result: {
+          ok: false,
+          headline: decision.condition.copy,
+          detail: decision.condition.fixCopy ?? undefined,
+        },
+      })
     switch (order.kind) {
       case 'venue':
         return this.runVenueAction(order.connectionId, order.action, extra)
@@ -3505,7 +3587,7 @@ export class UserLive {
     const off = walletSwapsOff(conn)
     if (off) return Promise.resolve({ title, result: { ok: false, headline: off[0] ?? '', detail: off[1] } })
     const spends = order.sell === walletQuoteCoin(conn)
-    const blocked = this.guard(connectionId, spends ? order.amountUsd : 0)
+    const blocked = this.refusal(connectionId, 'swap', spends ? order.amountUsd : 0)
     if (blocked)
       return Promise.resolve({ title, result: { ok: false, headline: blocked[0] ?? '', detail: blocked[1] } })
     const swap: WalletSwapOrder = { ...order, network }
@@ -3554,7 +3636,7 @@ export class UserLive {
     if (this.readOnly) return null
     return (
       [...this.watches.values()].find(
-        ({ conn, watch }) => conn.venue === 'polymarket' && watch?.placeBet && !this.blocked(conn.id),
+        ({ conn, watch }) => conn.venue === 'polymarket' && watch?.placeBet && !this.refusal(conn.id, 'bet'),
       )?.conn ?? null
     )
   }
@@ -3697,8 +3779,15 @@ export class UserLive {
   private openActions(symbol: string, price: number): CardAction[] {
     if (this.readOnly || !(price > 0)) return []
     const target = [...this.watches.values()]
-      .filter(({ conn, watch }) => watch?.open && this.canTrade(conn.id) && watch.lists?.(symbol) !== false)
-      .sort((a, b) => Number(b.conn.venue === 'hyperliquid') - Number(a.conn.venue === 'hyperliquid'))[0]
+      .filter(
+        ({ conn, watch }) =>
+          PROVIDER[conn.venue].actions.includes('open') && watch?.lists?.(symbol) !== false,
+      )
+      .sort(
+        (a, b) =>
+          Number(this.can(b.conn.id, 'open').allowed) - Number(this.can(a.conn.id, 'open').allowed) ||
+          Number(b.conn.venue === 'hyperliquid') - Number(a.conn.venue === 'hyperliquid'),
+      )[0]
     if (!target) return []
     const { conn } = target
     const presets = this.prefs.settings.presets
@@ -3791,7 +3880,7 @@ export class UserLive {
   private spotActions(s: AccountSnapshot): CardAction[] {
     const entry = this.watches.get(s.connectionId)
     const watch = entry?.watch
-    if (this.readOnly || !entry || !watch?.swap || this.blocked(s.connectionId)) return []
+    if (!entry || !watch?.swap) return []
     const { conn } = entry
     const quote = watch.quoteCoin ?? 'USDC'
     const sizes = nearChoices(PRESET_CHOICES.swapUsd, this.prefs.settings.presets.swapUsd)
@@ -3944,7 +4033,7 @@ export class UserLive {
     const { conn } = entry
     const open = entry.watch.open
     const title = VENUES[conn.venue].name
-    const blocked = this.guard(conn.id, riskUsd({ kind: 'open', connectionId, order }))
+    const blocked = this.refusal(conn.id, 'open', riskUsd({ kind: 'open', connectionId, order }))
     if (blocked) return { title, result: { ok: false, headline: blocked[0] ?? '', detail: blocked[1] } }
     // The reviewed stop and target are sent as shown, never moved; if the price has already
     // passed one, nothing is sent and the wearer reviews again.
@@ -4073,7 +4162,7 @@ export class UserLive {
       }
     }
     const { conn, watch } = entry
-    const blocked = this.guard(conn.id, order.usd)
+    const blocked = this.refusal(conn.id, 'bet', order.usd)
     if (blocked)
       return { title, target: 'bet', result: { ok: false, headline: blocked[0] ?? '', detail: blocked[1] } }
     const result = await watch.placeBet!(order)
@@ -4203,7 +4292,7 @@ export class UserLive {
     const title = entry ? VENUES[entry.conn.venue].name : 'Sōba'
     if (!entry)
       return { title, result: { ok: false, headline: 'Not sent', detail: 'That app isn’t here any more' } }
-    const blocked = this.guard(connectionId, order.action === 'deposit' ? earnUsd(order) : 0)
+    const blocked = this.refusal(connectionId, 'earn', order.action === 'deposit' ? earnUsd(order) : 0)
     if (blocked) return { title, result: { ok: false, headline: blocked[0] ?? '', detail: blocked[1] } }
     this.resetEarn()
     const what = earnLabel(order)
@@ -4258,7 +4347,7 @@ export class UserLive {
         result: { ok: false, headline: 'This app can’t cancel from Sōba', detail: 'Approve Sōba in Apps' },
       }
     }
-    const blocked = this.blocked(connectionId)
+    const blocked = this.refusal(connectionId, 'cancel')
     if (blocked) return { title, result: { ok: false, headline: blocked[0] ?? '', detail: blocked[1] } }
     const { conn } = entry
     const result = await entry.watch.cancel(order)
@@ -4302,7 +4391,11 @@ export class UserLive {
       }
     }
     const spends = move.kind === 'swap' && move.order.sell === (watch.quoteCoin ?? 'USDC')
-    const blocked = this.guard(connectionId, spends ? move.order.amountUsd : 0)
+    const blocked = this.refusal(
+      connectionId,
+      move.kind === 'swap' ? 'swap' : 'move',
+      spends ? move.order.amountUsd : 0,
+    )
     if (blocked) return { title, result: { ok: false, headline: blocked[0] ?? '', detail: blocked[1] } }
     const { conn } = entry
     const result =
@@ -4355,7 +4448,7 @@ export class UserLive {
           ],
         }
       const refused = entryRefusal(conn.venue, { ...req, stop: req.stopLoss })
-      if (refused) return { refusal: refused }
+      if (refused) return { refusal: conditionLines(refused) }
       const mark = await this.markOf(conn.id, req.symbol)
       if (mark === null) return { refusal: [`No price for ${req.symbol} right now`, 'Try again in a moment'] }
       const max = watch.maxLeverage?.(req.symbol)
@@ -4871,7 +4964,7 @@ export class UserLive {
 
   private async doSync(): Promise<void> {
     if (!this.running) return
-    const [all, mode, contacts, prefs, watchlist, calls, shortcuts] = await Promise.all([
+    const [rows, mode, contacts, prefs, watchlist, calls, shortcuts] = await Promise.all([
       liveConnections(this.userId),
       getViewMode(this.userId),
       listContacts(this.userId),
@@ -4880,6 +4973,12 @@ export class UserLive {
       this.readOnly ? Promise.resolve([]) : armedCalls(this.userId),
       this.readOnly ? Promise.resolve([]) : listShortcuts(this.userId).catch(() => this.shortcuts),
     ])
+    const all = rows.filter((c) => supportsNetwork(c.venue, c.mode))
+    await Promise.all(
+      all
+        .filter((c) => VENUES[c.venue].kind === 'wallet')
+        .map(async (c) => this.walletReady.set(c.id, await walletSessionReady(c).catch(() => false))),
+    )
     this.contacts = contacts
     if (!this.running) return
     this.setPrefs(prefs)
@@ -4899,7 +4998,7 @@ export class UserLive {
         }) || [...this.watches.keys()].some((id) => !all.some((c) => c.id === id && c.mode === mode))
     if (modeChanged || membershipChanged) this.resetEarn()
     this.mode = mode
-    this.connections = all.filter((c) => c.mode === mode)
+    this.connections = all.filter((c) => c.mode === mode && supportsNetwork(c.venue, c.mode))
     this.otherModeApps = all.length - this.connections.length
     const wanted = new Map(this.connections.map((c) => [c.id, c]))
     for (const [id, entry] of this.watches) {
@@ -4920,6 +5019,7 @@ export class UserLive {
     for (const conn of this.connections) {
       if (this.watches.has(conn.id)) continue
       this.health.set(conn.id, {
+        regionBlocked: conn.meta.regionBlocked === true,
         lastDataAt: null,
         lastErrorAt: null,
         lastError: null,
@@ -4944,6 +5044,17 @@ export class UserLive {
         secret,
         {
           onSnapshot: (snapshot) => this.onSnapshot(conn.id, snapshot),
+          onAuthenticated: (at) => {
+            const current = this.watches.get(conn.id)?.conn
+            if (!current || current.secretId !== conn.secretId) return
+            if (conn.venue === 'okx') current.meta.lastPrivateUseAt = at
+            const h = this.health.get(conn.id)
+            if (h?.regionBlocked) {
+              h.regionBlocked = false
+              current.meta.regionBlocked = false
+              void mergeConnectionMeta(conn.id, { regionBlocked: false }).catch(() => {})
+            }
+          },
           onError: (message) => this.onError(conn, message),
           onFill: (fill) => void this.onFill(conn, fill),
         },
@@ -5007,6 +5118,10 @@ export class UserLive {
     console.warn(`[live] ${conn.venue} ${conn.id}: ${message}`)
     const h = this.health.get(conn.id)
     if (!h) return
+    if (geographicRefusal(message)) {
+      h.regionBlocked = true
+      void mergeConnectionMeta(conn.id, { regionBlocked: true }).catch(() => {})
+    }
     h.lastErrorAt = Date.now()
     h.lastError = plainReason(VENUES[conn.venue].name, message)
     if (h.lastDataAt === null) this.schedulePortfolio()
@@ -5284,26 +5399,17 @@ export type AskReply =
   | { kind: 'refuse'; lines: string[] }
   | { kind: 'ticket'; ticket: TicketView }
 
-/** Why a login that never trades from Sōba can't, in plain words (null for wallets: they send instead). */
-function tradingOffReason(conn: ConnectionRow): string | null {
-  switch (conn.venue) {
-    case 'hyperliquid':
-      return 'Approve Sōba in Apps to trade'
-    case 'polymarket':
-      return conn.mode === 'test' ? 'On Testnet, Polymarket is read-only' : 'Turn on trading in Apps'
-    case 'coinbase':
-      return 'This key can only view'
-    case 'gram':
-    case 'trust':
-      return null
-    default:
-      return 'Reconnect it with a trading key'
-  }
-}
-
 /** What a stream depends on: changing the key or venue settings restarts it. */
 function fingerprint(conn: ConnectionRow): string {
-  return `${conn.secretId ?? ''}|${JSON.stringify(conn.meta)}`
+  const {
+    agentCheck: _agent,
+    keyExpiresAt: _expiry,
+    lastPrivateUseAt: _use,
+    tradingPaused: _pause,
+    regionBlocked: _region,
+    ...binding
+  } = conn.meta
+  return `${conn.secretId ?? ''}|${JSON.stringify(binding)}`
 }
 
 /** Open (unrealised) PnL across a snapshot's positions and bets. */

@@ -67,7 +67,7 @@ export function PolymarketConnect({ onDone, presetMode }: { onDone: () => void; 
       setFound(
         await api<PolymarketLookup>('/api/connections/polymarket/lookup', {
           method: 'POST',
-          json: { address: target },
+          json: { mode, address: target },
         }),
       )
     } catch (err) {

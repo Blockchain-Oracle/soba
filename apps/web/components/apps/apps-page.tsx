@@ -1,6 +1,14 @@
 'use client'
 
-import { type Mode, practiceCanTrade, VENUE_ORDER, VENUES, type VenueId } from '@soba/core'
+import {
+  condition,
+  type Mode,
+  networkOf,
+  supportsNetwork,
+  VENUE_ORDER,
+  VENUES,
+  type VenueId,
+} from '@soba/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import Image from 'next/image'
@@ -14,6 +22,7 @@ import { PolymarketConnect } from '@/components/connections/polymarket-connect'
 import { PolymarketTrading } from '@/components/connections/polymarket-trading'
 import { WalletConnect } from '@/components/connections/wallet-connect'
 import { VenueLogo } from '@/components/kit/asset-icon'
+import { FixLink } from '@/components/kit/fix-link'
 import { WalletProvider, walletsEnabled } from '@/components/providers/wallet-provider'
 import { Button } from '@/components/ui/button'
 import { InlineAlert } from '@/components/ui/inline-alert'
@@ -28,7 +37,7 @@ import { useConfirmFocus } from '@/lib/use-confirm-focus'
 import { cn } from '@/lib/utils'
 import { CONNECTABLE, shortAddress, VENUE_LOGOS } from '@/lib/venues'
 
-type Opening = { venue: VenueId; mode: Mode } | null
+type Opening = { venue: VenueId; mode: Mode; connectionId?: string } | null
 
 /**
  * Apps (§R8): every app Sōba connects, each with a Live and a Practice login.
@@ -54,8 +63,11 @@ function AppsList() {
     const params = new URLSearchParams(window.location.search)
     const venue = params.get('connect')
     const mode = params.get('mode') === 'live' ? 'live' : 'test'
-    if (venue && (VENUE_ORDER as readonly string[]).includes(venue))
-      setOpening({ venue: venue as VenueId, mode })
+    if (venue && (VENUE_ORDER as readonly string[]).includes(venue)) {
+      if (params.get('manage'))
+        setManaging({ venue: venue as VenueId, mode, connectionId: params.get('manage') ?? undefined })
+      else setOpening({ venue: venue as VenueId, mode })
+    }
   }, [])
 
   return (
@@ -111,7 +123,12 @@ function AppsList() {
         open={opening !== null}
         onOpenChange={(o) => !o && setOpening(null)}
       >
-        {opening && isExchangeVenue(opening.venue) ? (
+        {opening && !supportsNetwork(opening.venue, opening.mode) ? (
+          <div className="flex flex-col gap-3">
+            <p>{condition('practice-none', opening.venue, networkOf(opening.mode)).copy}</p>
+            <FixLink condition={condition('practice-none', opening.venue, networkOf(opening.mode))} />
+          </div>
+        ) : opening && isExchangeVenue(opening.venue) ? (
           <ExchangeConnect
             key={`${opening.venue}-${opening.mode}`}
             venue={opening.venue}
@@ -261,7 +278,12 @@ function ManageSheet({
   const id = managing?.venue
   const venue = id ? VENUES[id] : null
   const connection = managing
-    ? (connections.find((c) => c.venue === managing.venue && c.mode === managing.mode) ?? null)
+    ? (connections.find(
+        (c) =>
+          c.venue === managing.venue &&
+          c.mode === managing.mode &&
+          (!managing.connectionId || c.id === managing.connectionId),
+      ) ?? null)
     : null
   return (
     <ResponsiveSheet
@@ -343,7 +365,7 @@ function Slot({
                 : 'Test coins, no real value'
               : mode === 'live'
                 ? 'Your real account'
-                : practiceCanTrade(id)
+                : supportsNetwork(id, 'test')
                   ? 'Test money, no risk'
                   : 'Your real bets, read-only'}
           </p>

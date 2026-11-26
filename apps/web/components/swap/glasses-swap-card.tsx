@@ -42,7 +42,7 @@ function lensLabels(venue: SwapVenue): string[] {
   const quoteOnSpot = conn.holdings.find((h) => h.asset === quote)?.valueUsd ?? 0
   const buy = conn.spot.coins.find((c) => c !== quote)
   const top = conn.holdings.find((h) => h.asset !== quote && h.valueUsd >= SWAP.minUsd)
-  const canMove = conn.capabilities.can.includes('move')
+  const canMove = conn.can.includes('move')
   return [
     buy && quoteOnSpot >= smallest ? `Buy ${buy}` : null,
     top ? `Sell ${top.asset}` : null,

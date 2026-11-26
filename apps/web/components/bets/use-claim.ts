@@ -1,11 +1,11 @@
 'use client'
 
-import type { PredictionPosition } from '@soba/core'
+import { availability, networkOf, type Portfolio, type PredictionPosition } from '@soba/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useAccount, useSwitchChain, useWalletClient } from 'wagmi'
 import { openWallet } from '@/components/providers/wallet-provider'
-import { api, friendlyError } from '@/lib/api'
+import { api, friendlyError, PlainError } from '@/lib/api'
 import { polymarketOwnerClient } from '@/lib/polymarket-owner'
 import { useConnections } from '@/lib/queries'
 import { keys } from '@/lib/query-keys'
@@ -43,22 +43,40 @@ export function useClaim() {
   const [state, setState] = useState<ClaimState>({ kind: 'idle' })
 
   async function claim(positions: PredictionPosition[], key: string) {
+    const assertViewedReal = () => {
+      if (queryClient.getQueryData<{ viewMode: 'live' | 'test' }>(keys.me)?.viewMode === 'test')
+        throw new PlainError('Polymarket has no Practice account')
+    }
+    const assertCurrent = async (position: PredictionPosition) => {
+      assertViewedReal()
+      const view = await api<{ viewMode: 'live' | 'test' }>('/api/me')
+      if (view.viewMode !== 'live' || position.mode !== 'live')
+        throw new PlainError('Polymarket has no Practice account')
+      const portfolio = await api<Portfolio>('/api/portfolio')
+      assertViewedReal()
+      const app = portfolio.connections.find((c) => c.connectionId === position.connectionId)
+      if (portfolio.mode !== 'live' || !app) throw new PlainError('That Real account is no longer selected')
+      const decision = availability(app.venue, networkOf(app.mode), 'claim', app.login, 'web')
+      if (!decision.allowed) throw new PlainError(decision.condition.copy)
+    }
     const markets = byMarket(positions)
     if (!markets.length) return
-    if (!isConnected || !walletClient) {
-      await openWallet('Connect')
-      return
-    }
     let claimed = 0
     let usd = 0
     try {
+      await assertCurrent(markets[0]![0]!)
+      if (!isConnected || !walletClient) {
+        await openWallet('Connect')
+        return
+      }
       for (const [i, market] of markets.entries()) {
         const first = market[0]!
         const conn = connections.data?.find((c) => c.id === first.connectionId)
-        if (!conn) throw new Error('That Polymarket login is gone. Reconnect it in Apps.')
+        if (!conn) throw new PlainError('That Polymarket login is gone. Reconnect it in Apps.')
+        await assertCurrent(first)
         const owner = conn.meta.signer
         if (owner && address && owner.toLowerCase() !== address.toLowerCase())
-          throw new Error(
+          throw new PlainError(
             `Switch your wallet to ${shortAddress(owner)}: only the wallet that owns this Polymarket account can claim.`,
           )
         setState({
@@ -70,6 +88,7 @@ export function useClaim() {
               : 'Confirm the claim in your wallet…',
         })
         const client = await polymarketOwnerClient(walletClient, switchChainAsync, conn.accountRef)
+        await assertCurrent(first)
         const handle = await client.redeemPositions({ conditionId: first.conditionId })
         setState({ kind: 'working', key, line: 'Polymarket is paying it out…' })
         await handle.wait()

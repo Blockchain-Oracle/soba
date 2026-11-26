@@ -1,8 +1,12 @@
-import { ModeSchema, VENUES } from '@soba/core'
+import { SessionSignerKnownScope } from '@polymarket/client'
+import { ModeSchema, supportsNetwork, VENUES } from '@soba/core'
 import { Hono } from 'hono'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { z } from 'zod'
+import { armedCalls } from '../calls/repo'
+import { refreshStatus } from '../calls/status'
 import {
+  activatePendingHyperliquid,
   createConnection,
   dropPending,
   dropStalePending,
@@ -14,7 +18,6 @@ import {
   mergeConnectionMeta,
   revokeConnection,
   setConnectionSecret,
-  setConnectionStatus,
   vacateSlot,
 } from '../connections/repo'
 import { liveFor } from '../live/user-live'
@@ -162,15 +165,21 @@ connections.post('/hyperliquid/prepare', async (c) => {
 connections.post('/:id/hyperliquid/activate', async (c) => {
   const userId = c.get('userId')
   const row = await getConnection(userId, c.req.param('id'))
-  if (row?.venue !== 'hyperliquid') return c.json({ error: 'Connection not found.' }, 404)
+  if (row?.venue !== 'hyperliquid' || row.status !== 'pending' || !row.secretId)
+    return c.json({ error: 'Pending approval not found.' }, 404)
   const agentAddress = String(row.meta.agentAddress ?? '').toLowerCase()
   const agents = await info[row.mode].extraAgents({ user: row.accountRef as `0x${string}` })
-  const approved = agents.some((a) => a.address.toLowerCase() === agentAddress)
+  const approved = agents.find((a) => a.address.toLowerCase() === agentAddress)
   if (!approved) {
     return c.json({ error: "Hyperliquid doesn't show the approval yet. Try again in a few seconds." }, 409)
   }
-  await vacateSlot(userId, 'hyperliquid', row.mode, row.id)
-  await setConnectionStatus(row.id, 'active')
+  const activated = await activatePendingHyperliquid(row, {
+    address: agentAddress,
+    checkedAt: Date.now(),
+    present: true,
+    validUntil: approved.validUntil,
+  })
+  if (!activated) return c.json({ error: 'This approval changed. Start again.' }, 409)
   await logActivity({
     userId,
     connectionId: row.id,
@@ -190,8 +199,10 @@ connections.post('/:id/hyperliquid/activate', async (c) => {
  * is used as is. Nothing is saved.
  */
 connections.post('/polymarket/lookup', async (c) => {
-  const body = z.object({ address: AddressSchema }).safeParse(await c.req.json())
-  if (!body.success) return c.json({ error: 'Send a wallet address (0x followed by 40 characters).' }, 400)
+  const body = z.object({ address: AddressSchema, mode: ModeSchema }).safeParse(await c.req.json())
+  if (!body.success) return c.json({ error: 'Choose Real or Practice and send a wallet address.' }, 400)
+  if (!supportsNetwork('polymarket', body.data.mode))
+    return c.json({ error: 'Polymarket has no Practice account', condition: 'practice-none' }, 400)
   const address = body.data.address.toLowerCase()
   try {
     const account = (await findAccount(address)) ?? address
@@ -222,6 +233,8 @@ connections.post('/polymarket', async (c) => {
   if (!body.success)
     return c.json({ error: 'Send a mode, your wallet address and the Polymarket account.' }, 400)
   const { mode } = body.data
+  if (!supportsNetwork('polymarket', mode))
+    return c.json({ error: 'Polymarket has no Practice account', condition: 'practice-none' }, 400)
   const account = body.data.account.toLowerCase()
   const existing = (await listConnections(userId)).find(
     (row) =>
@@ -262,6 +275,8 @@ connections.post('/polymarket', async (c) => {
 connections.post('/:id/polymarket/session', async (c) => {
   const userId = c.get('userId')
   const row = await getConnection(userId, c.req.param('id'))
+  if (row && !supportsNetwork(row.venue, row.mode))
+    return c.json({ error: 'Polymarket has no Practice account', condition: 'practice-none' }, 400)
   if (row?.venue !== 'polymarket' || row.status !== 'active')
     return c.json({ error: 'Connection not found.' }, 404)
   if (row.mode !== 'live') return c.json({ error: 'Test connections are read-only.' }, 400)
@@ -279,6 +294,8 @@ connections.post('/:id/polymarket/session/activate', async (c) => {
   const userId = c.get('userId')
   const row = await getConnection(userId, c.req.param('id'))
   const sessionAddress = typeof row?.meta.sessionAddress === 'string' ? row.meta.sessionAddress : null
+  if (row && !supportsNetwork(row.venue, row.mode))
+    return c.json({ error: 'Polymarket has no Practice account', condition: 'practice-none' }, 400)
   if (row?.venue !== 'polymarket' || !row.secretId || !sessionAddress) {
     return c.json({ error: 'Start again: there is no session key waiting.' }, 404)
   }
@@ -286,7 +303,7 @@ connections.post('/:id/polymarket/session/activate', async (c) => {
   const status = await sessionKeyStatus(row.accountRef, sessionKey, sessionAddress).catch(() => ({
     active: false,
   }))
-  if (!status.active) {
+  if (!status.active || !('scopes' in status) || !status.scopes?.includes(SessionSignerKnownScope.CLOB)) {
     return c.json({ error: "Polymarket doesn't show the approval yet. Try again in a few seconds." }, 409)
   }
   await setConnectionSecret(row, row.secretId, {
@@ -314,6 +331,8 @@ connections.post('/:id/polymarket/session/activate', async (c) => {
 connections.post('/:id/polymarket/session/forget', async (c) => {
   const userId = c.get('userId')
   const row = await getConnection(userId, c.req.param('id'))
+  if (row && !supportsNetwork(row.venue, row.mode))
+    return c.json({ error: 'Polymarket has no Practice account', condition: 'practice-none' }, 400)
   if (row?.venue !== 'polymarket') return c.json({ error: 'Connection not found.' }, 404)
   await setConnectionSecret(row, null, { sessionStatus: 'off', sessionAddress: null, validUntil: null })
   forgetSessionClient(row.id)
@@ -454,6 +473,9 @@ connections.put('/:id/trading', async (c) => {
     summary: `${body.data.on ? 'Resumed' : 'Paused'} trading on ${VENUES[row.venue].name}`,
   })
   await liveFor(userId).connectionsChanged()
+  void armedCalls(userId)
+    .then((rows) => Promise.allSettled(rows.map(refreshStatus)))
+    .catch(() => {})
   return c.json({ ok: true, tradingPaused: !body.data.on })
 })
 
@@ -500,6 +522,8 @@ connections.get('/:id/polymarket/deposit', async (c) => {
   const userId = c.get('userId')
   if (!depositReads(userId)) return c.json({ error: 'Too many in a minute. Try again shortly.' }, 429)
   const row = await getConnection(userId, c.req.param('id'))
+  if (row && !supportsNetwork(row.venue, row.mode))
+    return c.json({ error: 'Polymarket has no Practice account', condition: 'practice-none' }, 400)
   if (row?.venue !== 'polymarket' || row.status === 'revoked')
     return c.json({ error: 'Connection not found.' }, 404)
   if (row.mode !== 'live') return c.json({ error: 'Polymarket has no Testnet money.' }, 422)
@@ -562,7 +586,7 @@ activityRoutes.get('/', async (c) => {
     limit: limit + 1,
     before: query.data.before ? new Date(query.data.before) : undefined,
     kind: query.data.kind,
-    mode: query.data.mode,
+    mode: query.data.mode ?? (await getViewMode(c.get('userId'))),
   })
   const page = rows.slice(0, limit)
   return c.json({
@@ -577,7 +601,10 @@ activityRoutes.get('/', async (c) => {
  */
 async function connected(userId: string, mode: 'live' | 'test'): Promise<void> {
   const viewMode = await getViewMode(userId)
-  if (viewMode !== mode && !(await liveConnections(userId)).some((c) => c.mode === viewMode)) {
+  if (
+    viewMode !== mode &&
+    !(await liveConnections(userId)).some((c) => c.mode === viewMode && supportsNetwork(c.venue, c.mode))
+  ) {
     await setViewMode(userId, mode)
   }
   await liveFor(userId).connectionsChanged()

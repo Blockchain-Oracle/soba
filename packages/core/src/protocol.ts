@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { type AlertNotice, AlertSettingsSchema, TipsSchema } from './alerts'
-import { CardSchema, ModeSchema } from './card'
+import { CardSchema, ConditionSchema, ModeSchema } from './card'
 import type { Portfolio, Ticker } from './portfolio'
 import { GlassViewSchema } from './view'
 import { MicSourceSchema, VOICE, VoiceStateSchema } from './voice'
@@ -215,6 +215,10 @@ export const ServerMessageSchema = z.discriminatedUnion('t', [
     apps: z.array(
       z.object({
         venue: z.string(),
+        connectionId: z.string().optional(),
+        login: z.string().optional(),
+        condition: ConditionSchema.optional(),
+        warnings: z.array(z.string()).optional(),
         health: z.enum(['connecting', 'live', 'stale', 'error']),
         valueUsd: z.number().nullable(),
       }),

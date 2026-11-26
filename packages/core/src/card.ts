@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import type { Fix } from './graph'
+import { VENUE_IDS } from './venues'
 
 /** Live = real account, Test = the provider's demo/testnet. Every card says which. */
 export const ModeSchema = z.enum(['live', 'test'])
@@ -20,7 +22,22 @@ export type CardLine = z.infer<typeof CardLineSchema>
  * the user taps to send. Navigation and read-back happen locally on the plugin so
  * they feel instant; only the final tap goes to the server.
  */
+export const ConditionSchema = z.object({
+  id: z.string(),
+  copy: z.string().max(40),
+  fix: z
+    .string()
+    .transform((v) => v as Fix)
+    .nullable(),
+  fixCopy: z.string().nullable(),
+  show: z.literal('dim'),
+  noFix: z.string().optional(),
+  app: z.enum(VENUE_IDS),
+  network: z.enum(['real', 'practice']),
+  connectionId: z.string().optional(),
+})
 const CardActionBaseSchema = z.object({
+  blocked: ConditionSchema.optional(),
   id: z.string(),
   label: z.string().max(48),
   confirm: z.array(CardLineSchema).max(4),

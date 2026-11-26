@@ -110,7 +110,7 @@ export function QuickTrade() {
         mark={venue.mark}
         maxLeverage={venue.market?.maxLeverage ?? 20}
         onlyIsolated={venue.market?.onlyIsolated ?? false}
-        offReason={venue.offReason}
+        blocked={venue.blocked}
         loading={venue.loading}
       />
       <Link

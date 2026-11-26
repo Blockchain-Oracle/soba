@@ -5,6 +5,7 @@ import {
   type Mode,
   type PortfolioHistory,
   type SeriesPoint,
+  supportsNetwork,
 } from '@soba/core'
 import type { ConnectionRow } from '../connections/repo'
 import { hyperliquidHistory } from '../venues/hyperliquid/portfolio'
@@ -66,7 +67,7 @@ export async function portfolioHistory(input: {
   now?: number
 }): Promise<PortfolioHistory> {
   const now = input.now ?? Date.now()
-  const conns = input.connections.filter((c) => c.mode === input.mode)
+  const conns = input.connections.filter((c) => c.mode === input.mode && supportsNetwork(c.venue, c.mode))
   const from = now - HISTORY.ranges[input.range].spanMs
   const [recorded, venue] = await Promise.all([
     readValues(

@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ApiError } from '@/lib/api'
 import { coinPrice } from '@/lib/format'
+import { loginStatus } from '@/lib/graph'
 import { usePrepareTrade } from '@/lib/queries'
 import { cn } from '@/lib/utils'
 import { CoinPicker } from './coin-picker'
@@ -93,7 +94,7 @@ function SwapForm({
   const n = Number(amount) || 0
   const payUsd = buying ? n : price === null ? null : n * price
   const getAmount = price === null || n === 0 ? null : buying ? n / price : n * price
-  const canMove = conn.capabilities.can.includes('move')
+  const canMove = conn.can.includes('move')
   const onPerps = conn.freeUsd ?? 0
   // Spot holds no quote coin but perps does: say where the money is and offer the move.
   const nudge = buying && canMove && payBalance < SWAP.minUsd && onPerps >= SWAP.minUsd
@@ -103,7 +104,7 @@ function SwapForm({
 
   const submit = submitLabel(
     [
-      [Boolean(conn.capabilities.off), conn.capabilities.off ?? ''],
+      [Boolean(loginStatus(conn)?.copy), loginStatus(conn)?.copy ?? ''],
       [nativeOnly, `On ${network?.name}, only ${coin} sells`],
       [n === 0, 'Enter an amount'],
       [n > payBalance * 1.0001, `Not enough ${pay} on ${where}`],
@@ -353,7 +354,7 @@ function MoveForm({
 
   const submit = submitLabel(
     [
-      [Boolean(conn.capabilities.off), conn.capabilities.off ?? ''],
+      [Boolean(loginStatus(conn)?.copy), loginStatus(conn)?.copy ?? ''],
       [n === 0, 'Enter an amount'],
       [n > available + 0.005, `Only ${dollars(available)} on ${from.toLowerCase()}`],
       [n < SWAP.minUsd, `At least $${SWAP.minUsd}`],
@@ -480,7 +481,7 @@ export function SwapCard({
   const [stage, setStage] = useState<Stage>({ kind: 'form' })
   const [send, setSend] = useState<SendDraft>(EMPTY_SEND)
   useEffect(() => onReviewing?.(stage.kind === 'review'), [stage.kind, onReviewing])
-  const canMove = conn.capabilities.can.includes('move')
+  const canMove = conn.can.includes('move')
   const tabs: { value: RailTab; label: string }[] = wallet
     ? [
         { value: 'swap', label: 'Swap' },

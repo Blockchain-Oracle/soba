@@ -41,7 +41,7 @@ export function OrderList({
   const [ticket, setTicket] = useState<{ orderId: string; view: TicketView } | null>(null)
   const [receipt, setReceipt] = useState<TradeReceipt | null>(null)
   const canCancel = (o: VenueOrder) => {
-    const can = connections.find((c) => c.connectionId === o.connectionId)?.capabilities.can ?? []
+    const can = connections.find((c) => c.connectionId === o.connectionId)?.can ?? []
     // A bet waiting at Polymarket cancels with the trading key, unless the owner placed it there.
     return !readOnly && (o.bet ? can.includes('bet') && o.cancellable !== false : can.includes('manage'))
   }

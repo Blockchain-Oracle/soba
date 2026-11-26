@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import type { Mode, ShortcutOutcome, VenueId } from '@soba/core'
+import { PROVIDER, VENUE_IDS } from '@soba/core'
 import { and, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm'
 import { db } from '../db/client'
-import { activity, connection } from '../db/schema'
+import { activity, connection, vaultSecret } from '../db/schema'
 import { unwatchWalletAddress } from '../nansen/alerts'
 import { deleteSecret } from '../vault'
 import { walletConnectEnabled, wcDisconnect } from '../wallets/evm/walletconnect'
@@ -36,11 +37,9 @@ export async function allLiveConnections(): Promise<ConnectionRow[]> {
 
 /** Add or replace a few metadata fields on a connection, keeping the rest. */
 export async function mergeConnectionMeta(id: string, patch: Record<string, unknown>): Promise<void> {
-  const [row] = await db.select({ meta: connection.meta }).from(connection).where(eq(connection.id, id))
-  if (!row) return
   await db
     .update(connection)
-    .set({ meta: { ...row.meta, ...patch } })
+    .set({ meta: sql`${connection.meta} || ${JSON.stringify(patch)}::jsonb` })
     .where(eq(connection.id, id))
 }
 
@@ -126,14 +125,6 @@ export async function setConnectionHealth(id: string, failing: string | null): P
     .where(and(eq(connection.id, id), inArray(connection.status, LIVE_STATUSES)))
 }
 
-export async function setConnectionStatus(
-  id: string,
-  status: ConnectionRow['status'],
-  lastError: string | null = null,
-): Promise<void> {
-  await db.update(connection).set({ status, lastError }).where(eq(connection.id, id))
-}
-
 /** Swap a connection's secret (or remove it), deleting the old one, and merge metadata. */
 export async function setConnectionSecret(
   row: ConnectionRow,
@@ -143,25 +134,84 @@ export async function setConnectionSecret(
   if (row.secretId && row.secretId !== secretId) await deleteSecret(row.secretId)
   await db
     .update(connection)
-    .set({ secretId, meta: { ...row.meta, ...meta } })
+    .set({ secretId, meta: sql`${connection.meta} || ${JSON.stringify(meta)}::jsonb` })
     .where(eq(connection.id, row.id))
 }
 
 /** Revoke: forget the secret first so nothing can sign for this connection again. */
 export async function revokeConnection(row: ConnectionRow): Promise<void> {
-  if (row.secretId) await deleteSecret(row.secretId)
-  // Wallets: end the session with the wallet app and delete its keys.
-  if (row.venue === 'gram') await tonDisconnect(row.id).catch(() => {})
-  // Trust: stop Nansen's alert on the address.
-  if (typeof row.meta.nansenAlertId === 'string')
-    await unwatchWalletAddress(row.meta.nansenAlertId).catch(() => {})
-  if (row.venue === 'trust' && typeof row.meta.topic === 'string' && walletConnectEnabled()) {
-    await wcDisconnect(row.meta.topic).catch(() => {})
-  }
-  await db
-    .update(connection)
-    .set({ status: 'revoked', secretId: null, lastError: null })
-    .where(eq(connection.id, row.id))
+  const revoked = await db.transaction(async (tx) => {
+    const [current] = await tx.select().from(connection).where(eq(connection.id, row.id)).for('update')
+    // A cleanup that selected an old pending row must not revoke a newly approved credential.
+    if (!current || (row.status === 'pending' && current.status !== 'pending')) return null
+    await tx
+      .update(connection)
+      .set({ status: 'revoked', secretId: null, lastError: null })
+      .where(eq(connection.id, row.id))
+    if (current.secretId) await tx.delete(vaultSecret).where(eq(vaultSecret.id, current.secretId))
+    return current
+  })
+  if (!revoked) return
+  if (revoked.venue === 'gram') await tonDisconnect(revoked.id).catch(() => {})
+  if (typeof revoked.meta.nansenAlertId === 'string')
+    await unwatchWalletAddress(revoked.meta.nansenAlertId).catch(() => {})
+  if (revoked.venue === 'trust' && typeof revoked.meta.topic === 'string' && walletConnectEnabled())
+    await wcDisconnect(revoked.meta.topic).catch(() => {})
+}
+
+/** The verified pending agent and the old slot move together, or neither changes. */
+export async function activatePendingHyperliquid(
+  expected: ConnectionRow,
+  check: Record<string, unknown>,
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`${expected.userId}:hyperliquid:${expected.mode}`}, 0))`,
+    )
+    const rows = await tx
+      .select()
+      .from(connection)
+      .where(
+        and(
+          eq(connection.userId, expected.userId),
+          eq(connection.venue, 'hyperliquid'),
+          eq(connection.mode, expected.mode),
+        ),
+      )
+      .orderBy(connection.id)
+      .for('update')
+    const current = rows.find((c) => c.id === expected.id)
+    if (
+      current?.status !== 'pending' ||
+      !current.secretId ||
+      current.secretId !== expected.secretId ||
+      current.accountRef !== expected.accountRef ||
+      current.meta.agentAddress !== expected.meta.agentAddress
+    )
+      return false
+    const [secret] = await tx
+      .select({ id: vaultSecret.id })
+      .from(vaultSecret)
+      .where(and(eq(vaultSecret.id, current.secretId), eq(vaultSecret.userId, current.userId)))
+      .for('update')
+    if (!secret) return false
+    for (const old of rows.filter((c) => c.id !== current.id && LIVE_STATUSES.includes(c.status))) {
+      await tx
+        .update(connection)
+        .set({ status: 'revoked', secretId: null, lastError: null })
+        .where(eq(connection.id, old.id))
+      if (old.secretId) await tx.delete(vaultSecret).where(eq(vaultSecret.id, old.secretId))
+    }
+    await tx
+      .update(connection)
+      .set({
+        status: 'active',
+        lastError: null,
+        meta: sql`${connection.meta} || ${JSON.stringify({ agentCheck: check })}::jsonb`,
+      })
+      .where(eq(connection.id, current.id))
+    return true
+  })
 }
 
 /** Pending connections that were never approved are dropped after an hour. */
@@ -309,6 +359,15 @@ export async function listActivity(
     const inMode = or(eq(activity.mode, options.mode), isNull(activity.mode))
     if (inMode) conditions.push(inMode)
   }
+  if (options.mode === 'test') {
+    const unavailable = VENUE_IDS.filter((v) => !PROVIDER[v].practice)
+    conditions.push(
+      sql`(${activity.venue} is null or ${activity.venue} not in (${sql.join(
+        unavailable.map((v) => sql`${v}`),
+        sql`, `,
+      )}))`,
+    )
+  }
   if (options.before) conditions.push(lt(activity.createdAt, options.before))
   if (options.kind === 'orders') conditions.push(inArray(activity.kind, [...ORDER_KINDS]))
   if (options.kind === 'swaps') conditions.push(inArray(activity.kind, ['swap', 'transfer', 'send']))
@@ -330,4 +389,23 @@ export async function listActivity(
     .where(and(...conditions))
     .orderBy(desc(activity.createdAt), desc(activity.id))
     .limit(options.limit ?? 50)
+}
+
+/** A successful authenticated observation advances monotonically; marks never call this. */
+export async function observePrivateUse(id: string, credentialId: string | null, at: number): Promise<void> {
+  if (!credentialId) return
+  await db
+    .update(connection)
+    .set({
+      meta: sql`${connection.meta} || jsonb_build_object('lastPrivateUseAt', greatest(coalesce((${connection.meta}->>'lastPrivateUseAt')::bigint, 0), ${at}::bigint))`,
+    })
+    .where(
+      and(
+        eq(connection.id, id),
+        eq(connection.secretId, credentialId),
+        eq(connection.venue, 'okx'),
+        eq(connection.mode, 'live'),
+        inArray(connection.status, LIVE_STATUSES),
+      ),
+    )
 }

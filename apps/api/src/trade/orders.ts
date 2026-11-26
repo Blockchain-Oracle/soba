@@ -1,4 +1,5 @@
-import { entryRules, type OrderType, VENUES, type VenueId } from '@soba/core'
+import type { Action } from '@soba/core'
+import { type Condition, condition, entryRules, type OrderType, type VenueId } from '@soba/core'
 import { formatUsdPrice } from '@soba/glass-format'
 import { predictionTradable } from '../cards/predictions'
 import type {
@@ -155,17 +156,13 @@ export function entryRefusal(
     takeProfit: number | null
     stop: number | null
   },
-): string[] | null {
+): Condition | null {
   const rules = entryRules(venue)
-  const name = VENUES[venue].name
-  if (!rules.types.includes(o.orderType))
-    return o.orderType === 'twap'
-      ? ['TWAPs run on Hyperliquid', `${name} takes market, limit and stop`]
-      : [`${name} takes market orders from Sōba`, 'Pick market']
+  if (!rules.types.includes(o.orderType)) return condition('order-type', venue, 'real')
   if (o.marginMode === 'isolated' && !o.reduceOnly && !rules.isolated)
-    return [`${name} sets margin for the whole account`, 'Pick cross here']
+    return condition('account-margin', venue, 'real')
   if ((o.takeProfit !== null || o.stop !== null) && !rules.protects.includes(o.orderType))
-    return [`${name} adds the stop once it fills`, 'Place it, then set the stop']
+    return condition('entry-protection', venue, 'real')
   return null
 }
 
@@ -183,4 +180,17 @@ export function earnUsd(order: EarnOrder): number {
       ? product.position.valueUsd / product.position.amount
       : null
   return amount * (unit ?? (['USDC', 'USDT'].includes(product.asset) ? 1 : 0))
+}
+
+export function actionForVenue(action: VenueAction): Action {
+  if (action.kind === 'clearStop') return 'stop'
+  if (action.kind === 'clearTarget') return 'target'
+  return action.kind
+}
+export function actionForOrder(order: TradeOrder): Action {
+  if (order.kind === 'venue') return actionForVenue(order.action)
+  if (order.kind === 'prediction') return 'bet'
+  if (order.kind === 'transfer') return 'move'
+  if (order.kind === 'walletSend') return 'send'
+  return order.kind
 }

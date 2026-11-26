@@ -192,10 +192,10 @@ export function actionsView(card: Card, selected: number, ctx: ViewContext): Gla
       const isSelected = start + i === selected
       return {
         text: fit(`${isSelected ? GLYPH.pointer : '  '} ${action.label}`, 'body'),
-        tone: isSelected ? 'bright' : 'dim',
+        tone: isSelected && !action.blocked ? 'bright' : 'dim',
       }
     }),
-    hint: fit('Tap: review · Double-tap: back', 'hint'),
+    hint: fit(card.actions[selected]?.blocked?.copy ?? 'Tap: review · Double-tap: back', 'hint'),
     freshness: ctx.connected ? 'live' : 'offline',
   }
 }

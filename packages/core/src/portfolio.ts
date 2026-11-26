@@ -1,5 +1,5 @@
 import type { Mode } from './card'
-import type { Capabilities } from './trade'
+import type { Action, Login } from './graph'
 import type { VenueId } from './venues'
 
 /**
@@ -188,9 +188,9 @@ export interface PortfolioConnection {
   /** Open (unrealised) PnL across its positions and bets. */
   pnlUsd: number
   /** Sōba can act on this connection from the glasses. */
-  canTrade: boolean
-  /** What Sōba can do on this login now, and why not when it can't. */
-  capabilities: Capabilities
+  login: Login
+  /** Allowed website actions, derived from the graph. Other surfaces evaluate their own gaps. */
+  can: Action[]
   positions: Position[]
   predictions: PredictionPosition[]
   holdings: Holding[]

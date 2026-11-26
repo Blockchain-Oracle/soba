@@ -1,9 +1,10 @@
-import { HISTORY_RANGES } from '@soba/core'
+import { HISTORY_RANGES, ModeSchema } from '@soba/core'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { liveConnections } from '../connections/repo'
 import { portfolioHistory } from '../history/history'
 import { liveFor } from '../live/user-live'
+import { getViewMode } from '../settings'
 import type { AuthedEnv } from './middleware'
 
 export const portfolio = new Hono<AuthedEnv>()
@@ -21,13 +22,18 @@ portfolio.get('/', async (c) => {
 portfolio.get('/history', async (c) => {
   const range = z.enum(HISTORY_RANGES).safeParse(c.req.query('range') ?? '1d')
   if (!range.success) return c.json({ error: 'Range is one of 1d, 1w, 1m, all.' }, 400)
+  const requestedMode = ModeSchema.optional().safeParse(c.req.query('mode'))
+  if (!requestedMode.success) return c.json({ error: 'Unknown world.' }, 400)
   const userId = c.get('userId')
   const live = liveFor(userId)
-  const [connections] = await Promise.all([
-    liveConnections(userId),
-    live.isRunning ? null : live.readPortfolio(),
-  ])
+  const [connections, savedMode] = await Promise.all([liveConnections(userId), getViewMode(userId)])
+  const mode = requestedMode.data ?? savedMode
   return c.json(
-    await portfolioHistory({ connections, mode: live.viewMode, range: range.data, live: live.liveValues() }),
+    await portfolioHistory({
+      connections,
+      mode,
+      range: range.data,
+      live: live.isRunning && mode === live.viewMode ? live.liveValues() : undefined,
+    }),
   )
 })

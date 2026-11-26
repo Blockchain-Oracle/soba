@@ -2,53 +2,57 @@ import { z } from 'zod'
 import { USER_AGENT } from '../../net/user-agent'
 import { builderCredentials } from './trading'
 
-/**
- * Whether Polymarket accepts orders from where they are placed. Orders from
- * the glasses leave from this server, so the server's own address is what
- * counts; Polymarket answers for whoever calls the endpoint.
- */
-
 const GEOBLOCK_URL = 'https://polymarket.com/api/geoblock'
 const CACHE_MS = 60 * 60 * 1000
-
 const GeoSchema = z.object({
   blocked: z.boolean(),
   country: z.string().optional(),
   region: z.string().optional(),
 })
 type Geo = z.infer<typeof GeoSchema>
-
+export type TradingAvailability = {
+  allowed: boolean
+  state: 'allowed' | 'region-blocked' | 'unverified' | 'unconfigured'
+  reason?: string
+}
 let cached: { at: number; geo: Geo | null } | null = null
+let reading: Promise<void> | null = null
+const fresh = () => cached && Date.now() - cached.at < (cached.geo ? CACHE_MS : 60_000)
 
-async function serverRegion(): Promise<Geo | null> {
-  if (cached && Date.now() - cached.at < CACHE_MS) return cached.geo
-  let geo: Geo | null = null
-  try {
-    const response = await fetch(GEOBLOCK_URL, {
-      headers: { 'user-agent': USER_AGENT },
-      signal: AbortSignal.timeout(8_000),
-    })
-    const parsed = GeoSchema.safeParse(await response.json())
-    geo = parsed.success ? parsed.data : null
-  } catch {
-    geo = null
+/** Only a fresh positive provider response permits server-signed orders. */
+export function currentTradingAvailability(): TradingAvailability {
+  if (!builderCredentials())
+    return { allowed: false, state: 'unconfigured', reason: 'Polymarket trading is unavailable' }
+  if (!fresh()) {
+    void tradingAvailability()
+    return { allowed: false, state: 'unverified', reason: 'Checking Polymarket availability' }
   }
-  cached = { at: Date.now(), geo }
-  return geo
+  if (!cached?.geo) return { allowed: false, state: 'unverified', reason: 'Checking Polymarket availability' }
+  return cached.geo.blocked
+    ? { allowed: false, state: 'region-blocked', reason: 'Polymarket is unavailable here' }
+    : { allowed: true, state: 'allowed' }
 }
 
-/** Can a Polymarket connection on this server trade from the glasses? With the reason when not. */
-export async function tradingAvailability(): Promise<{ allowed: boolean; reason?: string }> {
-  if (!builderCredentials()) {
-    return { allowed: false, reason: 'Trading from the glasses isn’t set up on this server yet' }
+export async function tradingAvailability(): Promise<TradingAvailability> {
+  if (!builderCredentials())
+    return { allowed: false, state: 'unconfigured', reason: 'Polymarket trading is unavailable' }
+  if (!fresh()) {
+    reading ??= (async () => {
+      let geo: Geo | null = null
+      try {
+        const response = await fetch(GEOBLOCK_URL, {
+          headers: { 'user-agent': USER_AGENT },
+          signal: AbortSignal.timeout(8_000),
+        })
+        if (response.ok) geo = GeoSchema.safeParse(await response.json()).data ?? null
+      } catch {
+        /* Unknown is not a geographic block, and never permission to trade. */
+      }
+      cached = { at: Date.now(), geo }
+    })().finally(() => {
+      reading = null
+    })
+    await reading
   }
-  const geo = await serverRegion()
-  if (!geo) return { allowed: false, reason: 'Couldn’t confirm Polymarket accepts orders from this server' }
-  if (geo.blocked) {
-    return {
-      allowed: false,
-      reason: `Polymarket doesn’t accept orders from this server’s region (${geo.country ?? '?'})`,
-    }
-  }
-  return { allowed: true }
+  return currentTradingAvailability()
 }

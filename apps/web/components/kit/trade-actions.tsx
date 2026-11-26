@@ -1,7 +1,6 @@
 'use client'
 
 import {
-  type Capabilities,
   type PortfolioConnection,
   type Position,
   PRESET_CHOICES,
@@ -11,12 +10,12 @@ import {
   type TradeRequest,
 } from '@soba/core'
 import { Loader2 } from 'lucide-react'
-import Link from 'next/link'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
+import { canOn } from '@/lib/graph'
 import { useAlertPrefs, usePrepareTrade } from '@/lib/queries'
-import { ROUTES } from '@/lib/routes'
+import { FixLink } from './fix-link'
 import { ReceiptLine, TicketCard } from './ticket-card'
 
 interface Choice {
@@ -109,20 +108,18 @@ export function TradeActions({
   const prepare = usePrepareTrade()
   const [ticket, setTicket] = useState<TicketView | null>(null)
   const [receipt, setReceipt] = useState<TradeReceipt | null>(null)
-  const caps: Capabilities = conn.capabilities
+  const decision = canOn(conn, target.kind === 'perp' ? 'manage' : 'bet')
 
   if (readOnly)
     return (
       <p className="rounded-md bg-raised p-3 text-sm text-muted-ink">A public account, shown read-only.</p>
     )
-  const can = target.kind === 'perp' ? caps.can.includes('manage') : caps.can.includes('bet')
-  if (!can) {
+  if (!decision.allowed) {
     return (
       <p className="rounded-md bg-raised p-3 text-sm text-muted-ink">
-        {caps.off ?? 'This login can’t trade from Sōba.'}{' '}
-        <Link href={ROUTES.apps} className="font-medium text-accent-ink hover:underline">
-          Open Apps
-        </Link>
+        {decision.condition.copy}
+        {' · '}
+        <FixLink condition={decision.condition} className="font-medium text-accent-ink hover:underline" />
       </p>
     )
   }

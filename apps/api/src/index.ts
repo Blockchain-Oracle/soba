@@ -7,6 +7,7 @@ import { runMigrations } from './db/migrate'
 import { seedDemo } from './demo/seed'
 import { env } from './env'
 import { startHistorySampler } from './history/sampler'
+import { startAgentChecks } from './live/agent-check'
 import { syncWalletAlerts } from './nansen/wallet-alerts'
 import { startGuestSweeper } from './sandbox/guests'
 import { startShortcutWatcher } from './shortcuts/watcher'
@@ -33,6 +34,7 @@ await runMigrations()
 await seedDemo().catch((error) => console.warn(`[demo] seed failed: ${String(error).slice(0, 120)}`))
 warmMarkets()
 startHistorySampler()
+startAgentChecks()
 // Sandbox guests last an hour (plan R5-6).
 startGuestSweeper()
 void startWalletJobs().catch((error) => console.warn(`[wallets] ${String(error).slice(0, 120)}`))

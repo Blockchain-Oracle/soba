@@ -95,50 +95,6 @@ export function buildDeck(user: DeckUser, connectedApps = 0): Card[] {
   return [sessionCard(user, connectedApps), deviceCard(user)]
 }
 
-/** Days before Sōba's Hyperliquid approval runs out that the lens starts saying so. */
-const AGENT_EXPIRY_WARN_DAYS = 14
-const DAY_MS = 24 * 60 * 60 * 1000
-
-/**
- * Hyperliquid approvals last 180 days. Two weeks before the end the lens says
- * so (re-approving is a wallet signature on the website); after it, trading
- * from Sōba has stopped and the card says that instead.
- */
-export function agentExpiryCard(input: {
-  connectionId: string
-  mode: Mode
-  validUntil: number
-  now?: number
-}): Card | null {
-  const left = input.validUntil - (input.now ?? Date.now())
-  if (left > AGENT_EXPIRY_WARN_DAYS * DAY_MS) return null
-  const days = Math.max(0, Math.ceil(left / DAY_MS))
-  return {
-    id: `agent-expiry:${input.connectionId}`,
-    kind: 'notice',
-    title: 'Hyperliquid',
-    mode: input.mode,
-    // On Home, so it can't be missed: trading from Sōba stops when it runs out.
-    row: {
-      text: left <= 0 ? 'Hyperliquid · approval expired' : `Hyperliquid · approval ends ${days}d`,
-      needs: true,
-      rank: left <= 0 ? 0 : 22,
-    },
-    body:
-      left <= 0
-        ? [
-            { text: 'Sōba’s approval has run out', tone: 'bright' },
-            { text: 'Trading from Sōba is off', tone: 'normal' },
-            { text: 'Approve again in Apps', tone: 'dim' },
-          ]
-        : [
-            { text: `Sōba’s approval ends in ${days} day${days === 1 ? '' : 's'}`, tone: 'bright' },
-            { text: 'Approve again in Apps to keep trading', tone: 'dim' },
-          ],
-    actions: [],
-  }
-}
-
 /** A Result's status word, right of its header (final spec, "Result, per outcome"). */
 export type ResultStatus =
   | 'Done'

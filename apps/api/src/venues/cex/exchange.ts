@@ -35,6 +35,8 @@ export const OKX_REGIONS: readonly OkxRegion[] = ['global', 'eea', 'us']
 
 /** Venue-specific facts learned when the key was checked (stored in connection meta). */
 export interface CexAccountFacts {
+  keyExpiresAt?: number
+  lastPrivateUseAt?: number
   /** OKX long/short mode or Binance dual-side: positions carry a side of their own. */
   hedgeMode?: boolean
   /** Coinbase: the portfolio the key belongs to. */

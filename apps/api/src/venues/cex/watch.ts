@@ -1,5 +1,6 @@
 import type { Holding, Mode, VenueOrder } from '@soba/core'
 import { type Exchange, NetworkError } from 'ccxt'
+import { observePrivateUse } from '../../connections/repo'
 import type { Fill, VenueWatch, WatchEvents } from '../types'
 import { fetchAccountValue, fetchNativePositions, fetchStops } from './account'
 import { executeCex } from './actions'
@@ -42,6 +43,7 @@ const ORDERS_READ_MS = 60_000
 export function watchCex(
   conn: {
     id: string
+    credentialId?: string | null
     venue: CexVenue
     mode: Mode
     okxRegion?: OkxRegion
@@ -170,12 +172,24 @@ export function watchCex(
     unfollow = symbols.length ? feed.follow(symbols, () => emit()) : null
   }
 
+  let lastUseSaved = 0
   const reconcile = async () => {
     if (!exchange || stopped) return
     const version = ++positionVersion
     const startedAt = Date.now()
     try {
       const fresh = await fetchNativePositions(exchange, conn.venue)
+      if (stopped) return
+      const at = Date.now()
+      events.onAuthenticated?.(at)
+      if (conn.venue === 'okx' && conn.mode === 'live') {
+        if (at - lastUseSaved >= 3_600_000) {
+          lastUseSaved = at
+          void observePrivateUse(conn.id, conn.credentialId ?? null, at).catch(() => {
+            lastUseSaved = 0
+          })
+        }
+      }
       if (version !== positionVersion || stopped) return
       positionsAt = startedAt
       positions.clear()

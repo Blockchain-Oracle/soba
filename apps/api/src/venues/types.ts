@@ -139,6 +139,7 @@ export interface Fill {
 
 /** What a running stream reports back. */
 export interface WatchEvents {
+  onAuthenticated?: (at: number) => void
   onSnapshot: (snapshot: AccountSnapshot) => void
   onError: (message: string) => void
   /** New fills since the stream started (never the history before it). */

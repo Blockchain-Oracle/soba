@@ -1,3 +1,4 @@
+import type { Condition } from '@soba/core'
 import { CALLS, modeLabelFor, type Ticket, VENUES, type VenueId } from '@soba/core'
 import { formatQty, formatUsdPrice } from '../cards/numbers'
 import { html } from '../telegram/api'
@@ -41,9 +42,11 @@ export function targetsText(t: Ticket): string {
   return t.targets.length ? `targets ${t.targets.map(formatUsdPrice).join(' · ')}` : 'no targets'
 }
 
-function statusLine(row: CallRow, onGlasses: boolean): string {
+function statusLine(row: CallRow, onGlasses: boolean, conditions: Condition[]): string {
   switch (row.status) {
     case 'armed':
+      if (conditions.length)
+        return conditions.map((c) => [c.copy, c.fixCopy].filter(Boolean).join(' · ')).join('\n')
       return onGlasses
         ? '📥 On your glasses now. Tap there to copy it.'
         : '📥 Waiting on your glasses. Open Sōba on them to copy it.'
@@ -81,14 +84,14 @@ function outcomeLine(row: CallRow): string | null {
 }
 
 /** The bot's message for one call, as it stands now. */
-export function statusMessage(row: CallRow, onGlasses: boolean): string {
+export function statusMessage(row: CallRow, onGlasses: boolean, conditions: Condition[] = []): string {
   const t = ticketFromRow(row)
   return [
     `<b>${html(headline(t))}</b>`,
     html([entryText(t), stopText(t), targetsText(t)].join(' · ')),
     `From <i>${html(row.sourceTitle)}</i>`,
     '',
-    html(statusLine(row, onGlasses)),
+    html(statusLine(row, onGlasses, conditions)),
     outcomeLine(row) ? html(outcomeLine(row) as string) : null,
   ]
     .filter((line) => line !== null)

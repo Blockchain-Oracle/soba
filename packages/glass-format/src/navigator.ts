@@ -470,6 +470,7 @@ export class Navigator {
 
   /** A card with one action to review now, or a notice to read. */
   private openOver(card: Card, open: string | undefined, origin: Origin): void {
+    if (open && this.blockedAction(card, open)) return
     if (open && sizesOf(card, open)) this.push({ k: 'review', card, actionId: open, origin, since: 0 })
     else this.push({ k: 'notice', card })
   }
@@ -921,10 +922,52 @@ export class Navigator {
     this.effects.changed()
   }
 
+  private blockedAction(card: Card, actionId: string, requireCurrent = false, changed = false): boolean {
+    const latest = this.card(card.id) ?? this.proposals.get(card.id) ?? card
+    const find = (c: Card) =>
+      c.actions.flatMap((a) => [a, ...(a.variants ?? [])]).find((a) => a.id === actionId)
+    const parent = card.actions.find((a) => a.id === actionId || a.variants?.some((v) => v.id === actionId))
+    const currentParent = latest.actions.find((a) => a.id === parent?.id)
+    if (requireCurrent && !find(latest) && !(changed && currentParent)) {
+      this.push({
+        k: 'notice',
+        card: {
+          id: `unavailable:${card.id}`,
+          kind: 'notice',
+          title: card.title,
+          body: [
+            { text: 'This action is no longer available', tone: 'normal' },
+            { text: 'Go back to refresh your choices', tone: 'dim' },
+          ],
+          actions: [],
+        },
+      })
+      return true
+    }
+    const blocked = find(latest)?.blocked ?? currentParent?.blocked ?? find(card)?.blocked
+    if (!blocked) return false
+    this.push({
+      k: 'notice',
+      card: {
+        id: `blocked:${card.id}`,
+        kind: 'notice',
+        title: card.title,
+        mode: card.mode,
+        body: [
+          { text: blocked.copy, tone: 'normal' },
+          ...(blocked.fixCopy ? [{ text: `${blocked.fixCopy} on the website`, tone: 'dim' as const }] : []),
+        ],
+        actions: [],
+      },
+    })
+    return true
+  }
+
   /** Tap on a card: one action opens its review, several open the list. */
   private open(card: Card, origin: Origin, live: boolean): boolean {
     if (card.actions.length === 1) {
       const actionId = card.actions[0]!.id
+      if (this.blockedAction(card, actionId)) return true
       if (
         (card.kind === 'setup' && actionId === SETUP_DEMO_ACTION) ||
         (card.id === 'demo' && actionId === DEMO_EXIT_ACTION)
@@ -1127,6 +1170,7 @@ export class Navigator {
     }
     const action = card.actions[top.sel]
     if (!action) return false
+    if (this.blockedAction(card, action.id)) return true
     this.push({ k: 'review', card, actionId: action.id, origin: top.live ? 'deck' : 'notice', since: 0 })
     return true
   }
@@ -1190,6 +1234,7 @@ export class Navigator {
     // A changed review must be on the lens a second before it can be approved.
     if (top.changed && !guardPassed(top.since)) return false
     const action = sizes?.options[sizes.index]
+    if (this.blockedAction(top.card, top.actionId, top.origin === 'deck', Boolean(top.changed))) return true
     const requestId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
     this.replaceTop({ k: 'sending', card: top.card, actionId: top.actionId, requestId, origin: top.origin })
     this.effects.changed()
@@ -1249,6 +1294,7 @@ export class Navigator {
     if (proposal) {
       const action = card.actions[0]
       if (!action) return false
+      if (this.blockedAction(card, action.id)) return true
       if (this.resetTimer) clearTimeout(this.resetTimer)
       this.push({ k: 'review', card, actionId: action.id, origin: 'frame', since: 0 })
       return true

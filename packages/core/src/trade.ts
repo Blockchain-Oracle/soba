@@ -32,26 +32,6 @@ export interface EntryRules {
   protects: readonly OrderType[]
 }
 
-/**
- * Entry rules per venue, from each API (CCXT for the exchanges):
- * - TWAPs run on Hyperliquid only.
- * - Bybit's Unified account sets cross or isolated for the whole account, so
- *   Sōba opens there in cross.
- * - Binance adds a take-profit and stop as separate orders after a fill, so a
- *   resting Binance entry gets its stop once it fills; Bybit and OKX attach
- *   them to the order itself.
- */
-export const ENTRY_RULES: Record<'hyperliquid' | 'binance' | 'bybit' | 'okx', EntryRules> = {
-  hyperliquid: { types: ORDER_TYPES, isolated: true, protects: ['market', 'limit', 'stop'] },
-  binance: { types: ['market', 'limit', 'stop'], isolated: true, protects: ['market'] },
-  bybit: { types: ['market', 'limit', 'stop'], isolated: false, protects: ['market', 'limit', 'stop'] },
-  okx: { types: ['market', 'limit', 'stop'], isolated: true, protects: ['market', 'limit', 'stop'] },
-}
-const MARKET_ONLY: EntryRules = { types: ['market'], isolated: false, protects: [] }
-
-export const entryRules = (venue: string): EntryRules =>
-  ENTRY_RULES[venue as keyof typeof ENTRY_RULES] ?? MARKET_ONLY
-
 /** Opening and managing positions (Hyperliquid's own limits, from its docs). */
 export const OPEN = {
   /** Highest leverage any coin allows; each coin's own cap is checked on the server. */
@@ -67,31 +47,6 @@ export const OPEN = {
 
 /** Hyperliquid coin names: "ETH", "kPEPE", "1000BONK". */
 export const COIN_SYMBOL = /^[A-Za-z0-9]{1,16}$/
-
-/** What a login can do from Sōba right now. */
-export const ABILITIES = [
-  /** Close, add or remove margin, set or clear a stop on open positions. */
-  'manage',
-  /** Open new positions. */
-  'open',
-  /** Sell or buy more of a bet. */
-  'bet',
-  /** Send to a saved contact (wallets; approved in the wallet app). */
-  'send',
-  /** Swap a coin for the venue's quote coin, or back (spot). */
-  'swap',
-  /** Move the quote coin between this account's own spot and perps balances. */
-  'move',
-  /** Show where to send coins to fund this account. */
-  'deposit',
-] as const
-export type Ability = (typeof ABILITIES)[number]
-
-export interface Capabilities {
-  can: Ability[]
-  /** Why this login can't trade, in plain words (null when it can, or when it never trades). */
-  off: string | null
-}
 
 export const TradeLimitsSchema = z.object({
   maxOrderUsd: z.number().refine((v) => (TRADE.maxOrderChoices as readonly number[]).includes(v), {

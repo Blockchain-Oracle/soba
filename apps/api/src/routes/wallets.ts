@@ -1,4 +1,4 @@
-import { ModeSchema, VENUES } from '@soba/core'
+import { ModeSchema, supportsNetwork, VENUES } from '@soba/core'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import {
@@ -54,7 +54,10 @@ function forgetLater(id: string): void {
 /** Same as other apps: if nothing was in the viewed mode, show the new wallet's mode. */
 async function afterConnect(userId: string, mode: 'live' | 'test'): Promise<void> {
   const viewMode = await getViewMode(userId)
-  if (viewMode !== mode && !(await liveConnections(userId)).some((c) => c.mode === viewMode)) {
+  if (
+    viewMode !== mode &&
+    !(await liveConnections(userId)).some((c) => c.mode === viewMode && supportsNetwork(c.venue, c.mode))
+  ) {
     await setViewMode(userId, mode)
   }
   await liveFor(userId).connectionsChanged()

@@ -1,4 +1,5 @@
 import {
+  availability,
   type BulkKind,
   type Card,
   type ClientMessage,
@@ -6,6 +7,7 @@ import {
   DEMO_EXIT_ACTION,
   type GlassView,
   MENU,
+  networkOf,
   PAIRING,
   SETUP_DEMO_ACTION,
   type ServerMessage,
@@ -523,6 +525,23 @@ export class GlassesConnection implements GlassesSink {
       mode: portfolio.mode,
       apps: portfolio.connections.map((c) => ({
         venue: c.venue,
+        connectionId: c.connectionId,
+        login: c.login.state,
+        warnings: c.login.warnings,
+        condition:
+          availability(
+            c.venue,
+            networkOf(c.mode),
+            c.venue === 'polymarket'
+              ? 'bet'
+              : c.venue === 'coinbase'
+                ? 'swap'
+                : ['trust', 'gram'].includes(c.venue)
+                  ? 'send'
+                  : 'open',
+            c.login,
+            'web',
+          ).condition ?? undefined,
         health: c.health,
         // Rounded, so a ticking price doesn't resend the list every push.
         valueUsd: c.valueUsd === null ? null : Math.round(c.valueUsd),

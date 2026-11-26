@@ -121,8 +121,8 @@ const app = (over: Partial<PortfolioConnection>): PortfolioConnection => ({
   valueUsd: 5_000,
   freeUsd: 3_000,
   pnlUsd: 0,
-  canTrade: true,
-  capabilities: { can: ['manage', 'open', 'swap'], off: null },
+  login: { state: 'trading', allows: ['swap', 'move', 'send'], warnings: [] },
+  can: ['manage', 'open', 'swap'],
   positions: [],
   predictions: [],
   holdings: [
@@ -218,7 +218,7 @@ describe('spoken swaps and moves', () => {
     assert.deepEqual(tiny, { kind: 'refuse', lines: ['At least $10 a swap', 'That was $4.00'] })
     const off = resolveIntent(
       action({ symbol: 'ETH', direction: 'sell', usd: 20 }),
-      voiceWorld([app({ capabilities: { can: ['manage'], off: null }, spot: undefined })]),
+      voiceWorld([app({ can: ['manage'], spot: undefined })]),
       price,
     )
     assert.equal(off.kind, 'refuse')
@@ -230,7 +230,7 @@ describe('spoken swaps and moves', () => {
     const hl = app({
       connectionId: 'hl-test',
       venue: 'hyperliquid',
-      capabilities: { can: ['manage', 'open', 'swap', 'move'], off: null },
+      can: ['manage', 'open', 'swap', 'move'],
       spot: { quote: 'USDC', coins: ['HYPE'] },
     })
     const out = resolveIntent(action({ verb: 'move', to: 'spot', usd: 50 }), voiceWorld([hl]), price)
@@ -248,7 +248,7 @@ describe('spoken wallet swaps', () => {
   const trust = app({
     connectionId: 'trust-test',
     venue: 'trust',
-    capabilities: { can: ['send', 'swap'], off: null },
+    can: ['send', 'swap'],
     holdings: [
       { asset: 'ETH', amount: 0.02, valueUsd: 40, network: 'Sepolia' },
       { asset: 'USDC', amount: 30, valueUsd: 30, network: 'Sepolia' },

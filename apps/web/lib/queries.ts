@@ -91,11 +91,14 @@ export function useSetMode() {
 
 /** The live socket keeps this current; the request is only the first read (and after reconnects). */
 export function usePortfolio(source: Source) {
-  return useQuery({
+  const me = useMe(source === 'me')
+  const query = useQuery({
     queryKey: keys.portfolio(source),
     queryFn: () => api<Portfolio>(source === 'demo' ? '/api/demo/portfolio' : '/api/portfolio'),
     staleTime: Infinity,
   })
+  const wrongWorld = source === 'me' && me.data && query.data?.mode !== me.data.viewMode
+  return wrongWorld ? { ...query, data: undefined } : query
 }
 
 export function useHistory(source: Source, range: HistoryRange) {
@@ -106,7 +109,7 @@ export function useHistory(source: Source, range: HistoryRange) {
     queryKey: keys.history(source, range, mode),
     queryFn: () =>
       api<PortfolioHistory>(
-        `${source === 'demo' ? '/api/demo/history' : '/api/portfolio/history'}?range=${range}`,
+        `${source === 'demo' ? '/api/demo/history' : '/api/portfolio/history'}?range=${range}&mode=${mode}`,
       ),
     enabled: source === 'demo' || me.isSuccess,
     staleTime: 60_000,

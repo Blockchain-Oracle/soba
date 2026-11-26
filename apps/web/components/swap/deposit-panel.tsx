@@ -71,7 +71,7 @@ function Outside({
  */
 export function DepositPanel({ conn }: { conn: SpotConnection }) {
   const name = VENUES[conn.venue].name
-  const exchange = conn.capabilities.can.includes('deposit')
+  const exchange = conn.can.includes('deposit')
   const [coin, setCoin] = useState<'USDT' | 'USDC'>('USDT')
   const [network, setNetwork] = useState('TRC20')
   const live = conn.mode === 'live'

@@ -1,5 +1,5 @@
 import type { AlertSettings, GlassView, MicSource, Mode, ShortcutSummary, VenueId } from '@soba/core'
-import { PAIRING, VENUES } from '@soba/core'
+import { type Condition, fixHref, PAIRING, VENUES } from '@soba/core'
 import { config } from '../config'
 import './soba.css'
 
@@ -21,7 +21,15 @@ interface PhoneState {
   /** Watching the public demo (not linked). */
   demo: boolean
   mode: Mode | null
-  apps: { venue: string; health: Health; valueUsd: number | null }[]
+  apps: {
+    venue: string
+    health: Health
+    valueUsd: number | null
+    connectionId?: string
+    login?: string
+    condition?: Condition
+    warnings?: string[]
+  }[]
   /** Alert rules, mute and voice's microphone, from the server. */
   prefs: { mutedUntil: number | null; alerts: AlertSettings; mic: MicSource; voice: boolean } | null
   /** What the lens shows right now, mirrored on the phone. */
@@ -266,7 +274,13 @@ function appRows(): string {
         state.conn === 'open' && (memberReady || state.demo) && app.health === 'live'
           ? `<span class="num">${escapeHtml(money(app.valueUsd))}</span>`
           : `<span class="tag ${app.health === 'error' ? 'bad' : ''}">${state.conn !== 'open' ? 'Offline' : app.health === 'error' ? 'Error' : app.health === 'stale' ? 'Stale' : '…'}</span>`
-      return `<li class="app"><span class="app-name">${logo}${escapeHtml(name)}</span>${right}</li>`
+      const c = app.condition
+      const href = c && fixHref(c)
+      const status = c
+        ? `<small>${escapeHtml(c.copy)}${href && c.fixCopy ? ` · <a href="${escapeHtml(new URL(href, config.webOrigin).href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(c.fixCopy)}</a>` : ''}</small>`
+        : ''
+      const warnings = (app.warnings ?? []).map((w) => `<small>${escapeHtml(w)}</small>`).join('')
+      return `<li class="app"><span class="app-name">${logo}<span>${escapeHtml(name)}${status}${warnings}</span></span>${right}</li>`
     })
     .join('')
 }

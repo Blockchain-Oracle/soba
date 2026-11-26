@@ -1,4 +1,4 @@
-import { HISTORY } from '@soba/core'
+import { HISTORY, supportsNetwork } from '@soba/core'
 import { allLiveConnections } from '../connections/repo'
 import { openPnl, peekLive } from '../live/user-live'
 import { readSecret } from '../vault'
@@ -22,6 +22,7 @@ export function startHistorySampler(): void {
       const at = Math.floor(Date.now() / HISTORY.sampleEveryMs) * HISTORY.sampleEveryMs
       let sampled = 0
       for (const conn of await allLiveConnections()) {
+        if (!supportsNetwork(conn.venue, conn.mode)) continue
         if (peekLive(conn.userId)?.isStreaming(conn.id)) continue
         // The sandbox's paper accounts live an hour and have no history page.
         if (conn.meta.paper !== undefined) continue

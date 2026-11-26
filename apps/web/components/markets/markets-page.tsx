@@ -18,6 +18,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Loading, Skeleton } from '@/components/ui/skeleton'
 import { Tip } from '@/components/ui/tooltip'
 import { coinPrice, compactMoney, signedPercent } from '@/lib/format'
+import { tabsFor } from '@/lib/graph'
 import { useAddWatch, useMe, usePerps, usePortfolio, useRemoveWatch, useWatchlist } from '@/lib/queries'
 import { ROUTES, tradeRoute } from '@/lib/routes'
 import { cn } from '@/lib/utils'
@@ -144,9 +145,9 @@ function CoinMarkets({ tabs }: { tabs: React.ReactNode }) {
   /** Your apps (in this mode) that can trade each coin: perps where you can open, spot where you can swap. */
   const tradeOn = useMemo(() => {
     const conns = portfolio.data?.connections ?? []
-    const perpsVenues = conns.filter((c) => c.capabilities.can.includes('open')).map((c) => c.venue)
+    const perpsVenues = conns.filter((c) => tabsFor(c.venue).includes('open')).map((c) => c.venue)
     const spot = conns
-      .filter((c) => c.capabilities.can.includes('swap'))
+      .filter((c) => tabsFor(c.venue).includes('swap'))
       .map((c) => ({
         venue: c.venue,
         coins: new Set([...(c.spot?.coins ?? []), ...(c.spot?.networks ?? []).flatMap((n) => n.coins)]),

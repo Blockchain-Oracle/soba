@@ -1,4 +1,4 @@
-import { practiceCanTrade, VENUE_ORDER, VENUES } from '@soba/core'
+import { supportsNetwork, VENUE_ORDER, VENUES } from '@soba/core'
 import Image from 'next/image'
 import { cn } from '@/lib/utils'
 import { CONNECTABLE, VENUE_LOGOS } from '@/lib/venues'
@@ -43,7 +43,7 @@ export function AppsGrid() {
                 {ready ? (
                   <>
                     <Chip tone="live">Live</Chip>
-                    {venue.test.available && practiceCanTrade(id) ? <Chip>Practice</Chip> : null}
+                    {venue.test.available && supportsNetwork(id, 'test') ? <Chip>Practice</Chip> : null}
                   </>
                 ) : (
                   <Chip tone="soon">Coming</Chip>

@@ -63,7 +63,7 @@ export function TradePage({ symbol }: { symbol: string }) {
       maxLeverage={market?.maxLeverage ?? 20}
       onlyIsolated={market?.onlyIsolated ?? false}
       pickedPrice={pickedPrice}
-      offReason={venue.offReason}
+      blocked={venue.blocked}
       loading={venue.loading}
       initialSide={side}
     />

@@ -1,3 +1,4 @@
+import { supportsNetwork } from '@soba/core'
 import type { ConnectionRow } from '../connections/repo'
 import { watchWallet } from '../wallets/watch'
 import { cexEarn } from './cex/earn'
@@ -18,6 +19,7 @@ import {
 } from './hyperliquid/swap'
 import { watchHyperliquid } from './hyperliquid/watch'
 import { watchPaper } from './paper/watch'
+import { tradingAvailability } from './polymarket/region'
 import {
   cancelPolymarketOrder,
   executePolymarket,
@@ -38,6 +40,7 @@ export function openWatch(
   events: WatchEvents,
   options: { priority?: WatchPriority; stream?: boolean } = {},
 ): VenueWatch | null {
+  if (!supportsNetwork(conn.venue, conn.mode)) return null
   // The sandbox's paper account (a guest's only connection): priced from Mainnet, nothing is sent anywhere.
   if (conn.venue === 'hyperliquid' && conn.meta.paper !== undefined) return watchPaper(conn, events)
   if (conn.venue === 'hyperliquid') {
@@ -121,6 +124,7 @@ export function openWatch(
     }
   }
   if (conn.venue === 'polymarket') {
+    void tradingAvailability().catch(() => {})
     // Reading needs only the account address. Trading needs a session key the
     // owner authorised (and Polymarket confirmed); Test stays read-only.
     const canTrade = Boolean(secret) && conn.meta.sessionStatus === 'active' && conn.mode === 'live'
@@ -166,6 +170,7 @@ export function openWatch(
   const cex = watchCex(
     {
       id: conn.id,
+      credentialId: conn.secretId,
       venue: conn.venue,
       mode: conn.mode,
       okxRegion: region,

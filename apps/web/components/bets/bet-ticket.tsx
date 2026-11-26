@@ -1,11 +1,12 @@
 'use client'
 
 import type { BetEvent, BetMarket, PortfolioConnection, TicketView, TradeReceipt } from '@soba/core'
+import { availability, type Condition, type Mode, networkOf } from '@soba/core'
 import { Loader2, Minus, Plus, Wallet } from 'lucide-react'
-import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { MODE_NAME } from '@/components/app/mode-switch'
 import { VenueLogo } from '@/components/kit/asset-icon'
+import { FixLink } from '@/components/kit/fix-link'
 import { ReceiptLine, TicketCard } from '@/components/kit/ticket-card'
 import { AmountField } from '@/components/trade/trade-ticket'
 import { Button } from '@/components/ui/button'
@@ -15,7 +16,6 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ApiError } from '@/lib/api'
 import { money } from '@/lib/format'
 import { useMe, usePrepareTrade } from '@/lib/queries'
-import { ROUTES } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import { shortAddress } from '@/lib/venues'
 import { BetDeposit } from './bet-deposit'
@@ -27,30 +27,15 @@ const ADD_CHIPS = [1, 5, 10, 100] as const
 const whole = (v: string) => /^\d{0,5}$/.test(v)
 
 /** Why this ticket can't send, in two lines and one way out, or null when it can. */
-function blocker(
-  conns: PortfolioConnection[],
-  viewing: 'live' | 'test',
-): { lines: [string, string]; href: string; action: string } | null {
-  if (viewing === 'test')
-    return {
-      lines: ['Bets run on Mainnet', 'Switch to Mainnet at the top to bet'],
-      href: ROUTES.apps,
-      action: 'Open Apps',
-    }
-  if (!conns.length)
-    return {
-      lines: ['Connect Polymarket to bet', 'Your own account, from your wallet'],
-      href: ROUTES.apps,
-      action: 'Connect Polymarket',
-    }
-  const off = conns.find((c) => !c.capabilities.can.includes('bet'))
-  if (!conns.some((c) => c.capabilities.can.includes('bet')))
-    return {
-      lines: ['Trading is off for Polymarket', off?.capabilities.off ?? 'Approve Sōba’s trading key in Apps'],
-      href: ROUTES.apps,
-      action: 'Open Apps',
-    }
-  return null
+function blocker(conns: PortfolioConnection[], viewing: Mode): Condition | null {
+  const conn = conns[0]
+  return availability(
+    'polymarket',
+    networkOf(viewing),
+    'bet',
+    conn?.login ?? { state: 'none', allows: [], warnings: [] },
+    'web',
+  ).condition
 }
 
 /**
@@ -77,7 +62,7 @@ export function BetTicket({
 }) {
   const me = useMe()
   const prepare = usePrepareTrade()
-  const tradable = connections.filter((c) => c.capabilities.can.includes('bet'))
+  const tradable = connections
   const [connectionId, setConnectionId] = useState<string | null>(null)
   const conn = tradable.find((c) => c.connectionId === connectionId) ?? tradable[0] ?? connections[0] ?? null
   const [type, setType] = useState<'market' | 'limit'>('market')
@@ -100,12 +85,12 @@ export function BetTicket({
   const limitPrice = Number(limit) / 100
   const at = type === 'limit' ? limitPrice : price
   const shares = at > 0 ? Math.floor((usd / at) * 100) / 100 : 0
-  const stop = blocker(connections, me.data?.viewMode ?? 'live')
+  const stop = blocker(conn ? [conn] : [], me.data?.viewMode ?? 'live')
   const closed = !market.acceptingOrders
   const step = market.tick * 100
 
   function review() {
-    if (!conn || !usd) return
+    if (!conn || !usd || stop) return
     setReceipt(null)
     prepare.mutate(
       {
@@ -295,11 +280,8 @@ export function BetTicket({
         />
       ) : stop ? (
         <div className="flex flex-col gap-2 rounded-md bg-raised p-3.5 text-sm">
-          <p className="font-medium text-ink">{stop.lines[0]}</p>
-          <p className="text-muted-ink">{stop.lines[1]}</p>
-          <Link href={stop.href} className="self-start font-medium text-accent-ink hover:underline">
-            {stop.action}
-          </Link>
+          <p className="font-medium text-ink">{stop.copy}</p>
+          <FixLink condition={stop} className="self-start font-medium text-accent-ink hover:underline" />
         </div>
       ) : (
         <Button

@@ -1,8 +1,11 @@
 import {
+  type Action,
   APP,
+  availability,
   type Card,
   type CardAction,
   type CardLine,
+  conditionLines,
   describeDo,
   describeShortcut,
   describeWhen,
@@ -10,9 +13,11 @@ import {
   GLYPH,
   type Mode,
   modeLabelFor,
+  networkOf,
   OPEN,
   type Portfolio,
   type PortfolioConnection,
+  PROVIDER,
   type Presets,
   type Shortcut as Rule,
   SHORTCUTS,
@@ -33,7 +38,13 @@ import { venueWords } from '../cards/positions'
 import { predictionTradable, predictionWords } from '../cards/predictions'
 import { swapWords, transferWords, walletLensSwapWords } from '../cards/swap'
 import type { CoinContext } from '../nansen/context'
-import { checkPredictionAction, checkVenueAction, STOP_RANGE_PCT, type TradeOrder } from '../trade/orders'
+import {
+  actionForVenue,
+  checkPredictionAction,
+  checkVenueAction,
+  STOP_RANGE_PCT,
+  type TradeOrder,
+} from '../trade/orders'
 import { concreteAction, concreteBet } from '../trade/terms'
 import type {
   OpenOrder,
@@ -68,6 +79,7 @@ export interface Shortcut {
 }
 
 export interface VoiceWorld {
+  mode: Mode
   /** What the model reads. */
   snapshot: Record<string, unknown>
   positions: Map<string, Position>
@@ -165,20 +177,22 @@ export function buildWorld(input: {
   const apps = new Map<string, PortfolioConnection>()
   for (const c of portfolio.connections) {
     apps.set(`a${apps.size + 1}`, c)
-    if (c.canTrade) tradable.add(c.connectionId)
+    if (c.can.includes('manage')) tradable.add(c.connectionId)
     for (const p of c.positions) positions.set(`p${positions.size + 1}`, p)
     for (const b of c.predictions) bets.set(`b${bets.size + 1}`, b)
-    if (c.canTrade) for (const o of c.orders) orders.set(`o${orders.size + 1}`, o)
+    for (const o of c.orders) orders.set(`o${orders.size + 1}`, o)
   }
   const opener = input.readOnly
     ? undefined
     : [...portfolio.connections]
-        .filter((c) => c.capabilities.can.includes('open'))
-        .sort((a, b) => Number(b.venue === 'hyperliquid') - Number(a.venue === 'hyperliquid'))[0]
+        .filter((c) => PROVIDER[c.venue].actions.includes('open'))
+        .sort(
+          (a, b) =>
+            Number(b.can.includes('open')) - Number(a.can.includes('open')) ||
+            Number(b.venue === 'hyperliquid') - Number(a.venue === 'hyperliquid'),
+        )[0]
   const openOn = opener ? { connectionId: opener.connectionId, venue: opener.venue, mode: opener.mode } : null
-  const bettor = input.readOnly
-    ? undefined
-    : portfolio.connections.find((c) => c.venue === 'polymarket' && c.capabilities.can.includes('bet'))
+  const bettor = input.readOnly ? undefined : portfolio.connections.find((c) => c.venue === 'polymarket')
   const betOn = bettor ? { connectionId: bettor.connectionId } : null
   const frees = portfolio.connections
     .filter((c) => VENUES[c.venue].kind !== 'wallet')
@@ -215,10 +229,10 @@ export function buildWorld(input: {
       valueUsd: c.valueUsd === null ? null : money(c.valueUsd),
       freeUsd: c.freeUsd === null ? null : money(c.freeUsd),
       openPnlUsd: money(c.pnlUsd),
-      status: c.health === 'error' ? `not updating: ${c.lastError ?? 'error'}` : c.health,
+      status: c.login.state === 'trading' ? c.health : c.login.state,
       canTrade: tradable.has(c.connectionId),
-      canSwap: c.capabilities.can.includes('swap'),
-      canMove: c.capabilities.can.includes('move'),
+      canSwap: c.can.includes('swap'),
+      canMove: c.can.includes('move'),
       quoteCoin: c.spot?.quote ?? null,
       spot: c.holdings
         .slice(0, 8)
@@ -329,6 +343,7 @@ export function buildWorld(input: {
   ]
 
   return {
+    mode: portfolio.mode,
     snapshot,
     positions,
     bets,
@@ -619,6 +634,7 @@ function resolveAction(
   if (a.verb === 'shortcut') {
     const s = world.shortcuts.get(a.ref)
     if (!s) return refuse('That isn’t on your glasses now')
+    if (s.action.blocked) return refuse(...conditionLines(s.action.blocked))
     return {
       kind: 'ticket',
       ticket: { kind: 'shortcut', actionId: s.action.id },
@@ -630,7 +646,18 @@ function resolveAction(
   }
 
   if (a.verb === 'bet') {
-    if (!world.betOn) return refuse('Polymarket betting is off', 'Turn on trading in Apps')
+    if (!world.betOn) {
+      const missing = availability(
+        'polymarket',
+        networkOf(world.mode),
+        'bet',
+        { state: 'none', allows: [], warnings: [] },
+        'voice',
+      ).condition!
+      return refuse(...conditionLines(missing))
+    }
+    const off = voiceAvailability(world, world.betOn.connectionId, 'bet')
+    if (off) return off
     const usd = usdOf(a.usd, world.presets.buyMoreUsd)
     if (usd === null) return refuse(`Say $${VOICE.maxUsd.toLocaleString('en-US')} or less`)
     const watched = a.ref ? world.watching.get(a.ref)?.item : undefined
@@ -650,6 +677,8 @@ function resolveAction(
   if (a.verb === 'sell' || a.verb === 'buy_more') {
     const b = world.bets.get(a.ref)
     if (!b) return refuse('Couldn’t find that bet')
+    const off = voiceAvailability(world, b.connectionId, 'bet')
+    if (off) return off
     const blocked = checkPredictionAction(b)
     if (blocked) return refuse(...blocked)
     let action: PredictionAction
@@ -681,6 +710,8 @@ function resolveAction(
   if (a.verb === 'cancel_order') {
     const o = world.orders.get(a.ref)
     if (!o) return refuse('Couldn’t find that order', 'It may have filled')
+    const off = voiceAvailability(world, o.connectionId, 'cancel')
+    if (off) return off
     return {
       kind: 'ticket',
       ticket: { kind: 'cancel', connectionId: o.connectionId, order: o },
@@ -692,9 +723,7 @@ function resolveAction(
 
   const p = world.positions.get(a.ref)
   if (!p) return refuse('Couldn’t find that position')
-  if (!world.tradable.has(p.connectionId)) {
-    return refuse(`${VENUES[p.venue].name} is read-only here`, 'Approve Sōba on the website to trade')
-  }
+
   const target = { instrument: p.instrument, side: p.side } as const
   let action: VenueAction
   switch (a.verb) {
@@ -750,6 +779,8 @@ function resolveAction(
     default:
       return refuse('Didn’t get that', 'Try "close half my ETH"')
   }
+  const off = voiceAvailability(world, p.connectionId, actionForVenue(action))
+  if (off) return off
   const blocked = checkVenueAction(p, action)
   if (blocked) return refuse(...blocked)
   // The exact size and trigger the read-back shows are the ones that run.
@@ -775,8 +806,12 @@ function resolveOpen(
   world: VoiceWorld,
   priceNow: (symbol: string) => number | null,
 ): VoiceOutcome {
-  const on = world.openOn
-  if (!on) return refuse('Sōba can’t open trades here', 'Approve Sōba in Apps on the website')
+  const named = a.ref ? world.apps.get(a.ref) : undefined
+  if (a.ref && !named) return refuse('That app is no longer connected', 'Connect it again')
+  const on = named ?? world.openOn
+  if (!on) return refuse('Connect an app to trade', 'Connect')
+  const off = voiceAvailability(world, on.connectionId, 'open')
+  if (off) return off
   const symbol = a.symbol?.replace(/[^A-Za-z0-9]/g, '').toUpperCase()
   if (!symbol) return refuse('Say which coin', 'Like "long BTC"')
   if (!a.side) return refuse('Long or short?', `Like "long ${symbol}"`)
@@ -829,13 +864,18 @@ function resolveSwap(
 ): VoiceOutcome {
   const coin = a.symbol?.replace(/[^A-Za-z0-9]/g, '').toUpperCase()
   if (!coin) return refuse('Say which coin', 'Like "buy $20 of HYPE"')
-  const swappers = [...world.apps.values()].filter((c) => c.spot && c.capabilities.can.includes('swap'))
+  if (a.ref && !world.apps.has(a.ref)) return refuse('That app is no longer connected', 'Connect it again')
+  const swappers = [...world.apps.values()]
+    .filter((c) => c.spot && PROVIDER[c.venue].actions.includes('swap'))
+    .sort((a, b) => Number(b.can.includes('swap')) - Number(a.can.includes('swap')))
   const app =
     world.apps.get(a.ref) ??
     swappers.find((c) => c.holdings.some((h) => h.asset === coin)) ??
     swappers.find((c) => c.spot?.coins.includes(coin)) ??
     swappers[0]
-  if (!app?.spot || !app.capabilities.can.includes('swap'))
+  const off = app && voiceAvailability(world, app.connectionId, 'swap')
+  if (off) return off
+  if (!app?.spot || !app.can.includes('swap'))
     return refuse('Sōba can’t swap here', 'Turn on spot trading in Apps')
   const selling = a.direction === 'sell'
   // A wallet swaps on one network: the one they named, else where what's sold sits, else one listing the coin.
@@ -910,9 +950,14 @@ function resolveSwap(
 
 /** "Move $50 to spot": the quote coin between spot and perps on one app, never anywhere else. */
 function resolveMove(a: NonNullable<Intent['action']>, world: VoiceWorld): VoiceOutcome {
-  const movers = [...world.apps.values()].filter((c) => c.capabilities.can.includes('move'))
+  if (a.ref && !world.apps.has(a.ref)) return refuse('That app is no longer connected', 'Connect it again')
+  const movers = [...world.apps.values()]
+    .filter((c) => PROVIDER[c.venue].actions.includes('move'))
+    .sort((a, b) => Number(b.can.includes('move')) - Number(a.can.includes('move')))
   const app = world.apps.get(a.ref) ?? movers[0]
-  if (!app?.capabilities.can.includes('move'))
+  const off = app && voiceAvailability(world, app.connectionId, 'move')
+  if (off) return off
+  if (!app?.can.includes('move'))
     return refuse('Sōba can’t move money here', 'Hyperliquid and Binance Mainnet can')
   if (!a.to) return refuse('To spot or to perps?', 'Like "move $50 to spot"')
   const amountUsd = usdOf(a.usd, world.presets.swapUsd)
@@ -1005,4 +1050,11 @@ export function voiceCard(input: {
     actions: input.action ? [input.action] : [],
     ...(input.target ? { target: input.target } : {}),
   }
+}
+
+function voiceAvailability(world: VoiceWorld, connectionId: string, action: Action): VoiceOutcome | null {
+  const conn = [...world.apps.values()].find((c) => c.connectionId === connectionId)
+  if (!conn) return refuse('That app is no longer connected', 'Connect it again')
+  const result = availability(conn.venue, networkOf(conn.mode), action, conn.login, 'voice')
+  return result.allowed ? null : refuse(...conditionLines(result.condition))
 }

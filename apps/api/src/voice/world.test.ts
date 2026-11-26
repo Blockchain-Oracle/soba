@@ -68,16 +68,27 @@ function world(
     valueUsd: 1_000,
     freeUsd: 500,
     pnlUsd: 60,
-    canTrade: opts.canTrade ?? true,
-    capabilities: {
-      can:
-        opts.canTrade === false
-          ? []
-          : venue === 'hyperliquid'
-            ? ['manage' as const, 'open' as const]
-            : ['bet' as const],
-      off: null,
+    login: {
+      state: opts.canTrade === false ? ('read-only' as const) : ('trading' as const),
+      allows: [
+        'manage',
+        'open',
+        'close',
+        'stop',
+        'target',
+        'margin',
+        'leverage',
+        'bet',
+        'cancel',
+      ] as import('@soba/core').Action[],
+      warnings: [],
     },
+    can:
+      opts.canTrade === false
+        ? []
+        : venue === 'hyperliquid'
+          ? ['manage' as const, 'open' as const]
+          : ['bet' as const],
     positions: positions.filter((p) => p.connectionId === id),
     predictions: bets.filter((b) => b.connectionId === id),
     holdings: [],

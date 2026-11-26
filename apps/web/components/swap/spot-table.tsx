@@ -77,7 +77,7 @@ function Balances({
   onMove: () => void
 }) {
   const { conn, quote, holdings } = venue
-  const canMove = conn.capabilities.can.includes('move')
+  const canMove = conn.can.includes('move')
   const here = holdings.reduce((sum, h) => sum + h.valueUsd, 0)
   // A wallet: this network beside the whole wallet. Otherwise: spot (what swaps use) beside perps.
   const pockets = venue.network

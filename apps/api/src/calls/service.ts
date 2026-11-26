@@ -4,6 +4,7 @@ import { logActivity } from '../connections/repo'
 import { hub } from '../gateway/hub'
 import { coins } from '../market/coins'
 import { refToRow, send } from '../telegram/api'
+import { callConditions } from './availability'
 import { callEvents } from './events'
 import { type ReadResult, readCall } from './parse'
 import { type CallRow, createCall, type SourceInput, setBotMessage, upsertSource } from './repo'
@@ -64,10 +65,11 @@ export async function receiveCall(input: {
       priceAtCall: price,
       tracked: fair,
     })
+    const conditions = await callConditions(recipient.userId)
     const sent = await send(
       recipient.chatId,
-      statusMessage(row, glassesOn(recipient.userId)),
-      ignoreKeyboard(row.id),
+      statusMessage(row, glassesOn(recipient.userId), conditions),
+      ignoreKeyboard(row.id, conditions),
       recipient.replyTo,
     )
     if (sent) {

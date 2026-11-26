@@ -14,6 +14,7 @@ import { exactCents, formatQty, formatShares, formatUsd } from '../../cards/numb
 import { env } from '../../env'
 import { betMarketRefs } from '../../market/bets'
 import type { ActionResult, BetOrder, PredictionAction, PredictionPosition, VenueOrder } from '../types'
+import { tradingAvailability } from './region'
 
 /**
  * Trading Polymarket from the glasses with a session key: a trade-only signer
@@ -119,6 +120,9 @@ export async function executePolymarket(input: {
   action: PredictionAction
   holding: PredictionPosition
 }): Promise<ActionResult> {
+  const available = await tradingAvailability()
+  if (!available.allowed)
+    return { ok: false, headline: available.reason ?? 'Polymarket trading is unavailable' }
   const { action, holding } = input
   const builderCode = env.POLYMARKET_BUILDER_CODE || undefined
   try {
@@ -219,6 +223,9 @@ export async function placePolymarketBet(input: {
   sessionKey: string
   order: BetOrder
 }): Promise<ActionResult> {
+  const available = await tradingAvailability()
+  if (!available.allowed)
+    return { ok: false, headline: available.reason ?? 'Polymarket trading is unavailable' }
   const { order } = input
   const builderCode = env.POLYMARKET_BUILDER_CODE || undefined
   try {
@@ -304,6 +311,9 @@ export async function cancelPolymarketOrder(input: {
   sessionKey: string
   order: VenueOrder
 }): Promise<ActionResult> {
+  const available = await tradingAvailability()
+  if (!available.allowed)
+    return { ok: false, headline: available.reason ?? 'Polymarket trading is unavailable' }
   const { order } = input
   const what = `${order.symbol} at ${order.price === null ? '' : exactCents(order.price)}`.trim()
   try {

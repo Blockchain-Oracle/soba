@@ -20,8 +20,6 @@ export const VENUE_IDS = [
 ] as const
 export type VenueId = (typeof VENUE_IDS)[number]
 
-export type Capability = 'positions' | 'balances' | 'odds' | 'close' | 'margin' | 'stop' | 'order' | 'send'
-
 export interface VenueInfo {
   id: VenueId
   name: string
@@ -31,8 +29,8 @@ export interface VenueInfo {
   blurb: string
   /** How a user connects (plain words). */
   connectWith: string
-  live: { available: boolean; capabilities: Capability[]; note?: string }
-  test: { available: boolean; capabilities: Capability[]; label: string; note?: string }
+  live: { available: boolean; note?: string }
+  test: { available: boolean; label: string; note?: string }
 }
 
 export const VENUES: Record<VenueId, VenueInfo> = {
@@ -43,11 +41,11 @@ export const VENUES: Record<VenueId, VenueInfo> = {
     kind: 'perps',
     blurb: 'Crypto futures on its own chain',
     connectWith: 'Connect a wallet, then approve Sōba once to trade. It can never withdraw.',
-    live: { available: true, capabilities: ['positions', 'balances', 'close', 'margin', 'stop', 'order'] },
+    live: { available: true },
     test: {
       available: true,
       label: 'Testnet',
-      capabilities: ['positions', 'balances', 'close', 'margin', 'stop', 'order'],
+
       note: 'Testnet USDC comes from Hyperliquid’s faucet. It needs one real deposit from this wallet first.',
     },
   },
@@ -58,12 +56,12 @@ export const VENUES: Record<VenueId, VenueInfo> = {
     kind: 'prediction',
     blurb: 'Prediction markets',
     connectWith: 'Connect your wallet. Read-only needs nothing else; trading needs a one-time approval.',
-    live: { available: true, capabilities: ['positions', 'odds', 'order', 'close'] },
+    live: { available: true },
     test: {
-      available: true,
-      label: 'Read-only',
-      capabilities: ['positions', 'odds'],
-      note: 'Polymarket has no test exchange, so Testnet shows your real bets, read-only.',
+      available: false,
+      label: 'Not offered',
+
+      note: 'Polymarket has no Practice account. Switch to Real to connect.',
     },
   },
   gram: {
@@ -74,8 +72,8 @@ export const VENUES: Record<VenueId, VenueInfo> = {
     blurb: 'TON wallet inside Telegram',
     connectWith:
       'Connect with TON Connect (Gram Wallet, Keeper, Walt or My Wallet). Every send is approved in your wallet.',
-    live: { available: true, capabilities: ['balances', 'send'] },
-    test: { available: true, label: 'TON testnet', capabilities: ['balances', 'send'] },
+    live: { available: true },
+    test: { available: true, label: 'TON testnet' },
   },
   trust: {
     id: 'trust',
@@ -84,8 +82,8 @@ export const VENUES: Record<VenueId, VenueInfo> = {
     kind: 'wallet',
     blurb: 'Multichain wallet',
     connectWith: 'Connect with WalletConnect. Every send is approved in your wallet.',
-    live: { available: true, capabilities: ['balances', 'send'] },
-    test: { available: true, label: 'Testnets', capabilities: ['balances', 'send'] },
+    live: { available: true },
+    test: { available: true, label: 'Testnets' },
   },
   binance: {
     id: 'binance',
@@ -94,11 +92,11 @@ export const VENUES: Record<VenueId, VenueInfo> = {
     kind: 'exchange',
     blurb: 'Spot and futures',
     connectWith: 'Create an API key that can trade but not withdraw, locked to Sōba’s server.',
-    live: { available: true, capabilities: ['positions', 'balances', 'close', 'margin', 'order', 'stop'] },
+    live: { available: true },
     test: {
       available: true,
       label: 'Demo Trading',
-      capabilities: ['positions', 'balances', 'close', 'margin', 'order', 'stop'],
+
       note: 'Binance Demo uses its own prices and practice funds. Wallet transfers aren’t available there.',
     },
   },
@@ -109,11 +107,11 @@ export const VENUES: Record<VenueId, VenueInfo> = {
     kind: 'exchange',
     blurb: 'Unified trading account',
     connectWith: 'Create an API key that can trade but not withdraw, locked to Sōba’s server.',
-    live: { available: true, capabilities: ['positions', 'balances', 'close', 'margin', 'order', 'stop'] },
+    live: { available: true },
     test: {
       available: true,
       label: 'Demo Trading',
-      capabilities: ['positions', 'balances', 'close', 'margin', 'order', 'stop'],
+
       note: 'Bybit Demo is a separate practice account (50,000 USDT to start). Transfers aren’t available there.',
     },
   },
@@ -124,11 +122,11 @@ export const VENUES: Record<VenueId, VenueInfo> = {
     kind: 'exchange',
     blurb: 'Spot and derivatives',
     connectWith: 'Create an API key with Read and Trade only, locked to Sōba’s server.',
-    live: { available: true, capabilities: ['positions', 'balances', 'close', 'margin', 'order', 'stop'] },
+    live: { available: true },
     test: {
       available: true,
       label: 'Demo Trading',
-      capabilities: ['positions', 'balances', 'close', 'margin', 'order', 'stop'],
+
       note: 'Deposits, withdrawals and transfers aren’t available in OKX Demo.',
     },
   },
@@ -140,11 +138,11 @@ export const VENUES: Record<VenueId, VenueInfo> = {
     blurb: 'Spot on Advanced Trade',
     connectWith:
       'Create a key with View, and Trade to buy and sell from Sōba, in the Coinbase Developer Platform. Never Transfer.',
-    live: { available: true, capabilities: ['balances', 'order'] },
+    live: { available: true },
     test: {
       available: false,
       label: 'Not offered',
-      capabilities: [],
+
       note: 'Coinbase has no usable practice account, so Sōba connects it on Mainnet only.',
     },
   },
@@ -171,10 +169,6 @@ export function modeTagFor(venue: VenueId, mode: Mode): string {
 }
 
 /** Whether an app's practice account can place trades (Polymarket's is read-only). */
-export function practiceCanTrade(venue: VenueId): boolean {
-  const { capabilities } = VENUES[venue].test
-  return capabilities.includes('order') || capabilities.includes('close') || capabilities.includes('send')
-}
 
 /** Thresholds that decide what counts as urgent on the glasses. */
 export const RISK = {

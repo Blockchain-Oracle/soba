@@ -109,20 +109,11 @@ describe('exchange entries', () => {
   it('refuses what a venue can’t take, in plain words', () => {
     const order = { orderType: 'limit' as const, takeProfit: null, stop: null }
     assert.equal(entryRefusal('okx', order), null)
-    assert.deepEqual(entryRefusal('binance', { ...order, orderType: 'twap' }), [
-      'TWAPs run on Hyperliquid',
-      'Binance takes market, limit and stop',
-    ])
-    assert.deepEqual(entryRefusal('bybit', { ...order, marginMode: 'isolated' }), [
-      'Bybit sets margin for the whole account',
-      'Pick cross here',
-    ])
+    assert.equal(entryRefusal('binance', { ...order, orderType: 'twap' })?.id, 'order-type')
+    assert.equal(entryRefusal('bybit', { ...order, marginMode: 'isolated' })?.id, 'account-margin')
     // Reducing never picks a margin mode.
     assert.equal(entryRefusal('bybit', { ...order, marginMode: 'isolated', reduceOnly: true }), null)
-    assert.deepEqual(entryRefusal('binance', { ...order, stop: 90 }), [
-      'Binance adds the stop once it fills',
-      'Place it, then set the stop',
-    ])
+    assert.equal(entryRefusal('binance', { ...order, stop: 90 })?.id, 'entry-protection')
     assert.equal(entryRefusal('binance', { ...order, orderType: 'market', stop: 90 }), null)
   })
 })

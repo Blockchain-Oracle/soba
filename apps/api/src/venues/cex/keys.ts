@@ -293,7 +293,13 @@ async function checkBybit(exchange: Exchange, mode: Mode, creds: CexCredentials)
     report,
     accountRef: info?.userID ? `UID ${info.userID}` : maskKey(creds.apiKey),
     ipLocked: locked,
-    facts: { spot: can.spot, transfer: can.transfer },
+    facts: {
+      spot: can.spot,
+      transfer: can.transfer,
+      ...(Date.parse(String(info?.expiredAt)) > Date.UTC(2000, 0, 1)
+        ? { keyExpiresAt: Date.parse(String(info?.expiredAt)) }
+        : {}),
+    },
   }
 }
 
@@ -377,7 +383,12 @@ async function checkOkx(exchange: Exchange, mode: Mode): Promise<KeyCheck> {
     ],
     accountRef,
     ipLocked: locked,
-    facts: { hedgeMode: config.posMode === 'long_short_mode', spot: true, transfer: policy.transfer },
+    facts: {
+      hedgeMode: config.posMode === 'long_short_mode',
+      spot: true,
+      transfer: policy.transfer,
+      lastPrivateUseAt: Date.now(),
+    },
   }
 }
 
