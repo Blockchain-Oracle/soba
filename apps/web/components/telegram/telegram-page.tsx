@@ -25,7 +25,7 @@ import { CallsPanel, Scorecards } from './calls-panel'
 
 /**
  * Telegram (T1–T6, W8): link the Sōba bot, then calls you send it land on your
- * glasses ready to copy with a tap. The bot reads and reports; it never trades.
+ * glasses for review, alongside shortcut approvals and trade updates.
  */
 export function TelegramPage() {
   const [waiting, setWaiting] = useState(false)
@@ -94,6 +94,9 @@ export function TelegramPage() {
  * Not linked yet: one card. The link (QR for your phone, or open it here),
  * then the three ways calls reach your glasses, a few words each.
  */
+const APPROVAL_COPY =
+  'Review a call on your glasses before copying it. Shortcut proposals can also be approved in Telegram; automatic shortcuts follow the rules you enable.'
+
 function ConnectHero({ bot }: { bot: string | null }) {
   const handle = bot ? `@${bot}` : 'the Sōba bot'
   const ways = [
@@ -107,7 +110,7 @@ function ConnectHero({ bot }: { bot: string | null }) {
         <Image src="/logos/telegram.svg" alt="" width={40} height={40} className="size-10" />
         <div>
           <h2 className="text-lg font-semibold text-ink">Connect Telegram</h2>
-          <p className="text-sm text-muted-ink">Calls land on your glasses, ready to copy with a tap.</p>
+          <p className="text-sm text-muted-ink">Review trading calls on your glasses.</p>
         </div>
       </div>
       <TelegramLinker layout="row" />
@@ -124,9 +127,7 @@ function ConnectHero({ bot }: { bot: string | null }) {
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-xs text-muted-ink">
-          The bot never trades. Every copy shows a read-back first.
-        </p>
+        <p className="mt-3 text-xs text-muted-ink">{APPROVAL_COPY}</p>
       </div>
     </Card>
   )
@@ -308,10 +309,7 @@ function HowToSend({ bot }: { bot: string | null }) {
           </li>
         ))}
       </ol>
-      <p className="mt-4 text-xs text-muted-ink">
-        Review a call on your glasses before copying it. Shortcut proposals can also be approved in Telegram;
-        automatic shortcuts follow the rules you enable.
-      </p>
+      <p className="mt-4 text-xs text-muted-ink">{APPROVAL_COPY}</p>
     </section>
   )
 }
