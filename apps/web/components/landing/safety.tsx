@@ -1,14 +1,12 @@
 'use client'
 
-import { type Card, GLYPH, type Position } from '@soba/core'
-import { confirmView, formatQty, formatUsdPrice } from '@soba/glass-format'
 import { Check, X } from 'lucide-react'
 import Image from 'next/image'
 import { useState } from 'react'
 import { Lens } from '@/components/lens/lens'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { VENUE_LOGOS } from '@/lib/venues'
-import { useDemoFeed } from './demo-feed'
+import { useLiveReadBack } from './live-screens'
 
 /**
  * Safety as a benefit cluster (Kraken recipe): one wide split panel for the
@@ -22,10 +20,10 @@ export function Safety() {
       className="mx-auto max-w-[1284px] scroll-mt-24 px-4 pt-24 sm:pt-28"
     >
       <div className="mx-auto max-w-[828px] text-center">
-        <h2 id="safety-title" className="text-heading text-headline">
+        <h2 id="safety-title" className="text-heading text-ink">
           Built so nothing moves by accident
         </h2>
-        <p className="text-support mt-3 text-caption">
+        <p className="text-support mt-3 text-muted-ink">
           Sōba never holds your money, and it can’t withdraw it.
         </p>
       </div>
@@ -35,8 +33,8 @@ export function Safety() {
           <KeyReceipt />
         </div>
         <div className="flex flex-col items-center justify-center p-8 text-center sm:p-12">
-          <h3 className="text-card-heading max-w-[404px] text-headline">Keys that trade, never withdraw</h3>
-          <p className="mt-3 max-w-[404px] text-base text-caption">
+          <h3 className="text-card-heading max-w-[404px] text-ink">Keys that trade, never withdraw</h3>
+          <p className="mt-3 max-w-[404px] text-base text-muted-ink">
             Sōba asks the exchange what a key can do and refuses any key that could move money out. Keys are
             encrypted, and Sōba asks you to lock them to its server.
           </p>
@@ -46,8 +44,8 @@ export function Safety() {
       <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
         <article className="panel flex flex-col overflow-hidden">
           <div className="p-7">
-            <h3 className="text-card-heading text-headline">Practice first</h3>
-            <p className="mt-2 text-base text-caption">
+            <h3 className="text-card-heading text-ink">Practice first</h3>
+            <p className="mt-2 text-base text-muted-ink">
               Every app keeps a Live and a Practice login. One switch moves the website and your glasses
               together.
             </p>
@@ -58,13 +56,13 @@ export function Safety() {
         </article>
         <article className="panel flex flex-col overflow-hidden">
           <div className="p-7">
-            <h3 className="text-card-heading text-headline">Nothing moves without your tap</h3>
-            <p className="mt-2 text-base text-caption">
+            <h3 className="text-card-heading text-ink">Nothing moves without your tap</h3>
+            <p className="mt-2 text-base text-muted-ink">
               Every trade shows a read-back on the lens first: what, how much, where. Tap to send, double-tap
               to cancel.
             </p>
           </div>
-          <div className="force-dark mt-auto px-6 py-8 [background:var(--soba-stage)]">
+          <div className="mt-auto px-6 py-8 [background:var(--soba-stage)]">
             <ReadBackFragment />
           </div>
         </article>
@@ -82,12 +80,12 @@ function KeyReceipt() {
     { label: 'Transfer between accounts', ok: false },
   ]
   return (
-    <div className="w-full max-w-[380px] rounded-[16px] bg-panel p-5 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_8px_24px_-12px_rgb(0_0_0/0.18)]">
+    <div className="w-full max-w-[380px] rounded-[16px] bg-surface p-5 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_8px_24px_-12px_rgb(0_0_0/0.18)]">
       <div className="flex items-center gap-3">
         <Image src={VENUE_LOGOS.bybit} alt="" className="size-8 rounded-[8px]" width={32} height={32} />
         <div>
-          <p className="text-[15px] font-semibold text-headline">Bybit checked this key</p>
-          <p className="text-[13px] text-caption">Locked to Sōba’s server address</p>
+          <p className="text-[15px] font-semibold text-ink">Bybit checked this key</p>
+          <p className="text-[13px] text-muted-ink">Locked to Sōba’s server address</p>
         </div>
       </div>
       <ul className="mt-4 flex flex-col gap-2.5">
@@ -98,7 +96,7 @@ function KeyReceipt() {
             >
               {row.ok ? <Check className="size-3" aria-hidden /> : <X className="size-3" aria-hidden />}
             </span>
-            <span className={row.ok ? 'text-headline' : 'text-caption'}>{row.label}</span>
+            <span className={row.ok ? 'text-ink' : 'text-muted-ink'}>{row.label}</span>
             <span className="sr-only">{row.ok ? 'allowed' : 'not allowed'}</span>
           </li>
         ))}
@@ -122,50 +120,19 @@ function ModeSwitchFragment() {
         value={mode}
         onChange={setMode}
       />
-      <p className="text-[13px] text-caption">
+      <p className="text-[13px] text-muted-ink">
         {mode === 'live' ? 'Your real accounts' : 'Each app’s practice account: practice money, no risk'}
       </p>
     </div>
   )
 }
 
-/** The read-back for closing half of the demo account's largest position, from the lens formatter. */
+/** The read-back the glasses show for closing a quarter of the demo's riskiest holding, in dollars. */
 function ReadBackFragment() {
-  const { portfolio } = useDemoFeed()
-  const top = portfolio?.connections
-    .flatMap((c) => c.positions)
-    .sort((a, b) => Math.abs(b.size * b.markPrice) - Math.abs(a.size * a.markPrice))[0]
-  const view = top ? confirmView(cardFor(top), closeHalf(top), { now: top.asOf, connected: true }) : null
+  const view = useLiveReadBack()
   return (
     <div className="w-full">
       <Lens view={view} empty={['Loading the live demo…']} />
     </div>
   )
-}
-
-function closeHalf(p: Position): Card['actions'][number] {
-  return {
-    id: 'close-50',
-    label: 'Close 50%',
-    confirm: [
-      { text: `Close 50% of ${p.symbol} ${p.side} ${p.leverage}x`, tone: 'bright' },
-      {
-        text: `${formatQty(p.size / 2)} ${p.symbol} at market, ~${formatUsdPrice(p.markPrice)}`,
-        tone: 'normal',
-      },
-      { text: `Hyperliquid ${GLYPH.dot} Live`, tone: 'dim' },
-    ],
-  }
-}
-
-function cardFor(p: Position): Card {
-  return {
-    id: 'pos',
-    kind: 'position',
-    title: 'Hyperliquid',
-    mode: p.mode,
-    asOf: p.asOf,
-    body: [],
-    actions: [closeHalf(p)],
-  }
 }

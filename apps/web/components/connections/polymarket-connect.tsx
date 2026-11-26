@@ -8,10 +8,13 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useAccount } from 'wagmi'
 import { SafetyReceipt } from '@/components/connections/connect-panel'
+import { ConnectedWallet } from '@/components/connections/connected-wallet'
 import { openWallet } from '@/components/providers/wallet-provider'
-import { buttonClasses, CommandButton } from '@/components/ui/command-button'
+import { Button, buttonClasses } from '@/components/ui/button'
+import { InlineAlert } from '@/components/ui/inline-alert'
 import { Input } from '@/components/ui/input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError, api } from '@/lib/api'
 import { ROUTES } from '@/lib/routes'
 import { cn } from '@/lib/utils'
@@ -106,7 +109,7 @@ export function PolymarketConnect({ onDone, presetMode }: { onDone: () => void; 
   if (saved && found) {
     return (
       <SafetyReceipt
-        title={`Polymarket ${mode === 'test' ? 'Practice' : 'Live'} connected`}
+        title={`Polymarket ${mode === 'test' ? 'Testnet' : 'Mainnet'} connected`}
         accountRef={`Account ${shortAddress(found.account)}`}
         report={[
           {
@@ -130,7 +133,7 @@ export function PolymarketConnect({ onDone, presetMode }: { onDone: () => void; 
         ]}
         actions={
           <>
-            <CommandButton onClick={onDone}>Done</CommandButton>
+            <Button onClick={onDone}>Done</Button>
             <Link href={ROUTES.app} className={buttonClasses('secondary')}>
               See it on Home
             </Link>
@@ -149,12 +152,12 @@ export function PolymarketConnect({ onDone, presetMode }: { onDone: () => void; 
             value={mode}
             onChange={(next) => setMode(next as Mode)}
             options={[
-              { value: 'live', label: 'Live' },
-              { value: 'test', label: `Practice · ${venue.test.label}` },
+              { value: 'live', label: 'Mainnet' },
+              { value: 'test', label: `Testnet · ${venue.test.label}` },
             ]}
           />
         )}
-        <p className="text-[14px] text-caption">
+        <p className="text-md text-muted-ink">
           {mode === 'test'
             ? venue.test.note
             : 'Your real Polymarket account. Read-only now; turn on trading later.'}
@@ -163,27 +166,21 @@ export function PolymarketConnect({ onDone, presetMode }: { onDone: () => void; 
 
       <section className="flex flex-col gap-4">
         <div>
-          <p className="text-[17px] tracking-[-0.02em] text-headline">Your Polymarket account</p>
-          <p className="mt-1 text-[14px] text-caption">
+          <p className="text-lg tracking-[-0.02em] text-ink">Your Polymarket account</p>
+          <p className="mt-1 text-md text-muted-ink">
             Connect the wallet you use on Polymarket. Signed up with email? Paste the address from your
             Polymarket profile instead.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {isConnected && walletAddress ? (
-            <button
-              type="button"
-              onClick={() => void openWallet()}
-              className="font-mono text-[13px] text-body underline-offset-4 hover:underline"
-            >
-              Wallet {shortAddress(walletAddress)}
-            </button>
+            <ConnectedWallet address={walletAddress} />
           ) : (
-            <CommandButton variant="secondary" size="sm" onClick={() => void openWallet()}>
+            <Button variant="secondary" size="sm" onClick={() => void openWallet()}>
               Connect wallet
-            </CommandButton>
+            </Button>
           )}
-          <span className="text-[13px] text-dim">or</span>
+          <span className="text-sm text-muted-ink">or</span>
         </div>
         <form
           className="flex gap-2"
@@ -200,29 +197,31 @@ export function PolymarketConnect({ onDone, presetMode }: { onDone: () => void; 
             spellCheck={false}
             autoComplete="off"
             aria-label="Polymarket address"
-            className="font-mono text-[14px]"
+            className="font-mono text-md"
           />
-          <CommandButton type="button" variant="secondary" size="sm" onClick={() => void paste()}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => void paste()}>
             <ClipboardPaste aria-hidden className="size-4" /> Paste
-          </CommandButton>
+          </Button>
         </form>
       </section>
 
       {busy === 'lookup' && (
         <div role="status" className="flex flex-col gap-2">
-          <div className="h-5 w-40 animate-pulse rounded-[10px] bg-control" />
-          <div className="h-16 animate-pulse rounded-[10px] bg-control" />
+          <Skeleton className="h-5 w-40 rounded-sm" />
+          <Skeleton className="h-16 rounded-sm" />
         </div>
       )}
 
       {found && (
         <section aria-label="What Sōba found" className="flex flex-col gap-4">
-          <div className="divide-y divide-edge overflow-hidden rounded-[14px] border border-edge">
+          <div className="divide-y divide-hairline overflow-hidden rounded-md border border-hairline">
             <div className="flex items-baseline justify-between gap-4 px-4 py-3">
-              <p className="text-[13px] font-medium text-caption">Account</p>
-              <p className="font-mono text-[13px] text-headline">
+              <p className="text-sm font-medium text-muted-ink">Account</p>
+              <p className="font-mono text-sm text-ink">
                 {shortAddress(found.account)}
-                {found.source === 'proxy' && <span className="ml-2 text-dim">your Polymarket wallet</span>}
+                {found.source === 'proxy' && (
+                  <span className="ml-2 text-muted-ink">your Polymarket wallet</span>
+                )}
               </p>
             </div>
             <div className="grid grid-cols-3">
@@ -233,10 +232,10 @@ export function PolymarketConnect({ onDone, presetMode }: { onDone: () => void; 
               ].map(([label, value], i) => (
                 <div
                   key={label}
-                  className={cn('flex flex-col gap-1 px-4 py-3', i < 2 && 'border-r border-edge')}
+                  className={cn('flex flex-col gap-1 px-4 py-3', i < 2 && 'border-r border-hairline')}
                 >
-                  <p className="text-[13px] font-medium text-caption">{label}</p>
-                  <p className="text-[20px] leading-none text-headline tabular-nums">{value}</p>
+                  <p className="text-sm font-medium text-muted-ink">{label}</p>
+                  <p className="text-xl leading-none text-ink tabular-nums">{value}</p>
                 </div>
               ))}
             </div>
@@ -245,29 +244,25 @@ export function PolymarketConnect({ onDone, presetMode }: { onDone: () => void; 
                 key={`${t.title}-${t.outcome}`}
                 className="flex items-baseline justify-between gap-4 px-4 py-3"
               >
-                <p className="min-w-0 truncate text-[14px] text-body">{t.title}</p>
-                <p className="shrink-0 font-mono text-[13px] text-headline">
+                <p className="min-w-0 truncate text-md text-body">{t.title}</p>
+                <p className="shrink-0 font-mono text-sm text-ink">
                   {t.outcome} {formatCents(t.price)}
                 </p>
               </div>
             ))}
           </div>
           {found.holdings === 0 && (
-            <p className="text-[14px] text-caption">
+            <p className="text-md text-muted-ink">
               No open bets on this address. If you trade with a different wallet, use that one.
             </p>
           )}
-          <CommandButton className="w-full" disabled={busy !== null || !address} onClick={() => void save()}>
+          <Button className="w-full" disabled={busy !== null || !address} onClick={() => void save()}>
             {busy === 'save' ? 'Saving…' : 'Connect Polymarket'}
-          </CommandButton>
+          </Button>
         </section>
       )}
 
-      {error && (
-        <p role="alert" className="border border-down/40 bg-down/5 px-4 py-3 text-[15px] text-down">
-          {error}
-        </p>
-      )}
+      {error && <InlineAlert tone="error">{error}</InlineAlert>}
     </div>
   )
 }

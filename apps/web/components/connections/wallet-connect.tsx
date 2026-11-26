@@ -7,7 +7,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { renderSVG } from 'uqr'
 import { SafetyReceipt } from '@/components/connections/connect-panel'
-import { buttonClasses, CommandButton } from '@/components/ui/command-button'
+import { Button, buttonClasses } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { api, type ConnectionDto, friendlyError } from '@/lib/api'
@@ -119,7 +119,7 @@ export function WalletConnect({
     const chains = c && Array.isArray(c.meta.chains) ? c.meta.chains.length : null
     return (
       <SafetyReceipt
-        title={`${info.name} ${mode === 'test' ? 'Practice' : 'Live'} connected`}
+        title={`${info.name} ${mode === 'test' ? info.test.label : 'Mainnet'} connected`}
         accountRef={address ? `Wallet ${shortAddress(address)}` : undefined}
         report={[
           {
@@ -146,7 +146,7 @@ export function WalletConnect({
         ]}
         actions={
           <>
-            <CommandButton onClick={onDone}>Add contacts</CommandButton>
+            <Button onClick={onDone}>Add contacts</Button>
             <Link href={ROUTES.app} className={buttonClasses('secondary')}>
               See it on Home
             </Link>
@@ -165,21 +165,21 @@ export function WalletConnect({
             value={mode}
             onChange={(next) => setMode(next as Mode)}
             options={[
-              { value: 'test', label: `Practice · ${info.test.label}` },
-              { value: 'live', label: 'Live' },
+              { value: 'test', label: info.test.label },
+              { value: 'live', label: 'Mainnet' },
             ]}
           />
         )}
-        <p className="text-[14px] text-caption">
+        <p className="text-md text-muted-ink">
           {mode === 'test'
             ? venue === 'gram'
-              ? 'Practice uses TON testnet: switch your wallet to testnet first.'
-              : 'Practice uses test networks (Sepolia, Base Sepolia and others). Your wallet must allow them.'
+              ? 'Switch your wallet to TON testnet first.'
+              : 'Testnet uses Sepolia, Base Sepolia and others. Your wallet must allow them.'
             : 'Your real wallet. Every send needs your approval in the wallet app.'}
         </p>
         {mode === 'test' && venue === 'gram' && (
-          <details className="group text-[13px] text-caption">
-            <summary className="touch-target w-fit cursor-pointer list-none font-medium hover:text-headline">
+          <details className="group text-sm text-muted-ink">
+            <summary className="touch-target w-fit cursor-pointer list-none font-medium hover:text-ink">
               How?
             </summary>
             <p className="mt-2">
@@ -192,7 +192,7 @@ export function WalletConnect({
 
       {venue === 'gram' && state.k !== 'waiting' && (
         <div className="flex flex-col gap-2">
-          <p className="text-[13px] font-medium text-caption">Wallet</p>
+          <p className="text-sm font-medium text-muted-ink">Wallet</p>
           <SegmentedControl
             label="TON wallet"
             value={app}
@@ -206,11 +206,11 @@ export function WalletConnect({
         <div className="flex flex-col gap-5">
           {!phone && (
             <div className="flex flex-col items-start gap-3">
-              <p className="text-[15px] text-body">Scan with your phone’s camera or {walletName}.</p>
+              <p className="text-base text-body">Scan with your phone’s camera or {walletName}.</p>
               <div
                 aria-label={`QR code to connect ${walletName}`}
                 role="img"
-                className="w-[220px] rounded-[16px] bg-white p-3 [&_svg]:h-auto [&_svg]:w-full"
+                className="w-[220px] rounded-lg bg-white p-3 [&_svg]:h-auto [&_svg]:w-full"
                 // biome-ignore lint/security/noDangerouslySetInnerHtml: uqr returns a self-contained SVG of the link Sōba made
                 dangerouslySetInnerHTML={{ __html: renderSVG(state.link, { border: 0 }) }}
               />
@@ -222,25 +222,25 @@ export function WalletConnect({
             </a>
             <CopyButton label="Copy link" text={state.link} size="sm" />
           </div>
-          <p role="status" className="flex items-center gap-2 text-[14px] text-caption">
+          <p role="status" className="flex items-center gap-2 text-md text-muted-ink">
             <Loader2 aria-hidden className="size-4 animate-spin" />
             Waiting for {walletName}. Approve the connection there.
           </p>
           <button
             type="button"
             onClick={() => setState({ k: 'idle' })}
-            className="touch-target w-fit text-[13px] text-caption hover:text-headline"
+            className="touch-target w-fit text-sm text-muted-ink hover:text-ink"
           >
             Start again
           </button>
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          <CommandButton onClick={() => void start()} disabled={state.k === 'starting'}>
+          <Button onClick={() => void start()} disabled={state.k === 'starting'}>
             {state.k === 'starting' ? 'Starting…' : `Connect ${walletName}`}
-          </CommandButton>
+          </Button>
           {state.k === 'failed' && (
-            <p role="alert" className="text-[14px] text-down">
+            <p role="alert" className="text-md text-down">
               {state.error}
             </p>
           )}

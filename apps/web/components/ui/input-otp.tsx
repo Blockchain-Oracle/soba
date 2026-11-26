@@ -41,7 +41,7 @@ function InputOTPSlot({
       data-slot="input-otp-slot"
       data-active={isActive}
       className={cn(
-        'relative flex size-12 items-center justify-center border border-rule bg-panel font-mono text-lg text-headline transition-all outline-none aria-invalid:border-down data-[active=true]:z-10 data-[active=true]:border-command data-[active=true]:ring-[3px] data-[active=true]:ring-command/20',
+        'relative flex size-12 items-center justify-center border border-rule bg-surface font-mono text-lg text-ink transition-all outline-none aria-invalid:border-down data-[active=true]:z-10 data-[active=true]:border-accent data-[active=true]:ring-[3px] data-[active=true]:ring-accent/20',
         className,
       )}
       {...props}

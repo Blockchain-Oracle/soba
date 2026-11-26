@@ -31,16 +31,17 @@ export function Switch({
       onClick={() => onChange(!checked)}
       className={cn(
         'touch-target relative inline-flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200',
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-command disabled:opacity-50',
-        checked ? 'bg-command' : 'bg-control shadow-[inset_0_0_0_1px_var(--soba-field)]',
+        'disabled:opacity-45',
+        checked ? 'bg-accent' : 'bg-control-hover ring-1 ring-rule ring-inset',
         className,
       )}
     >
       <span
         aria-hidden
         className={cn(
-          'size-5 rounded-full bg-panel shadow-[0_1px_3px_rgb(0_0_0/0.25)] transition-transform duration-200 motion-reduce:transition-none',
-          checked ? 'translate-x-4' : 'translate-x-0',
+          'size-5 rounded-full shadow-sm transition-transform duration-200 motion-reduce:transition-none',
+          // On: a dark knob on the pale mint track; off: a pale knob on the fog.
+          checked ? 'translate-x-4 bg-on-accent' : 'translate-x-0 bg-ink',
         )}
       />
     </button>

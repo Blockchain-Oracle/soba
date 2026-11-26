@@ -22,9 +22,9 @@ export function StatusPage({
         <Logo />
       </div>
       <div className="mx-auto flex w-full max-w-[560px] flex-1 flex-col items-center justify-center pb-24 text-center">
-        {code ? <p className="num font-mono text-sm text-dim">{code}</p> : null}
-        <h1 className="text-heading mt-3 text-headline">{title}</h1>
-        <p className="text-support mt-3 text-caption">{detail}</p>
+        {code ? <p className="num font-mono text-sm text-muted-ink">{code}</p> : null}
+        <h1 className="text-heading mt-3 text-ink">{title}</h1>
+        <p className="text-support mt-3 text-muted-ink">{detail}</p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-2">{children}</div>
       </div>
     </main>

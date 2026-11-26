@@ -6,6 +6,10 @@ import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing'
 import type { GlassView } from '@soba/core'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import { PHOSPHOR, useHudTexture } from '@/components/glasses/hud-texture'
+import { SCENE } from '@/components/glasses/scene-palette'
+
+export { PHOSPHOR }
 
 /**
  * A pair of smart glasses built in code (no model file): superellipse rims, a
@@ -21,10 +25,6 @@ const RIM_WIDTH = 0.1
 export const HUD_W = 1.62
 export const HUD_H = 0.81
 
-export const PHOSPHOR = '#7dffb4'
-const PHOSPHOR_DIM = '#3d9b6b'
-const PHOSPHOR_NORMAL = 'rgba(125,255,180,0.85)'
-
 function superellipse(a: number, b: number, n: number, segments = 96): THREE.Vector2[] {
   const points: THREE.Vector2[] = []
   for (let i = 0; i < segments; i++) {
@@ -36,70 +36,6 @@ function superellipse(a: number, b: number, n: number, segments = 96): THREE.Vec
     )
   }
   return points
-}
-
-/**
- * Draws a GlassView the way the G2 does: green light on black, 2:1. With no
- * view, the `empty` lines are drawn dim and centred (offline, waiting).
- */
-function useHudTexture(view: GlassView | null, empty: string[]) {
-  const canvas = useMemo(() => {
-    const c = document.createElement('canvas')
-    c.width = 1152
-    c.height = 576
-    return c
-  }, [])
-  const texture = useMemo(() => {
-    const t = new THREE.CanvasTexture(canvas)
-    t.colorSpace = THREE.SRGBColorSpace
-    t.anisotropy = 4
-    return t
-  }, [canvas])
-
-  const emptyKey = empty.join('\n')
-  useEffect(() => {
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-    const family = getComputedStyle(document.body).fontFamily || 'sans-serif'
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
-    ctx.textBaseline = 'top'
-    ctx.font = `400 50px ${family}`
-    const pad = 56
-    const line = 82
-    const draw = (
-      text: string,
-      x: number,
-      y: number,
-      color: string,
-      align: CanvasTextAlign = 'left',
-      glow = false,
-    ) => {
-      ctx.textAlign = align
-      ctx.fillStyle = color
-      ctx.shadowColor = glow ? PHOSPHOR : 'transparent'
-      ctx.shadowBlur = glow ? 9 : 0
-      ctx.fillText(text, x, y)
-    }
-    if (!view) {
-      const lines = emptyKey ? emptyKey.split('\n') : []
-      const top = canvas.height / 2 - (lines.length * line) / 2 + 12
-      lines.forEach((text, i) => {
-        draw(text, canvas.width / 2, top + i * line, PHOSPHOR_DIM, 'center')
-      })
-      texture.needsUpdate = true
-      return
-    }
-    draw(view.headerLeft, pad, pad, PHOSPHOR_DIM)
-    draw(view.headerRight, canvas.width - pad, pad, PHOSPHOR_DIM, 'right')
-    view.body.forEach((l, i) => {
-      const color = l.tone === 'dim' ? PHOSPHOR_DIM : l.tone === 'normal' ? PHOSPHOR_NORMAL : PHOSPHOR
-      draw(l.text, pad, pad + line * (1.35 + i), color, 'left', l.tone === 'bright')
-    })
-    draw(view.hint, pad, canvas.height - pad - 52, PHOSPHOR_DIM)
-    texture.needsUpdate = true
-  }, [view, emptyKey, canvas, texture])
-
-  return texture
 }
 
 export interface GlassesMaterials {
@@ -132,50 +68,9 @@ export function sweepGlint(
   if (uniform) uniform.value = k <= 1 ? THREE.MathUtils.lerp(GLINT_FROM, GLINT_TO, k) : 99
 }
 
-/** The materials, exposed so a scene can brighten the display or the seams (a keystroke, a link). */
-export function useGlassesMaterials(
-  view: GlassView | null,
-  empty: string[] = [],
-  /** No reflection map (phones): a less metallic frame that direct light can shape. */
-  lit = false,
-): GlassesMaterials {
-  const map = useHudTexture(view, empty)
-  const frame = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial(
-        lit
-          ? { color: '#22262a', metalness: 0.2, roughness: 0.42 }
-          : { color: '#16181a', metalness: 0.55, roughness: 0.32 },
-      ),
-    [lit],
-  )
-  const glass = useMemo(
-    () =>
-      // Standard, not physical: clearcoat compiles a much larger shader for a glint we draw ourselves.
-      new THREE.MeshStandardMaterial({
-        color: '#9fd8bd',
-        transparent: true,
-        opacity: 0.16,
-        roughness: 0.05,
-        metalness: 0.2,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      }),
-    [],
-  )
-  const hud = useMemo(
-    () =>
-      new THREE.MeshBasicMaterial({
-        map,
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        toneMapped: false,
-      }),
-    [map],
-  )
-  const seam = useMemo(() => new THREE.MeshBasicMaterial({ color: PHOSPHOR, toneMapped: false }), [])
-  const glint = useMemo(
+/** A band of light that sweeps across glass; move it with `sweepGlint`. Shared by every glass scene. */
+export function useGlintMaterial(): THREE.ShaderMaterial {
+  return useMemo(
     () =>
       new THREE.ShaderMaterial({
         uniforms: { uSweep: { value: 99 }, uStrength: { value: 0.13 } },
@@ -202,6 +97,52 @@ export function useGlassesMaterials(
       }),
     [],
   )
+}
+
+/** The materials, exposed so a scene can brighten the display or the seams (a keystroke, a link). */
+export function useGlassesMaterials(
+  view: GlassView | null,
+  empty: string[] = [],
+  /** No reflection map (phones): a less metallic frame that direct light can shape. */
+  lit = false,
+): GlassesMaterials {
+  const map = useHudTexture(view, empty)
+  const frame = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial(
+        lit
+          ? { color: SCENE.frameLit, metalness: 0.2, roughness: 0.42 }
+          : { color: SCENE.frameGloss, metalness: 0.55, roughness: 0.32 },
+      ),
+    [lit],
+  )
+  const glass = useMemo(
+    () =>
+      // Standard, not physical: clearcoat compiles a much larger shader for a glint we draw ourselves.
+      new THREE.MeshStandardMaterial({
+        color: SCENE.glass,
+        transparent: true,
+        opacity: 0.16,
+        roughness: 0.05,
+        metalness: 0.2,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    [],
+  )
+  const hud = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        map,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    [map],
+  )
+  const seam = useMemo(() => new THREE.MeshBasicMaterial({ color: PHOSPHOR, toneMapped: false }), [])
+  const glint = useGlintMaterial()
   return { frame, glass, hud, seam, glint }
 }
 
@@ -281,17 +222,23 @@ export function GlassesModel({ materials }: { materials: GlassesMaterials }) {
 export function StudioLights({ reflections = true }: { reflections?: boolean }) {
   return (
     <>
-      <color attach="background" args={['#000000']} />
+      <color attach="background" args={[SCENE.background]} />
       <ambientLight intensity={0.25} />
-      <directionalLight position={[4, 5, 6]} intensity={1.6} color="#ffffff" />
-      <pointLight position={[-4, 1.5, -3]} intensity={60} color="#34d59a" distance={14} />
-      <pointLight position={[5, -1, -2]} intensity={25} color="#7dffb4" distance={12} />
+      <directionalLight position={[4, 5, 6]} intensity={1.6} color={SCENE.keyLight} />
+      <pointLight position={[-4, 1.5, -3]} intensity={60} color={SCENE.rim} distance={14} />
+      <pointLight position={[5, -1, -2]} intensity={25} color={SCENE.phosphor} distance={12} />
       {/* Soft reflections on the frame; phones skip them (they render a cubemap on mount). */}
-      {!reflections && <hemisphereLight args={['#d8efe6', '#020403', 0.9]} />}
+      {!reflections && <hemisphereLight args={[SCENE.sky, SCENE.ground, 0.9]} />}
       {reflections && (
         <Environment resolution={128}>
           <Lightformer form="rect" intensity={2.5} position={[0, 4, 4]} scale={[8, 1.2, 1]} />
-          <Lightformer form="rect" intensity={1.2} color="#34d59a" position={[-6, 0, -2]} scale={[1, 6, 1]} />
+          <Lightformer
+            form="rect"
+            intensity={1.2}
+            color={SCENE.rim}
+            position={[-6, 0, -2]}
+            scale={[1, 6, 1]}
+          />
           <Lightformer form="rect" intensity={0.8} position={[6, 1, 2]} scale={[1, 4, 1]} />
         </Environment>
       )}

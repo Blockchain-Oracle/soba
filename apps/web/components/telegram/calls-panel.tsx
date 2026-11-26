@@ -1,9 +1,11 @@
 'use client'
 
 import { type CallDto, modeTagFor, VENUES, type VenueId } from '@soba/core'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, Forward } from 'lucide-react'
 import { useState } from 'react'
-import { CommandButton } from '@/components/ui/command-button'
+import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Loading, Skeleton } from '@/components/ui/skeleton'
 import { ago, coinPrice } from '@/lib/format'
 import { useCalls, useIgnoreCall } from '@/lib/queries'
 import { cn } from '@/lib/utils'
@@ -17,7 +19,7 @@ function CoinThumb({ symbol }: { symbol: string }) {
     return (
       <span
         aria-hidden
-        className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-control text-[13px] font-bold text-caption"
+        className="grid size-9 shrink-0 place-items-center rounded-sm bg-control text-sm font-bold text-muted-ink"
       >
         {symbol.slice(0, 1)}
       </span>
@@ -32,7 +34,7 @@ function CoinThumb({ symbol }: { symbol: string }) {
       height={36}
       loading="lazy"
       onError={() => setBroken(true)}
-      className="size-9 shrink-0 rounded-[10px] bg-control object-cover"
+      className="size-9 shrink-0 rounded-sm bg-control object-cover"
     />
   )
 }
@@ -95,24 +97,23 @@ export function CallsPanel({ bot }: { bot: string | null }) {
   const list = calls.data?.calls ?? []
 
   return (
-    <section aria-labelledby="calls" className="panel p-5 sm:p-6">
-      <h2 id="calls" className="text-[16px] font-bold text-headline">
+    <section aria-labelledby="calls" className="rounded-lg bg-surface shadow-sm p-5 sm:p-6">
+      <h2 id="calls" className="text-lg font-bold text-ink">
         Calls
       </h2>
       {calls.isPending ? (
-        <div className="mt-4 flex flex-col gap-3" role="status" aria-label="Loading calls">
+        <Loading label="Loading calls" className="mt-4 flex flex-col gap-3">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-16 animate-pulse rounded-[12px] bg-control" />
+            <Skeleton key={i} className="h-16 rounded-md" />
           ))}
-        </div>
+        </Loading>
       ) : list.length === 0 ? (
-        <div className="mt-4 rounded-[14px] bg-control px-4 py-5 text-[14px] text-caption">
-          <p className="font-medium text-headline">No calls yet</p>
-          <p className="mt-1">
-            Forward a trading call to {bot ? `@${bot}` : 'the bot'} in Telegram. It shows up here and on your
-            glasses within seconds.
-          </p>
-        </div>
+        <EmptyState
+          icon={Forward}
+          compact
+          title="No calls yet"
+          body={`Forward a trading call to ${bot ? `@${bot}` : 'the bot'} in Telegram. It shows up here and on your glasses within seconds.`}
+        />
       ) : (
         <ul className="mt-2 divide-y divide-rule">
           {list.map((call) => {
@@ -124,18 +125,18 @@ export function CallsPanel({ bot }: { bot: string | null }) {
                 <div className="flex items-start gap-3">
                   <CoinThumb symbol={t.symbol} />
                   <div className="min-w-0 flex-1">
-                    <p className="text-[15px] font-semibold text-headline">
+                    <p className="text-base font-semibold text-ink">
                       {t.symbol} <span className={t.side === 'long' ? 'text-up' : 'text-down'}>{t.side}</span>
                       {t.leverage ? ` ${t.leverage}x` : ''}
                     </p>
-                    <p className="num truncate text-[13px] text-caption">{ticketLine(call)}</p>
-                    <p className="text-[12px] text-dim">
+                    <p className="num truncate text-sm text-muted-ink">{ticketLine(call)}</p>
+                    <p className="text-xs text-muted-ink">
                       {call.source.url ? (
                         <a
                           href={call.source.url}
                           target="_blank"
                           rel="noreferrer"
-                          className="touch-target inline-flex items-center gap-1 hover:text-headline"
+                          className="touch-target inline-flex items-center gap-1 hover:text-ink"
                         >
                           {call.source.title} <ExternalLink aria-hidden className="size-3" />
                           <span className="sr-only">(opens in a new tab)</span>
@@ -151,10 +152,10 @@ export function CallsPanel({ bot }: { bot: string | null }) {
                 <div className="flex flex-wrap items-center gap-2 sm:pl-12">
                   <span
                     className={cn(
-                      'inline-flex h-7 items-center rounded-[8px] px-2.5 text-[12px] font-medium',
-                      status.tone === 'action' && 'bg-soft text-command',
-                      status.tone === 'neutral' && 'bg-control text-headline',
-                      status.tone === 'muted' && 'bg-control text-caption',
+                      'inline-flex h-7 items-center rounded-sm px-2.5 text-xs font-medium',
+                      status.tone === 'action' && 'bg-accent-soft text-accent-ink',
+                      status.tone === 'neutral' && 'bg-control text-ink',
+                      status.tone === 'muted' && 'bg-control text-muted-ink',
                     )}
                   >
                     {status.text}
@@ -162,25 +163,25 @@ export function CallsPanel({ bot }: { bot: string | null }) {
                   {outcome && (
                     <span
                       className={cn(
-                        'inline-flex h-7 items-center rounded-[8px] px-2.5 text-[12px] font-medium',
+                        'inline-flex h-7 items-center rounded-sm px-2.5 text-xs font-medium',
                         outcome.tone === 'up' && 'bg-up-soft text-up',
                         outcome.tone === 'down' && 'bg-down-soft text-down',
-                        outcome.tone === 'muted' && 'bg-control text-caption',
+                        outcome.tone === 'muted' && 'bg-control text-muted-ink',
                       )}
                     >
                       {outcome.text}
                     </span>
                   )}
                   {call.status === 'armed' && (
-                    <CommandButton
+                    <Button
                       size="sm"
                       variant="ghost"
                       onClick={() => ignore.mutate(call.id)}
                       disabled={ignore.isPending}
-                      className="ml-auto h-7 px-2.5 text-caption"
+                      className="ml-auto h-7 px-2.5 text-muted-ink"
                     >
                       Ignore<span className="sr-only"> the {t.symbol} call</span>
-                    </CommandButton>
+                    </Button>
                   )}
                 </div>
               </li>
@@ -198,17 +199,17 @@ export function Scorecards() {
   const cards = calls.data?.scorecards ?? []
   if (calls.isPending || cards.length === 0) return null
   return (
-    <section aria-labelledby="scorecards" className="panel p-5 sm:p-6">
-      <h2 id="scorecards" className="text-[16px] font-bold text-headline">
+    <section aria-labelledby="scorecards" className="rounded-lg bg-surface shadow-sm p-5 sm:p-6">
+      <h2 id="scorecards" className="text-lg font-bold text-ink">
         Callers
       </h2>
-      <p className="text-support mt-1 text-caption">
+      <p className="text-support mt-1 text-muted-ink">
         From the calls you got: did the price reach the first target before the stop?
       </p>
       <div className="mt-3 overflow-x-auto">
-        <table className="w-full min-w-[420px] text-left text-[14px]">
+        <table className="w-full min-w-[420px] text-left text-md">
           <thead>
-            <tr className="text-[12px] text-caption">
+            <tr className="text-xs text-muted-ink">
               <th scope="col" className="py-2 pr-3 font-medium">
                 Caller
               </th>
@@ -229,7 +230,7 @@ export function Scorecards() {
           <tbody className="divide-y divide-rule">
             {cards.map((card) => (
               <tr key={card.sourceId}>
-                <th scope="row" className="max-w-[200px] truncate py-2.5 pr-3 font-medium text-headline">
+                <th scope="row" className="max-w-[200px] truncate py-2.5 pr-3 font-medium text-ink">
                   {card.url ? (
                     <a href={card.url} target="_blank" rel="noreferrer" className="hover:underline">
                       {card.title}
@@ -242,9 +243,9 @@ export function Scorecards() {
                 <td className="num px-2 py-2.5 text-right text-body">{card.calls}</td>
                 <td className="num px-2 py-2.5 text-right text-up">{card.hits}</td>
                 <td className="num px-2 py-2.5 text-right text-down">{card.stops}</td>
-                <td className="num py-2.5 pl-2 text-right font-semibold text-headline">
+                <td className="num py-2.5 pl-2 text-right font-semibold text-ink">
                   {card.hitRate === null ? (
-                    <span className="font-normal text-caption">
+                    <span className="font-normal text-muted-ink">
                       {card.open ? `${card.open} playing out` : '—'}
                     </span>
                   ) : (

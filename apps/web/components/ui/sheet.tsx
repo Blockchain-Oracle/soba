@@ -50,7 +50,7 @@ function SheetContent({
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          'fixed z-50 flex flex-col gap-4 bg-background shadow-lg transition ease-in-out data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:duration-500',
+          'fixed z-50 flex flex-col gap-4 border-hairline bg-background shadow-lg transition ease-in-out data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:duration-500',
           side === 'right' &&
             'inset-y-0 right-0 h-full w-3/4 border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-sm',
           side === 'left' &&
@@ -65,7 +65,7 @@ function SheetContent({
       >
         {children}
         {showCloseButton && (
-          <SheetPrimitive.Close className="absolute top-3 right-3 z-20 inline-flex size-11 items-center justify-center rounded-[12px] text-caption transition-colors hover:bg-control hover:text-headline disabled:pointer-events-none">
+          <SheetPrimitive.Close className="absolute top-3 right-3 z-20 inline-flex size-11 items-center justify-center rounded-md text-muted-ink transition-colors hover:bg-control hover:text-ink disabled:pointer-events-none">
             <XIcon className="size-5" aria-hidden />
             <span className="sr-only">Close</span>
           </SheetPrimitive.Close>

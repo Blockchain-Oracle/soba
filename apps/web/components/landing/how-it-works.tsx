@@ -1,11 +1,10 @@
 'use client'
 
-import { cardView } from '@soba/glass-format'
 import { Check, X } from 'lucide-react'
 import Image from 'next/image'
 import { Lens } from '@/components/lens/lens'
 import { VENUE_LOGOS } from '@/lib/venues'
-import { useDemoFeed } from './demo-feed'
+import { useLiveHome } from './live-screens'
 
 /**
  * Three process cards (Kraken recipe): a short title and line on top, and an
@@ -18,7 +17,7 @@ export function HowItWorks() {
       aria-labelledby="how-title"
       className="mx-auto max-w-[1284px] scroll-mt-24 px-4 pt-24 sm:pt-28"
     >
-      <h2 id="how-title" className="text-heading mx-auto max-w-[828px] text-center text-headline">
+      <h2 id="how-title" className="text-heading mx-auto max-w-[828px] text-center text-ink">
         Set it up once, then just glance
       </h2>
       <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
@@ -49,8 +48,8 @@ function Step({ title, body, children }: { title: string; body: string; children
   return (
     <article className="panel flex flex-col overflow-hidden">
       <div className="px-6 pt-6 sm:px-7 sm:pt-7">
-        <h3 className="text-step text-headline">{title}</h3>
-        <p className="mt-2 text-base text-caption">{body}</p>
+        <h3 className="text-step text-ink">{title}</h3>
+        <p className="mt-2 text-base text-muted-ink">{body}</p>
       </div>
       <div className="mt-6 flex flex-1 items-end">{children}</div>
     </article>
@@ -70,23 +69,23 @@ function ConnectFragment() {
         {apps.map((app) => (
           <li key={app.id} className="flex items-center gap-3 rounded-[12px] bg-raised px-3 py-2.5">
             <Image src={VENUE_LOGOS[app.id]} alt="" className="size-7 rounded-[8px]" width={28} height={28} />
-            <span className="flex-1 text-[15px] font-medium text-headline">{app.name}</span>
-            <span className="rounded-[8px] bg-soft px-2 py-0.5 text-[12px] font-medium text-command">
+            <span className="flex-1 text-[15px] font-medium text-ink">{app.name}</span>
+            <span className="rounded-[8px] bg-accent-soft px-2 py-0.5 text-[12px] font-medium text-accent-ink">
               {app.state}
             </span>
           </li>
         ))}
       </ul>
-      <div className="mt-3 rounded-[12px] border border-edge p-3 text-[13px]">
-        <p className="text-caption">Bybit says this key can:</p>
+      <div className="mt-3 rounded-[12px] border border-hairline p-3 text-[13px]">
+        <p className="text-muted-ink">Bybit says this key can:</p>
         <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
-          <span className="flex items-center gap-1 text-headline">
+          <span className="flex items-center gap-1 text-ink">
             <Check className="size-3.5 text-up" aria-hidden /> Read
           </span>
-          <span className="flex items-center gap-1 text-headline">
+          <span className="flex items-center gap-1 text-ink">
             <Check className="size-3.5 text-up" aria-hidden /> Trade
           </span>
-          <span className="flex items-center gap-1 text-caption line-through decoration-down/60">
+          <span className="flex items-center gap-1 text-muted-ink line-through decoration-down/60">
             <X className="size-3.5 text-down" aria-hidden />
             <span className="sr-only">Cannot </span>Withdraw
           </span>
@@ -103,7 +102,7 @@ function CodeFragment() {
     <div className="w-full px-6 pb-6 sm:px-7 sm:pb-7">
       <div
         aria-hidden
-        className="force-dark rounded-[14px] px-4 py-3 font-mono text-[15px] text-lens [background:var(--soba-stage)]"
+        className="rounded-[14px] px-4 py-3 font-mono text-[15px] text-lens [background:var(--soba-stage)]"
       >
         <span className="text-lens/60">Link at usesoba.xyz</span>
         <br />
@@ -115,27 +114,22 @@ function CodeFragment() {
           <span
             // biome-ignore lint/suspicious/noArrayIndexKey: fixed positions in a code
             key={i}
-            className={`num flex h-11 flex-1 items-center justify-center rounded-[10px] bg-raised font-mono text-[17px] font-semibold text-headline ${i === 3 ? 'mr-2' : ''}`}
+            className={`num flex h-11 flex-1 items-center justify-center rounded-[10px] bg-raised font-mono text-[17px] font-semibold text-ink ${i === 3 ? 'mr-2' : ''}`}
           >
             {ch}
           </span>
         ))}
       </div>
-      <p className="mt-3 flex items-center gap-1.5 text-[13px] font-medium text-command">
+      <p className="mt-3 flex items-center gap-1.5 text-[13px] font-medium text-accent-ink">
         <Check className="size-4" aria-hidden /> Linked to your account
       </p>
     </div>
   )
 }
 
-/** A live position card from the demo deck, exactly as the glasses draw it. */
+/** Home from the live demo, exactly as the glasses draw it: every holding, riskiest first. */
 function GlanceFragment() {
-  const { cards } = useDemoFeed()
-  const index = cards.findIndex((c) => c.kind === 'position')
-  const card = cards[index]
-  const view = card
-    ? cardView(card, { now: card.asOf ?? 0, connected: true }, `${index + 1}/${cards.length}`)
-    : null
+  const view = useLiveHome()
   return (
     <div className="w-full px-6 pb-6 sm:px-7 sm:pb-7">
       <Lens view={view} empty={['Loading the live demo…']} />

@@ -7,6 +7,7 @@ WORKDIR /repo
 FROM base AS deps
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/web/package.json apps/web/
+COPY packages/brand/package.json packages/brand/
 COPY packages/core/package.json packages/core/
 COPY packages/glass-format/package.json packages/glass-format/
 RUN pnpm install --frozen-lockfile --filter @soba/web...
@@ -17,7 +18,12 @@ COPY packages ./packages
 COPY apps/web ./apps/web
 # NEXT_PUBLIC_* values are baked in at build time; pass them as Coolify build args.
 ARG NEXT_PUBLIC_API_ORIGIN
-ENV NEXT_PUBLIC_API_ORIGIN=$NEXT_PUBLIC_API_ORIGIN
+ARG NEXT_PUBLIC_SITE_ORIGIN
+ARG NEXT_PUBLIC_REOWN_PROJECT_ID
+ENV NEXT_PUBLIC_API_ORIGIN=$NEXT_PUBLIC_API_ORIGIN \
+    NEXT_PUBLIC_SITE_ORIGIN=$NEXT_PUBLIC_SITE_ORIGIN \
+    NEXT_PUBLIC_REOWN_PROJECT_ID=$NEXT_PUBLIC_REOWN_PROJECT_ID
+RUN test -n "$NEXT_PUBLIC_SITE_ORIGIN" && test -n "$NEXT_PUBLIC_API_ORIGIN"
 RUN pnpm --filter @soba/web build
 
 FROM node:24-alpine AS runner

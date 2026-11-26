@@ -2,15 +2,45 @@
 
 import { PRESET_CHOICES, type Presets } from '@soba/core'
 import { useState } from 'react'
-import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Card, CardHeader } from '@/components/ui/card'
+import { type Choice, ChoiceMenu, MultiChoiceMenu } from '@/components/ui/choice-menu'
+import { InlineAlert } from '@/components/ui/inline-alert'
+import { Loading, Skeleton } from '@/components/ui/skeleton'
 import { friendlyError } from '@/lib/api'
 import { useAlertPrefs, useSaveGlassesSettings } from '@/lib/queries'
-import { cn } from '@/lib/utils'
+
+const usd = (list: readonly number[]): Choice[] => list.map((n) => ({ value: String(n), label: `$${n}` }))
+const pct = (list: readonly number[]): Choice[] => list.map((n) => ({ value: String(n), label: `${n}%` }))
+const times = (list: readonly number[]): Choice[] => list.map((n) => ({ value: String(n), label: `${n}x` }))
+
+/** One preset, one line: what it is, and its value in a menu. */
+type SingleKey = Exclude<keyof Presets, 'closePercents'>
+const ROWS: { key: SingleKey; title: string; options: Choice[] }[] = [
+  { key: 'openMarginUsd', title: 'Open a position with', options: usd(PRESET_CHOICES.openMarginUsd) },
+  { key: 'openLeverage', title: 'Open at leverage', options: times(PRESET_CHOICES.openLeverage) },
+  { key: 'stopDistancePct', title: 'Stop distance', options: pct(PRESET_CHOICES.stopDistancePct) },
+  { key: 'targetDistancePct', title: 'Target distance', options: pct(PRESET_CHOICES.targetDistancePct) },
+  { key: 'marginStepUsd', title: 'Add or remove margin', options: usd(PRESET_CHOICES.marginStepUsd) },
+  { key: 'swapUsd', title: 'Swap or move money', options: usd(PRESET_CHOICES.swapUsd) },
+  { key: 'buyMoreUsd', title: 'Buy more of a bet', options: usd(PRESET_CHOICES.buyMoreUsd) },
+  { key: 'copyMarginUsd', title: 'Copy a Telegram call with', options: usd(PRESET_CHOICES.copyMarginUsd) },
+  {
+    key: 'copyMaxLeverage',
+    title: 'Most leverage on a copy',
+    options: times(PRESET_CHOICES.copyMaxLeverage),
+  },
+]
+
+const CLOSE: Choice[] = PRESET_CHOICES.closePercents.map((n) => ({
+  value: String(n),
+  label: n === 100 ? 'All' : `${n}%`,
+}))
 
 /**
- * The sizes the glasses offer on a tap (no typing on the lens): which closes,
- * how much margin, how far a stop, how much more of a bet. Saved as you pick;
- * cards on the lens change at once.
+ * What a tap on the glasses does (there's no typing on the lens): the sizes
+ * each action offers. One line each,
+ * saved as you pick; the lens changes at once, and every action is read back
+ * before it's sent.
  */
 export function ActionSizes() {
   const prefs = useAlertPrefs()
@@ -20,142 +50,64 @@ export function ActionSizes() {
 
   if (!settings) {
     return (
-      <section aria-label="Action sizes" className="panel p-5 sm:p-6" role="status">
-        <div className="h-48 animate-pulse rounded-[12px] bg-control" />
-      </section>
+      <Card>
+        <Loading label="Loading your settings" className="flex flex-col gap-2">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <Skeleton key={i} className="h-9" />
+          ))}
+        </Loading>
+      </Card>
     )
   }
   const presets = settings.presets
-  const set = (patch: Partial<Presets>) => {
+  const commit = (next: typeof settings) => {
     setError(null)
-    save.mutate(
-      { ...settings, presets: { ...presets, ...patch } },
-      { onError: (err) => setError(friendlyError(err, 'Couldn’t save that. Try again.')) },
-    )
+    save.mutate(next, { onError: (err) => setError(friendlyError(err, 'Couldn’t save that. Try again.')) })
   }
-  const toggleClose = (percent: number) => {
-    const on = presets.closePercents.includes(percent)
-    const next = on ? presets.closePercents.filter((p) => p !== percent) : [...presets.closePercents, percent]
-    if (next.length === 0 || next.length > PRESET_CHOICES.maxClose) return
-    set({ closePercents: [...next].sort((a, b) => a - b) })
-  }
-  const closeFull = presets.closePercents.length >= PRESET_CHOICES.maxClose
-  const closeLabels = presets.closePercents.map((p) => (p === 100 ? 'Close all' : `Close ${p}%`))
+  const set = (patch: Partial<Presets>) => commit({ ...settings, presets: { ...presets, ...patch } })
 
+  const row = 'flex min-h-12 items-center gap-3 py-1.5'
   return (
-    <section aria-labelledby="sizes" className="panel p-5 sm:p-6">
-      <h2 id="sizes" className="text-[16px] font-bold text-headline">
-        Action sizes
-      </h2>
-      <p className="text-support mt-1 text-caption">
-        What a tap on your glasses does. Every one is read back first.
-      </p>
-
-      <div className="mt-4 flex flex-col divide-y divide-rule">
-        <fieldset className="flex flex-col gap-2.5 pb-4">
-          <legend className="text-[15px] font-semibold text-headline">Close a position</legend>
-          <p className="text-[13px] text-caption">
-            Up to {PRESET_CHOICES.maxClose}. On the lens: {closeLabels.join(' · ')}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {PRESET_CHOICES.closePercents.map((percent) => {
-              const on = presets.closePercents.includes(percent)
-              const blocked = !on && closeFull
-              const last = on && presets.closePercents.length === 1
-              return (
-                <button
-                  key={percent}
-                  type="button"
-                  aria-pressed={on}
-                  disabled={blocked || last}
-                  onClick={() => toggleClose(percent)}
-                  className={cn(
-                    'touch-target num h-9 min-w-14 rounded-[10px] px-3 text-[14px] font-medium transition-colors',
-                    on
-                      ? 'bg-command text-on-command'
-                      : 'bg-control text-body shadow-[inset_0_0_0_1px_var(--soba-field)] hover:text-headline',
-                    (blocked || last) && 'cursor-not-allowed opacity-50',
-                  )}
-                >
-                  {percent === 100 ? 'All' : `${percent}%`}
-                </button>
-              )
-            })}
-          </div>
-        </fieldset>
-
-        <SizeRow
-          title="Add or remove margin"
-          note="Isolated positions only"
-          options={PRESET_CHOICES.marginStepUsd.map((n) => ({ value: String(n), label: `$${n}` }))}
-          value={String(presets.marginStepUsd)}
-          onChange={(v) => set({ marginStepUsd: Number(v) })}
-        />
-        <SizeRow
-          title="Stop distance"
-          note="From the mark price; the stop closes the whole position"
-          options={PRESET_CHOICES.stopDistancePct.map((n) => ({ value: String(n), label: `${n}%` }))}
-          value={String(presets.stopDistancePct)}
-          onChange={(v) => set({ stopDistancePct: Number(v) })}
-        />
-        <SizeRow
-          title="Buy more of a bet"
-          note="Polymarket, Live with trading on"
-          options={PRESET_CHOICES.buyMoreUsd.map((n) => ({ value: String(n), label: `$${n}` }))}
-          value={String(presets.buyMoreUsd)}
-          onChange={(v) => set({ buyMoreUsd: Number(v) })}
-        />
-        <SizeRow
-          title="Copy a Telegram call"
-          note="The margin each copy puts in"
-          options={PRESET_CHOICES.copyMarginUsd.map((n) => ({ value: String(n), label: `$${n}` }))}
-          value={String(presets.copyMarginUsd)}
-          onChange={(v) => set({ copyMarginUsd: Number(v) })}
-        />
-        <SizeRow
-          title="Most leverage on a copy"
-          note="The call’s leverage, never more than this"
-          options={PRESET_CHOICES.copyMaxLeverage.map((n) => ({ value: String(n), label: `${n}x` }))}
-          value={String(presets.copyMaxLeverage)}
-          onChange={(v) => set({ copyMaxLeverage: Number(v) })}
-        />
-      </div>
-      {error && (
-        <p role="alert" className="mt-2 text-[13px] text-down">
-          {error}
-        </p>
-      )}
-    </section>
-  )
-}
-
-function SizeRow({
-  title,
-  note,
-  options,
-  value,
-  onChange,
-}: {
-  title: string
-  note: string
-  options: { value: string; label: string }[]
-  value: string
-  onChange: (value: string) => void
-}) {
-  return (
-    <div className="flex flex-col gap-2.5 py-4 last:pb-0">
-      <div>
-        <p className="text-[15px] font-semibold text-headline">{title}</p>
-        <p className="text-[13px] text-caption">{note}</p>
-      </div>
-      <SegmentedControl
-        size="sm"
-        label={title}
-        options={options}
-        value={value}
-        onChange={onChange}
-        className="w-fit max-w-full"
+    <Card aria-labelledby="sizes-title">
+      <CardHeader
+        id="sizes-title"
+        title="What one tap does"
+        description="Every action shows a read-back before it’s sent."
+        className="mb-1"
       />
-    </div>
+      <ul className="divide-y divide-hairline">
+        <li className={row}>
+          <span className="flex-1 text-md text-ink">Close a position</span>
+          <MultiChoiceMenu
+            label="Close sizes on the lens"
+            values={presets.closePercents.map(String)}
+            options={CLOSE}
+            max={PRESET_CHOICES.maxClose}
+            onChange={(values) =>
+              values.length > 0 && set({ closePercents: values.map(Number).sort((a, b) => a - b) })
+            }
+          />
+        </li>
+        {ROWS.map((r) => (
+          <li key={r.key} className={row}>
+            <span className="flex-1 text-md text-ink">{r.title}</span>
+            <ChoiceMenu
+              label={r.title}
+              value={String(presets[r.key])}
+              options={r.options}
+              onChange={(v) => set({ [r.key]: Number(v) } as Partial<Presets>)}
+            />
+          </li>
+        ))}
+      </ul>
+      {prefs.data?.voice === false && (
+        <p className="mt-2 text-xs text-muted-ink">Voice needs its speech and OpenAI keys on this server.</p>
+      )}
+      {error && (
+        <InlineAlert tone="error" className="mt-2">
+          {error}
+        </InlineAlert>
+      )}
+    </Card>
   )
 }

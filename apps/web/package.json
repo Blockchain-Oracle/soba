@@ -7,7 +7,8 @@
     "dev": "next dev --port 3210",
     "build": "next build",
     "start": "next start --port 3210",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint:design": "node scripts/lint-design.mjs"
   },
   "dependencies": {
     "@nktkas/hyperliquid": "0.33.3",
@@ -18,18 +19,19 @@
     "@react-three/postprocessing": "^3.2.2",
     "@reown/appkit": "2.0.0",
     "@reown/appkit-adapter-wagmi": "2.0.0",
+    "@soba/brand": "workspace:*",
     "@soba/core": "workspace:*",
     "@soba/glass-format": "workspace:*",
     "@tanstack/react-query": "5.108.2",
     "better-auth": "1.7.27",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "cmdk": "1.1.1",
     "input-otp": "1.5.0",
     "lightweight-charts": "5.3.0",
     "lucide-react": "1.8.0",
     "motion": "^14.14.0",
     "next": "16.4.6",
-    "next-themes": "^0.4.6",
     "radix-ui": "1.8.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -44,11 +46,13 @@
     "wagmi": "3.7.11"
   },
   "devDependencies": {
+    "@fal-ai/client": "1.10.1",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "24.19.2",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@types/three": "^0.187.0",
+    "sharp": "0.35.5",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3"
   }

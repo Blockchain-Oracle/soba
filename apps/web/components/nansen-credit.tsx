@@ -5,7 +5,7 @@
  */
 export function NansenCredit({ className }: { className?: string }) {
   return (
-    <p className={className ?? 'mt-14 text-center text-[11px] text-dim'}>
+    <p className={className ?? 'mt-14 text-center text-2xs text-muted-ink'}>
       Blockchain analytics powered by{' '}
       <a
         href="https://www.nansen.ai"

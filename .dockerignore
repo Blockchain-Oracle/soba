@@ -5,3 +5,6 @@
 **/.env.*
 .git
 *.ehpk
+.github/assets/captures
+apps/glasses/glasses_*.png
+*.tgz

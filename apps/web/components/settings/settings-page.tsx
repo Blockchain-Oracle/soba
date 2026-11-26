@@ -1,20 +1,30 @@
 'use client'
 
+import { TRADE } from '@soba/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { REGEXP_ONLY_DIGITS } from 'input-otp'
-import { Check, Monitor, Moon, Smartphone, Sun, Wallet } from 'lucide-react'
+import { Check, Monitor, Smartphone, Wallet } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useTheme } from 'next-themes'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useCallback, useState } from 'react'
+import { ConnectedWallet, SwitchWalletButton } from '@/components/connections/connected-wallet'
 import { WalletProvider, walletsEnabled } from '@/components/providers/wallet-provider'
-import { CommandButton } from '@/components/ui/command-button'
+import { Button, buttonClasses } from '@/components/ui/button'
+import { type Choice, ChoiceMenu } from '@/components/ui/choice-menu'
+import { InlineAlert } from '@/components/ui/inline-alert'
 import { Input } from '@/components/ui/input'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp'
-import { SegmentedControl } from '@/components/ui/segmented-control'
-import { api } from '@/lib/api'
+import { Loading, Skeleton } from '@/components/ui/skeleton'
+import { api, friendlyError } from '@/lib/api'
 import { authClient } from '@/lib/auth-client'
 import { ago } from '@/lib/format'
-import { keys, useConfig, useGlassesList, useWallets } from '@/lib/queries'
+import {
+  keys,
+  useAlertPrefs,
+  useConfig,
+  useGlassesList,
+  useSaveGlassesSettings,
+  useWallets,
+} from '@/lib/queries'
 import { ROUTES } from '@/lib/routes'
 import { useConfirmFocus } from '@/lib/use-confirm-focus'
 import { useWalletSignIn } from '@/lib/use-wallet-sign-in'
@@ -29,12 +39,14 @@ export function SettingsPage() {
     <WalletProvider>
       <div className="flex max-w-[760px] flex-col gap-6">
         <div>
-          <h1 className="text-heading text-headline">Settings</h1>
-          <p className="text-support mt-1 text-caption">Your account, your sessions, your theme.</p>
+          <h1 className="text-heading text-ink">Settings</h1>
+          <p className="text-support mt-1 text-muted-ink">
+            Your account, your limit and where you're signed in.
+          </p>
         </div>
         <SignInMethods />
+        <TradingLimit />
         <Sessions />
-        <Appearance />
         <DeleteAccount />
       </div>
     </WalletProvider>
@@ -43,9 +55,9 @@ export function SettingsPage() {
 
 function Card({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
-    <section className="panel p-5 sm:p-6">
-      <h2 className="text-[18px] font-bold text-headline">{title}</h2>
-      {note && <p className="mt-0.5 text-sm text-caption">{note}</p>}
+    <section className="rounded-lg bg-surface shadow-sm p-5 sm:p-6">
+      <h2 className="text-lg font-bold text-ink">{title}</h2>
+      {note && <p className="mt-0.5 text-sm text-muted-ink">{note}</p>}
       <div className="mt-4">{children}</div>
     </section>
   )
@@ -53,10 +65,10 @@ function Card({ title, note, children }: { title: string; note?: string; childre
 
 function Row({ label, detail, children }: { label: ReactNode; detail?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-edge py-3 last:border-b-0">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline py-3 last:border-b-0">
       <div className="min-w-0">
-        <p className="text-[15px] font-medium text-headline">{label}</p>
-        {detail && <p className="truncate text-[13px] text-caption">{detail}</p>}
+        <p className="text-base font-medium text-ink">{label}</p>
+        {detail && <p className="truncate text-sm text-muted-ink">{detail}</p>}
       </div>
       {children}
     </div>
@@ -65,7 +77,7 @@ function Row({ label, detail, children }: { label: ReactNode; detail?: ReactNode
 
 function Connected() {
   return (
-    <span className="flex items-center gap-1 text-[13px] font-medium text-command">
+    <span className="flex items-center gap-1 text-sm font-medium text-accent-ink">
       <Check className="size-4" aria-hidden /> Added
     </span>
   )
@@ -100,13 +112,13 @@ function SignInMethods() {
           {providers.has('google') ? (
             <Connected />
           ) : (
-            <CommandButton
+            <Button
               size="sm"
               variant="secondary"
               onClick={() => void authClient.linkSocial({ provider: 'google', callbackURL: back() })}
             >
               Add Google
-            </CommandButton>
+            </Button>
           )}
         </Row>
       )}
@@ -115,13 +127,13 @@ function SignInMethods() {
           {providers.has('telegram') ? (
             <Connected />
           ) : (
-            <CommandButton
+            <Button
               size="sm"
               variant="secondary"
               onClick={() => void authClient.linkSocial({ provider: 'telegram', callbackURL: back() })}
             >
               Add Telegram
-            </CommandButton>
+            </Button>
           )}
         </Row>
       )}
@@ -132,11 +144,13 @@ function SignInMethods() {
 function Wallets() {
   const wallets = useWallets()
   const client = useQueryClient()
-  const add = useWalletSignIn('link')
-  useEffect(() => {
-    if (add.finished) void client.invalidateQueries({ queryKey: keys.wallets })
-  }, [add.finished, client])
+  const add = useWalletSignIn(
+    'link',
+    useCallback(() => void client.invalidateQueries({ queryKey: keys.wallets }), [client]),
+  )
   const busy = add.step !== 'idle' && add.step !== 'connecting'
+  // The wallet the button would add: the one connected in this browser now, if any.
+  const linked = (wallets.data ?? []).some((w) => w.address.toLowerCase() === add.address?.toLowerCase())
   return (
     <>
       {(wallets.data ?? []).map((w) => (
@@ -146,16 +160,34 @@ function Wallets() {
       ))}
       <Row
         label={wallets.data?.length ? 'Another wallet' : 'Wallet'}
-        detail={add.error ?? 'Sign in by signing a message. Works on any network.'}
+        detail={
+          add.error ??
+          (add.address
+            ? linked
+              ? `${shortAddress(add.address)} is connected and already on your account. Switch to add another.`
+              : `Adds ${shortAddress(add.address)}. You sign a message; nothing is sent.`
+            : 'Sign in by signing a message. Works on any network.')
+        }
       >
-        <CommandButton size="sm" variant="secondary" disabled={busy} onClick={() => void add.start()}>
-          <Wallet className="size-4" aria-hidden />
-          {add.step === 'signing'
-            ? 'Sign the message in your wallet…'
-            : add.step === 'verifying'
-              ? 'Checking…'
-              : 'Add a wallet'}
-        </CommandButton>
+        <div className="flex flex-col items-end gap-1.5">
+          {add.address && linked ? (
+            <SwitchWalletButton className={buttonClasses('secondary', 'sm')} label="Use another wallet" />
+          ) : (
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void add.start()}>
+              <Wallet className="size-4" aria-hidden />
+              {add.step === 'signing'
+                ? 'Sign the message in your wallet…'
+                : add.step === 'verifying'
+                  ? 'Checking…'
+                  : add.address
+                    ? `Add ${shortAddress(add.address)}`
+                    : 'Add a wallet'}
+            </Button>
+          )}
+          {add.address && !linked && !busy && (
+            <ConnectedWallet address={add.address} className="justify-end" />
+          )}
+        </div>
       </Row>
     </>
   )
@@ -199,9 +231,9 @@ function AddEmail() {
   }
 
   return (
-    <div className="border-b border-edge py-3">
-      <p className="text-[15px] font-medium text-headline">Email code</p>
-      <p className="text-[13px] text-caption">Add an email as a backup way to sign in.</p>
+    <div className="border-b border-hairline py-3">
+      <p className="text-base font-medium text-ink">Email code</p>
+      <p className="text-sm text-muted-ink">Add an email as a backup way to sign in.</p>
       {!sent ? (
         <form
           className="mt-3 flex gap-2"
@@ -215,17 +247,17 @@ function AddEmail() {
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="h-9 rounded-[10px]"
+            className="h-9 rounded-sm"
             aria-label="Email"
           />
-          <CommandButton size="sm" variant="secondary" type="submit" disabled={busy}>
+          <Button size="sm" variant="secondary" type="submit" disabled={busy}>
             Send code
-          </CommandButton>
+          </Button>
         </form>
       ) : (
         <div className="mt-3 flex flex-col gap-2">
-          <p className="text-[13px] text-caption">Enter the code we sent to {email}.</p>
-          {devCode && <p className="text-[13px] text-warn">Development: the code is {devCode}</p>}
+          <p className="text-sm text-muted-ink">Enter the code we sent to {email}.</p>
+          {devCode && <p className="text-sm text-warn">Development: the code is {devCode}</p>}
           <InputOTP
             maxLength={6}
             pattern={REGEXP_ONLY_DIGITS}
@@ -243,8 +275,60 @@ function AddEmail() {
           </InputOTP>
         </div>
       )}
-      {error && <p className="mt-2 text-[13px] text-down">{error}</p>}
+      {error && (
+        <InlineAlert tone="error" className="mt-2">
+          {error}
+        </InlineAlert>
+      )}
     </div>
+  )
+}
+
+const LIMITS: Choice[] = TRADE.maxOrderChoices.map((n) => ({
+  value: String(n),
+  label: `$${n.toLocaleString('en-US')}`,
+}))
+
+/**
+ * The most one order may put at risk (plan R4-7). The server checks every
+ * ticket against it, from the website, the glasses, voice and shortcuts, and
+ * an order over it says to come here.
+ */
+function TradingLimit() {
+  const prefs = useAlertPrefs()
+  const save = useSaveGlassesSettings()
+  const [error, setError] = useState<string | null>(null)
+  const settings = prefs.data?.settings
+  const title = 'Most one order can put at risk'
+  return (
+    <Card title="Trading limit" note="Sōba won’t send an order above it, from anywhere.">
+      {settings ? (
+        <Row label={title} detail="Website, glasses, voice and shortcuts">
+          <ChoiceMenu
+            label={title}
+            value={String(settings.trading.maxOrderUsd)}
+            options={LIMITS}
+            disabled={save.isPending}
+            onChange={(v) => {
+              setError(null)
+              save.mutate(
+                { ...settings, trading: { maxOrderUsd: Number(v) } },
+                { onError: (err) => setError(friendlyError(err, 'Couldn’t save that. Try again.')) },
+              )
+            }}
+          />
+        </Row>
+      ) : (
+        <Loading label="Loading your limit">
+          <Skeleton className="h-12" />
+        </Loading>
+      )}
+      {error && (
+        <InlineAlert tone="error" className="mt-3">
+          {error}
+        </InlineAlert>
+      )}
+    </Card>
   )
 }
 
@@ -273,8 +357,12 @@ function deviceName(userAgent: string | null | undefined): { name: string; phone
 }
 
 /** Browsers signed in to this account (glasses are on the Glasses page). */
+/** Browsers listed before "Show more": this one and the latest others. */
+const SESSIONS_SHOWN = 4
+
 function Sessions() {
   const { data: current } = authClient.useSession()
+  const [all, setAll] = useState(false)
   const glasses = useGlassesList()
   const client = useQueryClient()
   const sessions = useQuery({
@@ -286,7 +374,16 @@ function Sessions() {
     },
   })
   const glassesIds = new Set((glasses.data ?? []).map((g) => g.id))
-  const browsers = (sessions.data ?? []).filter((s) => !glassesIds.has(s.id))
+  // This browser first, then the most recent.
+  const browsers = (sessions.data ?? [])
+    .filter((s) => !glassesIds.has(s.id))
+    .sort(
+      (a, b) =>
+        Number(b.id === current?.session.id) - Number(a.id === current?.session.id) ||
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    )
+  const shown = all ? browsers : browsers.slice(0, SESSIONS_SHOWN)
+  const hidden = browsers.length - shown.length
   const refresh = () => void client.invalidateQueries({ queryKey: ['sessions'] })
 
   return (
@@ -294,10 +391,16 @@ function Sessions() {
       title="Signed in"
       note="Browsers signed in to your account. Glasses are listed on the Glasses page."
     >
-      {sessions.isError ? (
-        <p className="text-sm text-caption">Sign in again to see your sessions.</p>
+      {sessions.isPending ? (
+        <Loading label="Loading sessions" className="flex flex-col gap-2">
+          {[0, 1].map((i) => (
+            <Skeleton key={i} className="h-12" />
+          ))}
+        </Loading>
+      ) : sessions.isError ? (
+        <p className="text-sm text-muted-ink">Sign in again to see your sessions.</p>
       ) : (
-        browsers.map((s) => {
+        shown.map((s) => {
           const device = deviceName(s.userAgent)
           const isCurrent = s.id === current?.session.id
           return (
@@ -306,9 +409,9 @@ function Sessions() {
               label={
                 <span className="flex items-center gap-2">
                   {device.phone ? (
-                    <Smartphone className="size-4 text-caption" aria-hidden />
+                    <Smartphone className="size-4 text-muted-ink" aria-hidden />
                   ) : (
-                    <Monitor className="size-4 text-caption" aria-hidden />
+                    <Monitor className="size-4 text-muted-ink" aria-hidden />
                   )}
                   {device.name}
                 </span>
@@ -316,7 +419,7 @@ function Sessions() {
               detail={isCurrent ? 'This browser' : `Signed in ${ago(new Date(s.createdAt).getTime())}`}
             >
               {!isCurrent && (
-                <CommandButton
+                <Button
                   size="sm"
                   variant="ghost"
                   onClick={async () => {
@@ -325,45 +428,31 @@ function Sessions() {
                   }}
                 >
                   Sign out
-                </CommandButton>
+                </Button>
               )}
             </Row>
           )
         })
       )}
-      {browsers.length > 1 && (
-        <CommandButton
-          size="sm"
-          variant="secondary"
-          className="mt-3"
-          onClick={async () => {
-            await authClient.revokeOtherSessions()
-            refresh()
-          }}
-        >
-          Sign out everywhere else
-        </CommandButton>
-      )}
-    </Card>
-  )
-}
-
-function Appearance() {
-  const { theme, setTheme } = useTheme()
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => setMounted(true), [])
-  return (
-    <Card title="Theme">
-      <SegmentedControl
-        label="Theme"
-        value={mounted ? (theme ?? 'system') : 'system'}
-        onChange={setTheme}
-        options={[
-          { value: 'light', label: 'Light', icon: <Sun /> },
-          { value: 'dark', label: 'Dark', icon: <Moon /> },
-          { value: 'system', label: 'System', icon: <Monitor /> },
-        ]}
-      />
+      <div className="mt-3 flex flex-wrap gap-2">
+        {hidden > 0 && (
+          <Button size="sm" variant="ghost" onClick={() => setAll(true)}>
+            Show {hidden} more
+          </Button>
+        )}
+        {browsers.length > 1 && (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={async () => {
+              await authClient.revokeOtherSessions()
+              refresh()
+            }}
+          >
+            Sign out everywhere else
+          </Button>
+        )}
+      </div>
     </Card>
   )
 }
@@ -398,7 +487,7 @@ function DeleteAccount() {
       note="Removes your account, every connected app and its keys, your history and linked glasses."
     >
       {!open ? (
-        <CommandButton
+        <Button
           ref={focus.trigger}
           size="sm"
           variant="secondary"
@@ -406,9 +495,9 @@ function DeleteAccount() {
           onClick={() => setOpen(true)}
         >
           Delete account…
-        </CommandButton>
+        </Button>
       ) : (
-        <div className="flex flex-col gap-3 rounded-[12px] bg-down-soft p-4">
+        <div className="flex flex-col gap-3 rounded-md bg-down-soft p-4">
           <p id="delete-note" className="text-sm text-body">
             This can’t be undone. Keys Sōba holds are deleted at once. Type{' '}
             <span className="font-mono font-semibold">delete</span> to confirm.
@@ -416,29 +505,25 @@ function DeleteAccount() {
           <Input
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
-            className="h-11 max-w-[220px] rounded-[10px]"
+            className="h-11 max-w-[220px] rounded-sm"
             aria-label="Type delete"
             aria-describedby="delete-note"
             autoFocus
           />
           <div className="flex gap-2">
-            <CommandButton
+            <Button
               size="sm"
               disabled={typed.trim().toLowerCase() !== 'delete' || busy}
               onClick={() => void remove()}
               className="bg-down text-on-down hover:bg-down/90"
             >
               {busy ? 'Deleting…' : 'Delete everything'}
-            </CommandButton>
-            <CommandButton size="sm" variant="secondary" onClick={() => setOpen(false)}>
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => setOpen(false)}>
               Keep my account
-            </CommandButton>
+            </Button>
           </div>
-          {error && (
-            <p role="alert" className="text-sm text-down">
-              {error}
-            </p>
-          )}
+          {error && <InlineAlert tone="error">{error}</InlineAlert>}
         </div>
       )}
     </Card>

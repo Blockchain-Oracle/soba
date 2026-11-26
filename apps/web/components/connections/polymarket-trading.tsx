@@ -2,12 +2,11 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { polygon } from 'viem/chains'
 import { useAccount, useSwitchChain, useWalletClient } from 'wagmi'
 import { openWallet } from '@/components/providers/wallet-provider'
-import { CommandButton } from '@/components/ui/command-button'
+import { Button } from '@/components/ui/button'
 import { api, type ConnectionDto, friendlyError, PlainError } from '@/lib/api'
-import { API_ORIGIN } from '@/lib/config'
+import { polymarketOwnerClient } from '@/lib/polymarket-owner'
 import { shortAddress } from '@/lib/venues'
 
 type Step = 'idle' | 'region' | 'preparing' | 'signing-in' | 'authorising' | 'verifying' | 'revoking'
@@ -49,23 +48,9 @@ export function PolymarketTrading({ connection }: { connection: ConnectionDto })
 
   /** The owner's own Polymarket client: their wallet signs; Sōba's server adds builder headers. */
   async function ownerClient() {
-    if (!walletClient) throw new PlainError('Connect your wallet first.')
-    await switchChainAsync({ chainId: polygon.id })
-    const [{ createSecureClient, remoteBuilderSigning }, { signerFrom }] = await Promise.all([
-      import('@polymarket/client'),
-      import('@polymarket/client/viem'),
-    ])
+    const client = polymarketOwnerClient(walletClient, switchChainAsync, account)
     setStep('signing-in')
-    return createSecureClient({
-      signer: signerFrom(walletClient),
-      // Always the account we read: otherwise the SDK would use (and could
-      // create) a new Deposit Wallet instead of the one holding the positions.
-      wallet: account,
-      apiKey: remoteBuilderSigning({
-        url: `${API_ORIGIN}/api/connections/polymarket/builder-sign`,
-        credentials: 'include',
-      }),
-    })
+    return client
   }
 
   async function turnOn() {
@@ -132,44 +117,44 @@ export function PolymarketTrading({ connection }: { connection: ConnectionDto })
   const walletMismatch = isConnected && signer && address && address.toLowerCase() !== signer
 
   return (
-    <div className="flex flex-col gap-3 border-t border-edge pt-4">
+    <div className="flex flex-col gap-3 border-t border-hairline pt-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[14px] text-caption">
+        <p className="text-md text-muted-ink">
           {on ? (
             <>
-              <span className="text-command">Trading on</span> · sell or buy from the glasses
+              <span className="text-accent-ink">Trading on</span> · sell or buy from the glasses
             </>
           ) : (
             'Read-only. Turn on trading to sell or buy from the glasses.'
           )}
         </p>
         {!isConnected ? (
-          <CommandButton size="sm" variant="secondary" onClick={() => void openWallet()}>
+          <Button size="sm" variant="secondary" onClick={() => void openWallet()}>
             Connect wallet
-          </CommandButton>
+          </Button>
         ) : on ? (
-          <CommandButton size="sm" variant="secondary" disabled={busy} onClick={() => void turnOff()}>
+          <Button size="sm" variant="secondary" disabled={busy} onClick={() => void turnOff()}>
             {busy ? 'Turning off…' : 'Turn off trading'}
-          </CommandButton>
+          </Button>
         ) : (
-          <CommandButton size="sm" disabled={busy || !walletClient} onClick={() => void turnOn()}>
+          <Button size="sm" disabled={busy || !walletClient} onClick={() => void turnOn()}>
             {busy ? 'Turning on…' : 'Turn on trading'}
-          </CommandButton>
+          </Button>
         )}
       </div>
       {walletMismatch && (
-        <p className="text-[13px] text-warn">
+        <p className="text-sm text-warn">
           Your wallet {shortAddress(address)} isn’t the one this account was connected with (
           {shortAddress(signer)}).
         </p>
       )}
       {busy && (
-        <p role="status" className="text-[13px] text-body">
+        <p role="status" className="text-sm text-body">
           {STEP_LABEL[step]}
         </p>
       )}
       {error && (
-        <p role="alert" className="text-[13px] text-down">
+        <p role="alert" className="text-sm text-down">
           {error}
         </p>
       )}

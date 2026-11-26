@@ -3,7 +3,7 @@
 import type { GlassView } from '@soba/core'
 import { useInView } from 'motion/react'
 import dynamic from 'next/dynamic'
-import { type ReactNode, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useRef, useState } from 'react'
 import type { StagePose } from '@/components/glasses/glasses-stage'
 import { Lens } from '@/components/lens/lens'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -63,6 +63,8 @@ export function GlassesDisplay({
   const webgl = useWebGL()
   const reduced = usePrefersReducedMotion()
   const [mode, setMode] = useState<'3d' | 'flat'>('3d')
+  const [stageReady, setStageReady] = useState(false)
+  const markReady = useCallback(() => setStageReady(true), [])
   const idle = useAfterIdle()
   const interacted = useAfterInteraction()
   const stage = useRef<HTMLDivElement>(null)
@@ -95,21 +97,35 @@ export function GlassesDisplay({
         role="img"
         aria-label={spoken ? `Glasses display: ${spoken}` : 'Glasses display'}
         className={cn(
-          'force-dark relative w-full overflow-hidden bg-canvas [mask-image:radial-gradient(ellipse_72%_70%_at_50%_50%,#000_58%,transparent_100%)]',
+          'relative w-full overflow-hidden bg-canvas [mask-image:radial-gradient(ellipse_72%_70%_at_50%_50%,#000_58%,transparent_100%)]',
           stageClassName,
         )}
       >
-        {webgl && idle && (interacted || !waitForInteraction) ? (
-          <div className="absolute inset-0 animate-in fade-in duration-700">
-            <GlassesStage view={view} empty={empty} pose={pose} shake={shake} active={onScreen} />
+        {/* Until the 3D glasses are drawn: the same live text on the flat lens (never a dark void). */}
+        {!stageReady &&
+          (view ? (
+            <div className="absolute inset-0 flex items-center justify-center px-[14%]">
+              <Lens view={view} bare className="w-full max-w-[560px]" />
+            </div>
+          ) : (
+            <StageShade />
+          ))}
+        {webgl && idle && (interacted || !waitForInteraction) && (
+          <div
+            className={cn(
+              'absolute inset-0 transition-opacity duration-700',
+              stageReady ? 'opacity-100' : 'opacity-0',
+            )}
+          >
+            <GlassesStage
+              view={view}
+              empty={empty}
+              pose={pose}
+              shake={shake}
+              active={onScreen}
+              onReady={markReady}
+            />
           </div>
-        ) : waitForInteraction && view ? (
-          // Until the visitor moves: the same live text on the flat lens.
-          <div className="absolute inset-0 flex items-center justify-center px-[14%]">
-            <Lens view={view} bare className="w-full max-w-[560px]" />
-          </div>
-        ) : (
-          <StageShade />
         )}
         {/* A faint floor line under the glasses: the stage has a horizon, not a void. */}
         <div
@@ -118,12 +134,12 @@ export function GlassesDisplay({
         />
       </div>
       {badge && (
-        <p className="pointer-events-none absolute top-3 left-3 flex items-center gap-2 text-[13px] font-medium text-lens">
+        <p className="pointer-events-none absolute top-3 left-3 flex items-center gap-2 text-sm font-medium text-lens">
           {badge}
         </p>
       )}
       {label && (
-        <figcaption className={cn('flex items-center gap-2 text-[13px] text-caption', captionClassName)}>
+        <figcaption className={cn('flex items-center gap-2 text-sm text-muted-ink', captionClassName)}>
           {label}
         </figcaption>
       )}

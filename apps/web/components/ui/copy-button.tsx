@@ -13,16 +13,16 @@ const SIZES = {
   lg: { height: 48, padX: 16, font: 15, icon: 20 },
 } as const
 
-// Neutral looks shared by the library's quiet buttons.
+// The same looks as the quiet buttons (see ./button).
 const VARIANTS = {
-  soft: 'bg-muted hover:bg-neutral-200/70 dark:hover:bg-neutral-800',
-  ghost: 'bg-transparent hover:bg-muted',
-  outline: 'bg-background shadow-[inset_0_0_0_1px_var(--border)] hover:bg-muted',
+  soft: 'bg-control text-ink hover:bg-control-hover',
+  ghost: 'bg-transparent text-body hover:bg-control hover:text-ink',
+  outline: 'bg-surface text-ink shadow-sm hover:bg-raised',
 } as const
 
 export type CopyButtonProps = {
   /** Text written to the clipboard. */
-  text?: string
+  text: string
   label?: string
   /** Shown once the text is copied. */
   copiedLabel?: string
@@ -32,8 +32,6 @@ export type CopyButtonProps = {
   size?: keyof typeof SIZES
   /** Colour the copied state's check and label, instead of keeping them neutral. */
   tintSuccess?: boolean
-  /** Colour of the copied state when tinted. */
-  successColor?: string
   /** Seconds before the button returns to its resting state. */
   resetAfter?: number
   /** Corner radius in px. */
@@ -63,14 +61,13 @@ async function writeClipboard(text: string) {
 }
 
 export function CopyButton({
-  text = 'npm install motion',
+  text,
   label = 'Copy',
   copiedLabel = 'Copied',
   display = 'label',
   variant = 'soft',
   size = 'md',
   tintSuccess = false,
-  successColor = '#16a34a',
   resetAfter = 1.5,
   radius = 12,
   onCopy,
@@ -108,11 +105,11 @@ export function CopyButton({
           height: s.height,
           fontSize: s.font,
           borderRadius: radius,
-          color: copied && tintSuccess ? successColor : undefined,
         }}
         className={cn(
-          'relative cursor-pointer overflow-hidden font-medium tracking-tight text-foreground transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-command',
+          'relative cursor-pointer overflow-hidden font-medium tracking-tight transition-colors duration-200',
           VARIANTS[variant],
+          copied && tintSuccess && 'text-up',
           className,
         )}
       >

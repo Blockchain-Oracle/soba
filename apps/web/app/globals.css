@@ -1,62 +1,64 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* Dark utilities follow next-themes' data-theme attribute (set before paint). */
+/* One theme (Abu, 2026-11-25): <html data-theme="dark"> is fixed, so `dark:` utilities always apply. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /*
- * Sōba design tokens: reference lock (Refero, 2026-11-24, replan v2 §R6)
- * Leading: "Kraken: chrome in violet orbit" (kraken.com). Pale paper and white
- *   tonal cards carry the story; colour is concentrated in two stages (opening,
- *   closing) and in actions; the product appears as a physical exhibit with
- *   enlarged, legible interface fragments; compact 12px controls, 20px cards,
- *   32px stages; bold 700 headlines over 400 explanation; hairline questions.
- * Sōba's own truth: the stage is the G2 lens, green light on black, not violet.
- *   Paper is cool neutral with a faint green cast.
- * Roles: ink = primary action on light · lens green = the action on dark stages
- *   only · command green = links, focus, small brand marks · up/down = money only,
- *   never decoration · the lens itself looks identical in both themes.
- * Rejected: Kraken's violet and its exact lilac; all-black pages; pills everywhere;
- *   uppercase micro-eyebrows; decorative word swaps.
+ * Sōba design tokens: one theme, sampled from Abu's render of the glasses
+ * (context/glass-refs/story/render-ref.png, plan §R5.6). The render runs from
+ * black at the top (#030504) through #0e1716 and #1b2422 into a pale, smoky
+ * grey-green floor (#2b3a37 → #374341); its average is #1f2826 and the lens
+ * text is #e5f5eb. Every role below is taken from that range, so the page,
+ * cards, text and actions all sit inside the same fog.
+ * Roles: the pale mint button is the primary action; mint-green is links and
+ *   the active item; up/down are money changes only; the lens keeps the G2's
+ *   own phosphor green (it is a display, not the brand).
+ * Rejected: violet, saturated emerald, near-black pages, a light theme
+ *   (dropped everywhere, Abu 2026-11-25).
  */
 
 @theme inline {
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 
+  /* Surfaces */
   --color-canvas: var(--soba-canvas);
-  --color-band: var(--soba-band);
-  --color-panel: var(--soba-panel);
+  --color-surface: var(--soba-surface);
   --color-raised: var(--soba-raised);
-  --color-edge: var(--soba-edge);
-  --color-rule: var(--soba-rule);
-  --color-outline: var(--soba-outline);
+  --color-sunken: var(--soba-sunken);
   --color-control: var(--soba-control);
   --color-control-hover: var(--soba-control-hover);
-  --color-headline: var(--soba-headline);
-  --color-body: var(--soba-body);
-  --color-caption: var(--soba-caption);
-  /* shadcn meaning: muted is a surface; the quiet text colour is `dim`. */
-  --color-muted: var(--soba-band);
-  --color-dim: var(--soba-muted);
-  --color-action: var(--soba-action);
-  --color-action-hover: var(--soba-action-hover);
-  --color-on-action: var(--soba-on-action);
-  --color-soft: var(--soba-soft);
-  --color-soft-hover: var(--soba-soft-hover);
-  --color-command: var(--soba-command);
-  --color-on-command: var(--soba-on-command);
-  --color-signal: var(--soba-command);
-  --color-on-signal: var(--soba-on-command);
-  --color-status: var(--soba-status);
-  --color-up: var(--soba-up);
-  --color-down: var(--soba-down);
-  --color-on-down: var(--soba-on-down);
+  --color-hairline: var(--soba-hairline);
+  --color-rule: var(--soba-rule);
+  --color-outline: var(--soba-outline);
   --color-field: var(--soba-field);
-  --color-warn: var(--soba-warn);
+
+  /* Text */
+  --color-ink: var(--soba-ink);
+  --color-body: var(--soba-body);
+  --color-muted-ink: var(--soba-muted);
+  --color-faint: var(--soba-faint);
+
+  /* Accent (actions, active, focus) */
+  --color-accent: var(--soba-accent);
+  --color-accent-hover: var(--soba-accent-hover);
+  --color-accent-ink: var(--soba-accent-ink);
+  --color-accent-soft: var(--soba-accent-soft);
+  --color-accent-soft-hover: var(--soba-accent-soft-hover);
+  --color-on-accent: var(--soba-on-accent);
+
+  /* Money and states */
+  --color-up: var(--soba-up);
   --color-up-soft: var(--soba-up-soft);
+  --color-down: var(--soba-down);
   --color-down-soft: var(--soba-down-soft);
+  --color-on-down: var(--soba-on-down);
+  --color-warn: var(--soba-warn);
   --color-warn-soft: var(--soba-warn-soft);
+  --color-status: var(--soba-status);
+
+  /* The lens and the dark stage (landing), the same in both themes */
   --color-stage: var(--soba-stage-base);
   --color-on-stage: var(--soba-on-stage);
   --color-on-stage-dim: var(--soba-on-stage-dim);
@@ -64,6 +66,59 @@
   --color-lens-dim: var(--soba-lens-dim);
   --color-lens-ground: var(--soba-lens-ground);
 
+  /* Older names, kept so every page reads the new look while it is rebuilt. */
+  --color-band: var(--soba-sunken);
+  --color-panel: var(--soba-surface);
+  --color-edge: var(--soba-hairline);
+  --color-headline: var(--soba-ink);
+  --color-caption: var(--soba-muted);
+  --color-muted: var(--soba-sunken);
+  --color-dim: var(--soba-muted);
+  --color-action: var(--soba-accent);
+  --color-action-hover: var(--soba-accent-hover);
+  --color-on-action: var(--soba-on-accent);
+  --color-soft: var(--soba-accent-soft);
+  --color-soft-hover: var(--soba-accent-soft-hover);
+  --color-command: var(--soba-accent-ink);
+  --color-on-command: var(--soba-on-accent);
+  --color-signal: var(--soba-accent-ink);
+  --color-on-signal: var(--soba-on-accent);
+
+  /* shadcn names, so installed primitives (sheet, drawer, menus) speak Sōba. */
+  --color-background: var(--soba-canvas);
+  --color-foreground: var(--soba-ink);
+  --color-card: var(--soba-surface);
+  --color-card-foreground: var(--soba-ink);
+  --color-popover: var(--soba-surface);
+  --color-popover-foreground: var(--soba-ink);
+  --color-primary: var(--soba-accent);
+  --color-primary-foreground: var(--soba-on-accent);
+  --color-secondary: var(--soba-control);
+  --color-secondary-foreground: var(--soba-ink);
+  --color-muted-foreground: var(--soba-muted);
+  --color-accent-foreground: var(--soba-ink);
+  --color-destructive: var(--soba-down);
+  --color-border: var(--soba-hairline);
+  --color-input: var(--soba-rule);
+  --color-ring: var(--soba-accent);
+
+  /* The installed sidebar (shadcn) speaks Sōba too. */
+  --color-sidebar: var(--soba-surface);
+  --color-sidebar-foreground: var(--soba-body);
+  --color-sidebar-primary: var(--soba-accent);
+  --color-sidebar-primary-foreground: var(--soba-on-accent);
+  --color-sidebar-accent: var(--soba-control);
+  --color-sidebar-accent-foreground: var(--soba-ink);
+  --color-sidebar-border: var(--soba-hairline);
+  --color-sidebar-ring: var(--soba-accent);
+
+  /* Radius: chips 8 · controls 12 · cards 16 · panels 20 · sheets 24 · pills */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
   --radius-focus: 6px;
   --radius-control: 12px;
   --radius-action: 12px;
@@ -71,28 +126,37 @@
   --radius-stage: 32px;
   --radius-pill: 9999px;
 
-  /* shadcn mapping, so installed primitives (sheet, drawer, menus) speak Sōba. */
-  --color-background: var(--soba-canvas);
-  --color-foreground: var(--soba-headline);
-  --color-card: var(--soba-panel);
-  --color-card-foreground: var(--soba-headline);
-  --color-popover: var(--soba-panel);
-  --color-popover-foreground: var(--soba-headline);
-  --color-primary: var(--soba-action);
-  --color-primary-foreground: var(--soba-on-action);
-  --color-secondary: var(--soba-control);
-  --color-secondary-foreground: var(--soba-headline);
-  --color-muted-foreground: var(--soba-muted);
-  --color-accent: var(--soba-control-hover);
-  --color-accent-foreground: var(--soba-headline);
-  --color-destructive: var(--soba-down);
-  --color-border: var(--soba-edge);
-  --color-input: var(--soba-rule);
-  --color-ring: var(--soba-command);
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  /* Shadow: soft, low and wide, with a hairline ring (Zentra's cards) */
+  --shadow-xs: var(--soba-shadow-xs);
+  --shadow-sm: var(--soba-shadow-sm);
+  --shadow-md: var(--soba-shadow-md);
+  --shadow-lg: var(--soba-shadow-lg);
+
+  /* Type scale: the only sizes the product uses. */
+  --text-2xs: 11px;
+  --text-2xs--line-height: 14px;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 18px;
+  --text-md: 14px;
+  --text-md--line-height: 20px;
+  --text-base: 15px;
+  --text-base--line-height: 22px;
+  --text-lg: 17px;
+  --text-lg--line-height: 24px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 30px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 42px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 54px;
+
+  --ease-out-soft: cubic-bezier(0.32, 0.72, 0, 1);
 
   --animate-caret-blink: caret-blink 1.1s ease-out infinite;
   @keyframes caret-blink {
@@ -106,148 +170,126 @@
       opacity: 0;
     }
   }
+  --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+  @keyframes shimmer {
+    0% {
+      background-position: 100% 0;
+    }
+    100% {
+      background-position: -100% 0;
+    }
+  }
 }
 
 /* Light is the default. */
 :root {
-  color-scheme: light;
-  --soba-canvas: #f4f6f5;
-  --soba-band: #eaefec;
-  --soba-panel: #ffffff;
-  --soba-raised: #eef2f0;
-  --soba-edge: #e1e7e4;
-  --soba-rule: #d2d9d5;
-  --soba-outline: #a2ada7;
-  --soba-field: #7f8a85;
-  --soba-control: #eaefec;
-  --soba-control-hover: #dfe6e2;
-  --soba-headline: #0c100f;
-  --soba-body: #2b322f;
-  --soba-caption: #5c6762;
-  --soba-muted: #5f6a65;
-  --soba-action: #0c100f;
-  --soba-action-hover: #2a332f;
-  --soba-on-action: #ffffff;
-  --soba-soft: rgb(10 116 73 / 0.1);
-  --soba-soft-hover: rgb(10 116 73 / 0.18);
-  --soba-command: #0a7449;
-  --soba-on-command: #ffffff;
-  --soba-status: #0fa565;
-  --soba-up: #0d7a4c;
-  --soba-down: #ac3328;
-  --soba-on-down: #ffffff;
-  --soba-warn: #935500;
-  --soba-up-soft: rgb(13 122 76 / 0.1);
-  --soba-down-soft: rgb(172 51 40 / 0.1);
-  --soba-warn-soft: rgb(147 85 0 / 0.1);
-  --soba-phosphor: #0d5a3d;
-  --soba-strip: #d5e9de;
-  --soba-chapter: #dde6e1;
-  --soba-closing: #08110d;
-  /* The stage: deep green-black lit from the lower right, like the lens. Same in both themes. */
-  --soba-stage-base: #08110d;
-  --soba-stage-lift: #0f5a3c;
-  --soba-stage: radial-gradient(
-    132% 133% at 95% 121%,
-    var(--soba-stage-lift) 18%,
-    var(--soba-stage-base) 100%
-  );
-  --soba-on-stage: #ffffff;
-  --soba-on-stage-dim: #a8b8b0;
-  /* The lens is a display: identical in both themes. */
+  color-scheme: dark;
+  /* Surfaces: the render's fog, darkest at the bottom of the stack. */
+  --soba-canvas: #1c2523;
+  --soba-surface: #232e2c;
+  /* The product tour's dimmed page. */
+  --soba-scrim: rgb(3 5 4 / 0.7);
+  --soba-raised: #283432;
+  --soba-sunken: #161e1d;
+  --soba-control: #2a3634;
+  --soba-control-hover: #33403e;
+  --soba-hairline: #2e3a38;
+  --soba-rule: #384644;
+  --soba-outline: #55635f;
+  --soba-field: #74827e;
+
+  /* Text: the lens's pale mint-white, stepping down into the fog. */
+  --soba-ink: #e8f3ee;
+  --soba-body: #c3cfca;
+  --soba-muted: #94a39e;
+  --soba-faint: #68766f;
+
+  /* The action: pale mint with dark text, like the lit text in the render. */
+  --soba-accent: #e3f1e9;
+  --soba-accent-hover: #f4faf6;
+  --soba-accent-ink: #a8e6be;
+  --soba-accent-soft: rgb(227 241 233 / 0.1);
+  --soba-accent-soft-hover: rgb(227 241 233 / 0.16);
+  --soba-on-accent: #17201e;
+  --soba-accent-fill: linear-gradient(180deg, #f3f9f5 0%, #e3f1e9 55%, #cfe2d8 100%);
+
+  /* Money only. Softened so they sit in the fog instead of shouting over it. */
+  --soba-up: #86d9a6;
+  --soba-up-soft: rgb(134 217 166 / 0.14);
+  --soba-down: #f0897d;
+  --soba-down-soft: rgb(240 137 125 / 0.14);
+  --soba-on-down: #1b0b08;
+  --soba-warn: #e8c07c;
+  --soba-warn-soft: rgb(232 192 124 / 0.14);
+  --soba-status: #86d9a6;
+
+  /* Chart series (categorical, fixed order): checked for colour-blind separation on the dark surface. */
+  --soba-series-1: #3987e5;
+  --soba-series-2: #d95926;
+  --soba-series-3: #199e70;
+  --soba-series-4: #c98500;
+  --soba-series-5: #d55181;
+  --soba-series-6: #9085e9;
+
+  /* The ring around Ask Sōba and the main trade action: mint and teal light. */
+  --soba-glow: conic-gradient(from 140deg, #a8e6be, #5f8f7c, #e3f1e9, #86d9a6, #3a4a46, #a8e6be);
+  --soba-glow-shadow: 0 12px 38px -14px rgb(134 217 166 / 0.3), 0 0 0 4px rgb(227 241 233 / 0.05);
+  /* Ask Sōba's orb (Siri Orb): mint, teal and green light. */
+  --soba-orb-1: oklch(82% 0.11 160);
+  --soba-orb-2: oklch(72% 0.05 190);
+  --soba-orb-3: oklch(62% 0.08 165);
+
+  --soba-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
+  --soba-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --soba-shadow-md: 0 8px 22px -10px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.05);
+  --soba-shadow-lg: 0 24px 54px -18px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06);
+
+  /*
+   * The stage (landing, sign-in): the render itself. Black at the top falling
+   * into the pale floor, a little brighter on the lower right as in the image.
+   */
+  --soba-stage-base: #030504;
+  --soba-stage-lift: #33403d;
+  --soba-stage:
+    radial-gradient(90% 70% at 72% 105%, rgb(58 70 68 / 0.85) 0%, rgb(58 70 68 / 0) 70%),
+    linear-gradient(
+      180deg,
+      #030504 0%,
+      #060a09 14%,
+      #0e1716 30%,
+      #1a2422 46%,
+      #232f2d 62%,
+      #2b3734 80%,
+      #323f3c 100%
+    );
+  --soba-on-stage: #e8f3ee;
+  --soba-on-stage-dim: #a3b2ad;
+  --soba-stage-accent: #e3f1e9;
+  --soba-stage-accent-hover: #f4faf6;
+  --soba-stage-on-accent: #17201e;
+  --soba-stage-accent-ink: #a8e6be;
+  --soba-stage-accent-fill: linear-gradient(180deg, #f3f9f5 0%, #e3f1e9 55%, #cfe2d8 100%);
+  /* The Finish setup card's soft wash. */
+  --soba-wash-1: rgb(134 217 166 / 0.16);
+  --soba-wash-2: rgb(58 74 70 / 0.5);
+  /* The lens is a display: the G2's phosphor green, whatever the page does. */
   --soba-lens: #7dffb4;
   --soba-lens-dim: #3d9b6b;
   --soba-lens-ground: #010604;
 }
 
-/* Dark: chosen in the toggle, or the system's choice before anything is chosen. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --soba-canvas: #070a09;
-    --soba-band: #0c110f;
-    --soba-panel: #0f1412;
-    --soba-raised: #161d1a;
-    --soba-edge: #1f2724;
-    --soba-rule: #2a3430;
-    --soba-outline: #4a5651;
-    --soba-field: #66736d;
-    --soba-control: #18201d;
-    --soba-control-hover: #202a26;
-    --soba-headline: #f2f6f4;
-    --soba-body: #c5cec9;
-    --soba-caption: #8f9c96;
-    --soba-muted: #7b8882;
-    --soba-action: #f2f6f4;
-    --soba-action-hover: #d9e2dd;
-    --soba-on-action: #0c100f;
-    --soba-soft: rgb(67 216 146 / 0.12);
-    --soba-soft-hover: rgb(67 216 146 / 0.2);
-    --soba-command: #43d892;
-    --soba-on-command: #04140b;
-    --soba-status: #3ee08f;
-    --soba-up: #3ccf86;
-    --soba-down: #ff6f61;
-    --soba-on-down: #1a0604;
-    --soba-warn: #f2a93b;
-    --soba-up-soft: rgb(60 207 134 / 0.12);
-    --soba-down-soft: rgb(255 111 97 / 0.12);
-    --soba-warn-soft: rgb(242 169 59 / 0.12);
-    --soba-phosphor: #cae6dc;
-    --soba-strip: #0d221a;
-    --soba-chapter: #18201d;
-  }
-}
-
-:root[data-theme="dark"],
-.force-dark {
-  color-scheme: dark;
-  --soba-canvas: #070a09;
-  --soba-band: #0c110f;
-  --soba-panel: #0f1412;
-  --soba-raised: #161d1a;
-  --soba-edge: #1f2724;
-  --soba-rule: #2a3430;
-  --soba-outline: #4a5651;
-  --soba-field: #66736d;
-  --soba-control: #18201d;
-  --soba-control-hover: #202a26;
-  --soba-headline: #f2f6f4;
-  --soba-body: #c5cec9;
-  --soba-caption: #8f9c96;
-  --soba-muted: #7b8882;
-  --soba-action: #f2f6f4;
-  --soba-action-hover: #d9e2dd;
-  --soba-on-action: #0c100f;
-  --soba-soft: rgb(67 216 146 / 0.12);
-  --soba-soft-hover: rgb(67 216 146 / 0.2);
-  --soba-command: #43d892;
-  --soba-on-command: #04140b;
-  --soba-status: #3ee08f;
-  --soba-up: #3ccf86;
-  --soba-down: #ff6f61;
-  --soba-on-down: #1a0604;
-  --soba-warn: #f2a93b;
-  --soba-up-soft: rgb(60 207 134 / 0.12);
-  --soba-down-soft: rgb(255 111 97 / 0.12);
-  --soba-warn-soft: rgb(242 169 59 / 0.12);
-  --soba-phosphor: #cae6dc;
-  --soba-strip: #0d221a;
-  --soba-chapter: #18201d;
-}
-
 /*
- * A stage section (opening, closing): the lit green-black field. Text and
- * controls inside read the dark values; the primary action there is lens green.
+ * The landing's stage section (opening, closing): the lit green-black field of
+ * the lens. Controls inside read dark values; its primary action is lens green.
  */
 .stage {
   background: var(--soba-stage);
   color: var(--soba-on-stage);
-  --soba-action: #7dffb4;
-  --soba-action-hover: #a5ffcb;
-  --soba-on-action: #04140b;
-  /* Focus rings and links on the stage use lens green so they show on the dark field. */
-  --soba-command: #43d892;
+  --soba-accent: var(--soba-stage-accent);
+  --soba-accent-hover: var(--soba-stage-accent-hover);
+  --soba-on-accent: var(--soba-stage-on-accent);
+  --soba-accent-ink: var(--soba-stage-accent-ink);
+  --soba-accent-fill: var(--soba-stage-accent-fill);
 }
 
 html,
@@ -258,6 +300,8 @@ body {
 
 body {
   font-family: var(--font-sans);
+  font-size: var(--text-md);
+  line-height: var(--text-md--line-height);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -278,20 +322,189 @@ body {
   }
 }
 
+/* The primary action's fill: the accent as a soft top-lit gradient (Zentra's buttons). */
+@utility accent-fill {
+  background: var(--soba-accent-fill);
+  color: var(--soba-on-accent);
+}
+
+/*
+ * The iridescent ring: a 1.5px gradient border drawn by a masked layer, plus a
+ * soft coloured shadow. Only on Ask Sōba and the main trade action.
+ */
+@utility glow-ring {
+  position: relative;
+  box-shadow: var(--soba-glow-shadow);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.5px;
+    background: var(--soba-glow);
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+}
+
+/*
+ * Siri Orb (21st.dev, @m.umairwaheedansari): soft conic lights turning inside
+ * a circle. Ask Sōba's face everywhere, instead of a generic AI icon. Sizes
+ * and speed come in as variables from components/ui/siri-orb.tsx.
+ */
+@property --orb-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.siri-orb {
+  display: grid;
+  grid-template-areas: "stack";
+  overflow: hidden;
+  border-radius: 50%;
+  position: relative;
+  background: radial-gradient(
+    circle,
+    rgb(255 255 255 / 0.08) 0%,
+    rgb(255 255 255 / 0.02) 30%,
+    transparent 70%
+  );
+}
+.siri-orb::before {
+  content: "";
+  display: block;
+  grid-area: stack;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background:
+    conic-gradient(
+      from calc(var(--orb-angle) * 1.2) at 30% 65%,
+      var(--c3) 0deg,
+      transparent 45deg 315deg,
+      var(--c3) 360deg
+    ),
+    conic-gradient(
+      from calc(var(--orb-angle) * 0.8) at 70% 35%,
+      var(--c2) 0deg,
+      transparent 60deg 300deg,
+      var(--c2) 360deg
+    ),
+    conic-gradient(
+      from calc(var(--orb-angle) * -1.5) at 65% 75%,
+      var(--c1) 0deg,
+      transparent 90deg 270deg,
+      var(--c1) 360deg
+    ),
+    conic-gradient(
+      from calc(var(--orb-angle) * 2.1) at 25% 25%,
+      var(--c2) 0deg,
+      transparent 30deg 330deg,
+      var(--c2) 360deg
+    ),
+    conic-gradient(
+      from calc(var(--orb-angle) * -0.7) at 80% 80%,
+      var(--c1) 0deg,
+      transparent 45deg 315deg,
+      var(--c1) 360deg
+    ),
+    radial-gradient(ellipse 120% 80% at 40% 60%, var(--c3) 0%, transparent 50%);
+  filter: blur(var(--blur-amount)) contrast(var(--contrast-amount)) saturate(1.2);
+  animation: siri-orb-turn var(--animation-duration) linear infinite;
+  transform: translateZ(0);
+  will-change: transform;
+}
+.siri-orb::after {
+  content: "";
+  display: block;
+  grid-area: stack;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 45% 55%,
+    rgb(255 255 255 / 0.1) 0%,
+    rgb(255 255 255 / 0.05) 30%,
+    transparent 60%
+  );
+  mix-blend-mode: overlay;
+}
+@keyframes siri-orb-turn {
+  from {
+    --orb-angle: 0deg;
+  }
+  to {
+    --orb-angle: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .siri-orb::before {
+    animation: none;
+  }
+}
+
+/* A loading block: a slow sheen across the control colour. */
+@utility skeleton {
+  background:
+    linear-gradient(90deg, var(--soba-control) 0%, var(--soba-control-hover) 40%, var(--soba-control) 80%) 0 0
+    / 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+/*
+ * The sandbox's cue: the control a story's next step needs breathes in lens
+ * green until it's used (held still with reduced motion).
+ */
+@utility cue-ring {
+  box-shadow:
+    inset 0 0 0 1.5px var(--soba-lens),
+    0 0 0 0 rgb(125 255 180 / 0.45);
+  animation: cue-breathe 1.6s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    box-shadow:
+      inset 0 0 0 1.5px var(--soba-lens),
+      0 0 12px 2px rgb(125 255 180 / 0.35);
+  }
+}
+
+@keyframes cue-breathe {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 0 0 1.5px var(--soba-lens),
+      0 0 0 0 rgb(125 255 180 / 0.45);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 1.5px var(--soba-lens),
+      0 0 0 6px rgb(125 255 180 / 0);
+  }
+}
+
+/* Hide scrollbars on horizontal strips that scroll by touch. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* Keep focused elements clear of the sticky header (and the phone tab bar). */
 html {
   scroll-padding-top: 80px;
 }
 @media (max-width: 767px) {
   html {
-    scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(80px + env(safe-area-inset-bottom));
   }
 }
 
-/*
- * Type scale (Kraken recipes, sized for Geist). Headings 700 with modest
- * negative tracking; explanation 400 with normal tracking. Sentence case.
- */
+/* Landing type (marketing pages). The app uses the text-* scale above. */
 .text-display {
   font-size: clamp(38px, 5.2vw, 58px);
   line-height: 1.14;
@@ -307,7 +520,7 @@ html {
   text-wrap: balance;
 }
 .text-heading {
-  font-size: clamp(28px, 3vw, 36px);
+  font-size: clamp(26px, 3vw, 32px);
   line-height: 1.22;
   font-weight: 700;
   letter-spacing: -0.025em;
@@ -332,8 +545,8 @@ html {
   text-wrap: pretty;
 }
 .text-support {
-  font-size: 18px;
-  line-height: 26px;
+  font-size: 17px;
+  line-height: 25px;
   font-weight: 400;
   text-wrap: pretty;
 }
@@ -344,19 +557,16 @@ html {
 }
 
 :focus-visible {
-  outline: 2px solid var(--soba-command);
+  outline: 2px solid var(--soba-accent);
   outline-offset: 2px;
   border-radius: var(--radius-focus);
 }
 
-/* White exhibit card: separated by tone, not by a border or a heavy shadow. */
+/* A white card on the canvas (older pages; new ones use the Card component). */
 .panel {
-  background: var(--soba-panel);
+  background: var(--soba-surface);
   border-radius: var(--radius-panel);
-}
-.force-dark .panel,
-:root[data-theme="dark"] .panel {
-  box-shadow: inset 0 0 0 1px var(--soba-edge);
+  box-shadow: var(--soba-shadow-sm);
 }
 
 /* The lens: phosphor bloom on glyphs, faint scanlines, a soft vignette. */
@@ -384,4 +594,11 @@ html {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* The Finish setup card: a soft wash of the glow's colours (Zentra's setup card). */
+@utility setup-wash {
+  background:
+    radial-gradient(120% 90% at 100% 0%, var(--soba-wash-1), transparent 60%),
+    radial-gradient(90% 80% at 0% 100%, var(--soba-wash-2), transparent 60%), var(--soba-surface);
 }

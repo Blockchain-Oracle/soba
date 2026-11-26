@@ -6,6 +6,7 @@ import { useAccount, useSignMessage } from 'wagmi'
 import { openWallet } from '@/components/providers/wallet-provider'
 import { api, friendlyError, PlainError } from './api'
 import { authClient } from './auth-client'
+import { shortAddress } from './venues'
 
 /** A sign-in request is good for this long; the server also checks it. */
 const MESSAGE_TTL_MS = 10 * 60_000
@@ -19,11 +20,20 @@ export type WalletStep = 'idle' | 'connecting' | 'signing' | 'verifying'
  * "switch network" step. The server checks the signature and the one-time
  * nonce; sign-in and sign-up are the same action.
  */
-export function useWalletSignIn(purpose: 'sign-in' | 'link') {
+export function useWalletSignIn(
+  purpose: 'sign-in' | 'link',
+  /** Called after every success, whichever way it started (a wallet already connected, or the picker). */
+  onDone?: (address: string) => void,
+) {
   const { address, chainId, isConnected } = useAccount()
   const { signMessageAsync } = useSignMessage()
+  // The page's own view of the session. Better Auth's wallet plugin doesn't
+  // refresh it after a sign-in (email codes do), so without this the app
+  // still thinks you're signed out and sends you back: the "sign in twice" bug.
+  const { refetch: refetchSession } = authClient.useSession()
   const [step, setStep] = useState<WalletStep>('idle')
   const [error, setError] = useState<string | null>(null)
+  const [finished, setFinished] = useState(false)
   /** Set while the picker is open, so signing starts by itself once a wallet connects. */
   const waiting = useRef(false)
 
@@ -51,9 +61,20 @@ export function useWalletSignIn(purpose: 'sign-in' | 'link') {
       if (purpose === 'sign-in') {
         const { error: verifyError } = await authClient.siwe.verify({ message, signature })
         if (verifyError) throw new PlainError('Sōba couldn’t verify this wallet. Try again.')
+        await refetchSession()
       } else {
-        await api('/api/me/wallets', { method: 'POST', json: { message, signature } })
+        const added = await api<{ already?: boolean }>('/api/me/wallets', {
+          method: 'POST',
+          json: { message, signature },
+        })
+        // The connected wallet was this account's already: say so, and how to add a different one.
+        if (added.already)
+          throw new PlainError(
+            `${shortAddress(address)} is already on your account. Pick another account in your wallet, then add it.`,
+          )
       }
+      setFinished(true)
+      onDone?.(address)
       return true
     } catch (err) {
       setError(explain(err))
@@ -61,7 +82,7 @@ export function useWalletSignIn(purpose: 'sign-in' | 'link') {
     } finally {
       setStep('idle')
     }
-  }, [address, chainId, purpose, signMessageAsync])
+  }, [address, chainId, purpose, signMessageAsync, refetchSession, onDone])
 
   /** Connect if needed, then sign. Resolves false while the wallet picker is still open. */
   const start = useCallback(async (): Promise<boolean> => {
@@ -73,11 +94,10 @@ export function useWalletSignIn(purpose: 'sign-in' | 'link') {
   }, [isConnected, address, sign])
 
   // The picker connected a wallet: carry straight on to signing.
-  const [finished, setFinished] = useState(false)
   useEffect(() => {
     if (!waiting.current || !isConnected || !address) return
     waiting.current = false
-    void sign().then((ok) => setFinished(ok))
+    void sign()
   }, [isConnected, address, sign])
 
   return { start, step, error, finished, address }

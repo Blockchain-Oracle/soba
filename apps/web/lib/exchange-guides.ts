@@ -204,7 +204,8 @@ export const EXCHANGE_GUIDES: Record<ExchangeVenue, ExchangeGuide> = {
     multilineSecret: true,
     secretPlaceholder: 'Paste the private key, or the whole key file',
     live: {
-      liveNote: 'Sōba reads your Coinbase portfolio. It never trades or moves anything on Coinbase.',
+      liveNote:
+        'Sōba reads your Coinbase portfolio, and with Trade it buys and sells spot when you confirm. Nothing ever leaves Coinbase.',
       steps: [
         {
           kind: 'open',
@@ -214,10 +215,10 @@ export const EXCHANGE_GUIDES: Record<ExchangeVenue, ExchangeGuide> = {
         },
         {
           kind: 'permissions',
-          title: 'Give it View only',
-          detail: 'Under API restrictions. Either signature algorithm works.',
-          on: ['View'],
-          off: ['Trade', 'Transfer'],
+          title: 'Tick View, and Trade to buy and sell',
+          detail: 'Under API restrictions. View alone keeps it read-only. Either signature algorithm works.',
+          on: ['View', 'Trade'],
+          off: ['Transfer'],
         },
         {
           kind: 'ip',

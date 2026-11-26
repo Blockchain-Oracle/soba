@@ -3,14 +3,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, X } from 'lucide-react'
 import { type FormEvent, useId, useState } from 'react'
-import { CommandButton } from '@/components/ui/command-button'
+import { Button } from '@/components/ui/button'
+import { InlineAlert } from '@/components/ui/inline-alert'
 import { Input } from '@/components/ui/input'
 import { api, type ContactDto, friendlyError } from '@/lib/api'
 import { keys, useContacts } from '@/lib/queries'
 import { shortAddress } from '@/lib/venues'
 
 const selectClasses =
-  'h-11 w-full rounded-control border border-field bg-control px-3 text-sm text-headline outline-none focus-visible:border-signal focus-visible:ring-[3px] focus-visible:ring-signal/25'
+  'h-11 w-full rounded-control border border-field bg-control px-3 text-sm text-ink outline-none focus-visible:border-accent focus-visible:ring-[3px] focus-visible:ring-accent/25'
 
 function amountText(c: ContactDto): string {
   return `${Number(c.amount.toFixed(6))} ${c.asset}`
@@ -36,33 +37,33 @@ export function Contacts({ family }: { family: 'ton' | 'evm' }) {
   return (
     <section
       aria-labelledby={`contacts-${family}`}
-      className="mt-5 flex flex-col gap-3 border-t border-edge pt-4"
+      className="mt-5 flex flex-col gap-3 border-t border-hairline pt-4"
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h3 id={`contacts-${family}`} className="text-[15px] font-semibold text-headline">
+        <h3 id={`contacts-${family}`} className="text-base font-semibold text-ink">
           Send from your glasses
         </h3>
-        <p className="text-[13px] text-caption">Each contact is one send on the lens</p>
+        <p className="text-sm text-muted-ink">Each contact is one send on the lens</p>
       </div>
       {mine.length > 0 ? (
-        <ul className="flex flex-col divide-y divide-edge rounded-[14px] bg-raised">
+        <ul className="flex flex-col divide-y divide-hairline rounded-md bg-raised">
           {mine.map((c) => {
             const network = c.chain ? networks.find((n) => n.key === c.chain)?.name : null
             return (
               <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-headline">
-                    {c.name} <span className="font-normal text-caption">· {amountText(c)}</span>
-                    {network && <span className="font-normal text-caption"> on {network}</span>}
+                  <p className="text-sm font-medium text-ink">
+                    {c.name} <span className="font-normal text-muted-ink">· {amountText(c)}</span>
+                    {network && <span className="font-normal text-muted-ink"> on {network}</span>}
                   </p>
-                  <p className="num truncate font-mono text-[12px] text-caption">{shortAddress(c.address)}</p>
+                  <p className="num truncate font-mono text-xs text-muted-ink">{shortAddress(c.address)}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => remove.mutate(c.id)}
                   disabled={remove.isPending}
                   aria-label={`Remove ${c.name}`}
-                  className="touch-target grid size-9 shrink-0 place-items-center rounded-[10px] text-caption hover:bg-control hover:text-down"
+                  className="touch-target grid size-9 shrink-0 place-items-center rounded-sm text-muted-ink hover:bg-control hover:text-down"
                 >
                   <X aria-hidden className="size-4" />
                 </button>
@@ -72,7 +73,7 @@ export function Contacts({ family }: { family: 'ton' | 'evm' }) {
         </ul>
       ) : (
         !adding && (
-          <p className="text-[13px] text-caption">
+          <p className="text-sm text-muted-ink">
             No contacts yet. Add one, and your glasses offer to send them the amount you set.
           </p>
         )
@@ -80,9 +81,9 @@ export function Contacts({ family }: { family: 'ton' | 'evm' }) {
       {adding ? (
         <ContactForm family={family} onDone={() => setAdding(false)} />
       ) : (
-        <CommandButton size="sm" variant="secondary" className="self-start" onClick={() => setAdding(true)}>
+        <Button size="sm" variant="secondary" className="self-start" onClick={() => setAdding(true)}>
           <Plus aria-hidden className="size-4" /> Add a contact
-        </CommandButton>
+        </Button>
       )}
     </section>
   )
@@ -125,9 +126,9 @@ function ContactForm({ family, onDone }: { family: 'ton' | 'evm'; onDone: () => 
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 rounded-[14px] bg-raised p-4" noValidate>
+    <form onSubmit={submit} className="flex flex-col gap-3 rounded-md bg-raised p-4" noValidate>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1.5 text-[13px] font-medium text-caption" htmlFor={`${id}-name`}>
+        <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-ink" htmlFor={`${id}-name`}>
           Name
           <Input
             id={`${id}-name`}
@@ -137,10 +138,7 @@ function ContactForm({ family, onDone }: { family: 'ton' | 'evm'; onDone: () => 
             autoFocus
           />
         </label>
-        <label
-          className="flex flex-col gap-1.5 text-[13px] font-medium text-caption"
-          htmlFor={`${id}-amount`}
-        >
+        <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-ink" htmlFor={`${id}-amount`}>
           Amount
           <Input
             id={`${id}-amount`}
@@ -151,7 +149,7 @@ function ContactForm({ family, onDone }: { family: 'ton' | 'evm'; onDone: () => 
           />
         </label>
       </div>
-      <label className="flex flex-col gap-1.5 text-[13px] font-medium text-caption" htmlFor={`${id}-address`}>
+      <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-ink" htmlFor={`${id}-address`}>
         {family === 'ton' ? 'TON address' : 'Address (0x…)'}
         <Input
           id={`${id}-address`}
@@ -164,10 +162,7 @@ function ContactForm({ family, onDone }: { family: 'ton' | 'evm'; onDone: () => 
       </label>
       {family === 'evm' && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label
-            className="flex flex-col gap-1.5 text-[13px] font-medium text-caption"
-            htmlFor={`${id}-chain`}
-          >
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-ink" htmlFor={`${id}-chain`}>
             Network
             <select
               id={`${id}-chain`}
@@ -186,10 +181,7 @@ function ContactForm({ family, onDone }: { family: 'ton' | 'evm'; onDone: () => 
               ))}
             </select>
           </label>
-          <label
-            className="flex flex-col gap-1.5 text-[13px] font-medium text-caption"
-            htmlFor={`${id}-asset`}
-          >
+          <label className="flex flex-col gap-1.5 text-sm font-medium text-muted-ink" htmlFor={`${id}-asset`}>
             Send
             <select
               id={`${id}-asset`}
@@ -207,22 +199,18 @@ function ContactForm({ family, onDone }: { family: 'ton' | 'evm'; onDone: () => 
         </div>
       )}
       {family === 'evm' && (
-        <p className="text-[12px] text-caption">
-          In Practice, the same contact sends on that network’s testnet.
+        <p className="text-xs text-muted-ink">
+          On Testnet, the same contact sends on that network’s testnet.
         </p>
       )}
-      {error && (
-        <p role="alert" className="text-[13px] text-down">
-          {error}
-        </p>
-      )}
+      {error && <InlineAlert tone="error">{error}</InlineAlert>}
       <div className="flex flex-wrap gap-2">
-        <CommandButton type="submit" size="sm" disabled={add.isPending}>
+        <Button type="submit" size="sm" disabled={add.isPending}>
           {add.isPending ? 'Saving…' : 'Save contact'}
-        </CommandButton>
-        <CommandButton size="sm" variant="secondary" onClick={onDone}>
+        </Button>
+        <Button size="sm" variant="secondary" onClick={onDone}>
           Cancel
-        </CommandButton>
+        </Button>
       </div>
     </form>
   )

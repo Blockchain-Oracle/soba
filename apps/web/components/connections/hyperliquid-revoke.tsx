@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { useAccount, useWalletClient } from 'wagmi'
 import { openWallet } from '@/components/providers/wallet-provider'
-import { CommandButton } from '@/components/ui/command-button'
+import { Button } from '@/components/ui/button'
 import type { ConnectionDto } from '@/lib/api'
 import { friendlyError, PlainError } from '@/lib/api'
 import { shortAddress } from '@/lib/venues'
@@ -68,16 +68,16 @@ export function HyperliquidRevoke({
 
   return (
     <>
-      <CommandButton
+      <Button
         size="sm"
         onClick={() => void revoke()}
         disabled={disabled || busy}
         className="bg-down text-on-down hover:bg-down/90"
       >
         {busy ? 'Sign in your wallet…' : 'Disconnect and revoke'}
-      </CommandButton>
+      </Button>
       {note && (
-        <p role="alert" className="basis-full text-[13px] text-body">
+        <p role="alert" className="basis-full text-sm text-body">
           {note}
         </p>
       )}

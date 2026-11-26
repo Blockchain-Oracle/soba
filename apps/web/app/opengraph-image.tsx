@@ -1,8 +1,11 @@
+import { BRAND, markDocument } from '@soba/brand'
 import { ImageResponse } from 'next/og'
 
 export const alt = 'Sōba: your trading session on Even G2 glasses'
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
+
+const MARK = `data:image/svg+xml,${encodeURIComponent(markDocument(64))}`
 
 /**
  * The share image: the stage (green light from the lower right) with the
@@ -18,36 +21,21 @@ export default function OpengraphImage() {
         flexDirection: 'column',
         justifyContent: 'space-between',
         padding: 72,
-        color: '#ffffff',
-        background: 'radial-gradient(132% 133% at 95% 121%, #0f5a3c 18%, #08110d 100%)',
+        color: '#e8f3ee',
+        background: `radial-gradient(90% 70% at 72% 105%, rgba(58,70,68,0.85) 0%, rgba(58,70,68,0) 70%), linear-gradient(180deg, #030504 0%, #0e1716 30%, #1a2422 46%, ${BRAND.fog} 80%, #323f3c 100%)`,
         fontFamily: 'sans-serif',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: 34, fontWeight: 700 }}>
-        <div
-          style={{
-            width: 64,
-            height: 32,
-            borderRadius: 8,
-            background: '#010604',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'center',
-            gap: 4,
-            paddingLeft: 10,
-          }}
-        >
-          <div style={{ width: 30, height: 4, borderRadius: 2, background: '#7dffb4' }} />
-          <div style={{ width: 20, height: 4, borderRadius: 2, background: '#7dffb4', opacity: 0.7 }} />
-          <div style={{ width: 12, height: 4, borderRadius: 2, background: '#7dffb4', opacity: 0.4 }} />
-        </div>
+        {/* biome-ignore lint/performance/noImgElement: ImageResponse draws plain elements, not next/image. */}
+        <img src={MARK} width={64} height={32} alt="" />
         Sōba
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
         <div style={{ fontSize: 68, fontWeight: 700, letterSpacing: -2, lineHeight: 1.08, maxWidth: 860 }}>
           Your trading session on your glasses
         </div>
-        <div style={{ fontSize: 30, color: '#a8b8b0' }}>
+        <div style={{ fontSize: 30, color: '#a3b2ad' }}>
           Positions, bets and risk at a glance. Act with a tap.
         </div>
       </div>
@@ -59,8 +47,8 @@ export default function OpengraphImage() {
           alignSelf: 'flex-start',
           padding: '22px 28px',
           borderRadius: 18,
-          background: '#010604',
-          color: '#7dffb4',
+          background: BRAND.lensGround,
+          color: BRAND.lens,
           fontSize: 26,
           fontFamily: 'monospace',
         }}

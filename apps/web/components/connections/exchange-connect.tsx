@@ -6,8 +6,9 @@ import { Check, ClipboardPaste, ExternalLink, X } from 'lucide-react'
 import Link from 'next/link'
 import { type ReactNode, useId, useState } from 'react'
 import { type ReportLine, SafetyReceipt } from '@/components/connections/connect-panel'
-import { buttonClasses, CommandButton } from '@/components/ui/command-button'
+import { Button, buttonClasses } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
+import { InlineAlert } from '@/components/ui/inline-alert'
 import { Input } from '@/components/ui/input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Stepper, StepperIndicator, StepperItem, StepperSeparator } from '@/components/ui/stepper'
@@ -90,12 +91,12 @@ export function ExchangeConnect({
   if (connect.data) {
     return (
       <SafetyReceipt
-        title={`${info.name} ${mode === 'test' ? 'Practice' : 'Live'} connected`}
+        title={`${info.name} ${mode === 'test' ? info.test.label : 'Mainnet'} connected`}
         accountRef={connect.data.accountRef}
         report={connect.data.report}
         actions={
           <>
-            <CommandButton onClick={onDone}>Done</CommandButton>
+            <Button onClick={onDone}>Done</Button>
             <Link href={ROUTES.app} className={buttonClasses('secondary')}>
               See it on Home
             </Link>
@@ -158,10 +159,10 @@ export function ExchangeConnect({
           />
         </Field>
       )}
-      {pasteError && <p className="text-[14px] text-warn">{pasteError}</p>}
-      <CommandButton type="submit" className="mt-2 w-full" disabled={!ready || connect.isPending}>
+      {pasteError && <p className="text-md text-warn">{pasteError}</p>}
+      <Button type="submit" className="mt-2 w-full" disabled={!ready || connect.isPending}>
         {connect.isPending ? `Checking with ${info.name}…` : 'Check and connect'}
-      </CommandButton>
+      </Button>
     </form>
   )
 
@@ -178,20 +179,16 @@ export function ExchangeConnect({
               connect.reset()
             }}
             options={[
-              { value: 'test', label: `Practice · ${info.test.label}` },
-              { value: 'live', label: 'Live' },
+              { value: 'test', label: info.test.label },
+              { value: 'live', label: 'Mainnet' },
             ]}
           />
         ) : (
-          <span className="self-start rounded-[8px] bg-control px-2.5 py-1 text-[13px] font-medium text-headline">
-            {mode === 'test'
-              ? `Practice · ${info.test.label}`
-              : info.test.available
-                ? 'Live'
-                : 'Live · read-only'}
+          <span className="self-start rounded-sm bg-control px-2.5 py-1 text-sm font-medium text-ink">
+            {mode === 'test' ? info.test.label : info.test.available ? 'Mainnet' : 'Mainnet · read-only'}
           </span>
         )}
-        <p className="text-[14px] text-caption">{mode === 'test' ? info.test.note : g.liveNote}</p>
+        <p className="text-md text-muted-ink">{mode === 'test' ? info.test.note : g.liveNote}</p>
       </div>
 
       <Stepper orientation="vertical" value={0}>
@@ -202,34 +199,33 @@ export function ExchangeConnect({
             className="relative items-start not-last:flex-1"
           >
             <div className="flex w-full items-start gap-4 pb-8">
-              <StepperIndicator className="size-7 shrink-0 bg-control text-[12px] font-semibold text-headline" />
+              <StepperIndicator className="size-7 shrink-0 bg-control text-xs font-semibold text-ink" />
               <div className="flex min-w-0 flex-1 flex-col gap-3">
                 {step ? (
                   <GuideStepBody step={step} ips={ips} ipsPending={egress.isPending} venueName={info.name} />
                 ) : (
                   <>
-                    <p className="text-[17px] tracking-[-0.02em] text-headline">Paste your key</p>
+                    <p className="text-lg tracking-[-0.02em] text-ink">Paste your key</p>
                     {fields}
                   </>
                 )}
               </div>
             </div>
             {index < all.length - 1 && (
-              <StepperSeparator className="absolute top-8 bottom-0 left-3.5 m-0 w-px -translate-x-1/2 bg-edge" />
+              <StepperSeparator className="absolute top-8 bottom-0 left-3.5 m-0 w-px -translate-x-1/2 bg-hairline" />
             )}
           </StepperItem>
         ))}
       </Stepper>
 
       {connect.error && (
-        <div role="alert" className="flex flex-col gap-1 border border-down/40 bg-down/5 px-4 py-3">
-          <p className="text-[15px] text-down">{connect.error.message}</p>
-          {failure?.fix && <p className="text-[15px] text-body">{failure.fix}</p>}
-          <p className="text-[13px] text-caption">Nothing was saved.</p>
-        </div>
+        <InlineAlert tone="error" title={connect.error.message}>
+          {failure?.fix && <p>{failure.fix}</p>}
+          <p className="text-muted-ink">Nothing was saved.</p>
+        </InlineAlert>
       )}
 
-      <p className="border-t border-edge pt-5 text-[13px] text-caption">
+      <p className="border-t border-hairline pt-5 text-sm text-muted-ink">
         Sōba asks {info.name} what the key can do before saving it, and refuses any key that can withdraw or
         move money. Keys are encrypted and deleted when you disconnect.
       </p>
@@ -252,8 +248,8 @@ function GuideStepBody({
     <>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-[17px] tracking-[-0.02em] text-headline">{step.title}</p>
-          <p className="mt-1 text-[14px] text-caption">{step.detail}</p>
+          <p className="text-lg tracking-[-0.02em] text-ink">{step.title}</p>
+          <p className="mt-1 text-md text-muted-ink">{step.detail}</p>
         </div>
         {step.kind === 'open' && (
           <a href={step.url} target="_blank" rel="noreferrer" className={buttonClasses('secondary', 'sm')}>
@@ -263,23 +259,23 @@ function GuideStepBody({
         )}
       </div>
       {step.kind === 'permissions' && (
-        <div className="grid gap-4 border border-edge bg-panel p-4 sm:grid-cols-2">
+        <div className="grid gap-4 border border-hairline bg-surface p-4 sm:grid-cols-2">
           <div className="flex flex-col gap-2">
-            <p className="text-[13px] font-medium text-caption">Turn on</p>
+            <p className="text-sm font-medium text-muted-ink">Turn on</p>
             <ul className="flex flex-col gap-1.5">
               {step.on.map((label) => (
-                <li key={label} className="flex items-start gap-2 text-[14px] text-body">
-                  <Check aria-hidden className="mt-0.5 size-3.5 shrink-0 text-command" />
+                <li key={label} className="flex items-start gap-2 text-md text-body">
+                  <Check aria-hidden className="mt-0.5 size-3.5 shrink-0 text-accent-ink" />
                   {label}
                 </li>
               ))}
             </ul>
           </div>
           <div className="flex flex-col gap-2">
-            <p className="text-[13px] font-medium text-caption">Leave off</p>
+            <p className="text-sm font-medium text-muted-ink">Leave off</p>
             <ul className="flex flex-col gap-1.5">
               {step.off.map((label) => (
-                <li key={label} className="flex items-start gap-2 text-[14px] text-caption">
+                <li key={label} className="flex items-start gap-2 text-md text-muted-ink">
                   <X aria-hidden className="mt-0.5 size-3.5 shrink-0 text-down" />
                   {label}
                 </li>
@@ -289,8 +285,8 @@ function GuideStepBody({
         </div>
       )}
       {step.kind === 'ip' && (
-        <div className="flex items-center justify-between gap-3 border border-edge bg-panel py-2 pr-2 pl-4">
-          <code className="truncate font-mono text-[15px] text-headline">
+        <div className="flex items-center justify-between gap-3 border border-hairline bg-surface py-2 pr-2 pl-4">
+          <code className="truncate font-mono text-base text-ink">
             {ipsPending
               ? 'Finding Sōba’s address…'
               : ips.length
@@ -320,13 +316,13 @@ function Field({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-3">
-        <label htmlFor={id} className="text-[13px] font-medium text-caption">
+        <label htmlFor={id} className="text-sm font-medium text-muted-ink">
           {label}
         </label>
         <button
           type="button"
           onClick={onPaste}
-          className="touch-target flex items-center gap-1.5 rounded-[4px] text-[13px] text-caption transition-colors hover:text-headline"
+          className="touch-target flex items-center gap-1.5 rounded-xs text-sm text-muted-ink transition-colors hover:text-ink"
         >
           <ClipboardPaste aria-hidden className="size-3.5" /> Paste
         </button>

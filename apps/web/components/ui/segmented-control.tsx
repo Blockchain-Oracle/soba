@@ -45,9 +45,9 @@ export type SegmentedControlProps = {
 }
 
 const SIZES = {
-  sm: { bar: 'h-8 p-0.5 text-[13px]', seg: 'px-3 gap-1.5', radius: 8 },
+  sm: { bar: 'h-8 p-0.5 text-sm', seg: 'px-3 gap-1.5', radius: 8 },
   md: { bar: 'h-9 p-[3px] text-sm', seg: 'px-3.5 gap-1.5', radius: 9 },
-  lg: { bar: 'h-11 p-1 text-[15px]', seg: 'px-4 gap-2', radius: 10 },
+  lg: { bar: 'h-11 p-1 text-base', seg: 'px-4 gap-2', radius: 10 },
 } as const
 
 type Norm = { value: string; label: ReactNode; icon?: ReactNode; disabled?: boolean }
@@ -192,7 +192,7 @@ export function SegmentedControl({
         {box && (
           <motion.span
             aria-hidden
-            className="absolute left-0 -z-10 bg-panel shadow-[0_1px_2px_rgb(0_0_0/0.08),inset_0_0_0_1px_var(--soba-field)] dark:bg-control-hover dark:shadow-[inset_0_0_0_1px_var(--soba-field)]"
+            className="absolute left-0 -z-10 bg-control-hover shadow-[inset_0_0_0_1px_var(--soba-field)]"
             style={{ top: box.y, height: box.h, borderRadius: s.radius }}
             initial={false}
             animate={{ x: box.x, width: box.w, scale: pressed ? 0.95 : 1 }}
@@ -226,11 +226,11 @@ export function SegmentedControl({
               onPointerCancel={() => release(false)}
               className={cn(
                 'touch-target flex cursor-pointer items-center justify-center whitespace-nowrap font-medium transition-[color,opacity] duration-200',
-                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-command',
+                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
                 'disabled:cursor-default disabled:opacity-40',
-                i === shown ? 'text-foreground' : 'text-caption hover:text-foreground',
+                i === shown ? 'text-foreground' : 'text-muted-ink hover:text-foreground',
                 // The pill isn't measured until the first layout pass; the selected segment fills itself until then.
-                !box && on && 'bg-panel dark:bg-control-hover',
+                !box && on && 'bg-control-hover',
                 s.seg,
               )}
               style={{ borderRadius: s.radius, touchAction: on && draggable ? 'none' : undefined }}

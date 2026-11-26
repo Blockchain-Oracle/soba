@@ -2,10 +2,12 @@
 
 import type { AlertNotice, Card, GlassView, Portfolio } from '@soba/core'
 import { useQueryClient } from '@tanstack/react-query'
-import { BellRing, X } from 'lucide-react'
-import Link from 'next/link'
+import { BellRing } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { API_ORIGIN } from '@/lib/config'
+import { splitSummary } from '@/lib/format'
 import { keys, type Source } from '@/lib/queries'
 import { ROUTES } from '@/lib/routes'
 
@@ -127,6 +129,9 @@ export function LiveProvider({ source, children }: { source: Source; children: R
           case 'watchlist':
             void client.invalidateQueries({ queryKey: keys.watchlist })
             return
+          case 'shortcuts':
+            void client.invalidateQueries({ queryKey: keys.shortcuts })
+            return
         }
       }
       socket.onclose = () => {
@@ -195,13 +200,13 @@ function ConnectionNotice({ connected }: { connected: boolean }) {
   return (
     <div role="status">
       {notice === 'paused' && (
-        <p className="mb-4 flex w-fit items-center gap-2 rounded-[10px] bg-warn-soft px-3 py-1.5 text-[13px] font-medium text-warn">
+        <p className="mb-4 flex w-fit items-center gap-2 rounded-sm bg-warn-soft px-3 py-1.5 text-sm font-medium text-warn">
           <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-warn" />
           Live updates paused, reconnecting…
         </p>
       )}
       {notice === 'back' && (
-        <p className="mb-4 flex w-fit items-center gap-2 rounded-[10px] bg-up-soft px-3 py-1.5 text-[13px] font-medium text-up">
+        <p className="mb-4 flex w-fit items-center gap-2 rounded-sm bg-up-soft px-3 py-1.5 text-sm font-medium text-up">
           <span aria-hidden className="size-1.5 rounded-full bg-up" />
           Live again
         </p>
@@ -211,53 +216,31 @@ function ConnectionNotice({ connected }: { connected: boolean }) {
 }
 
 /**
- * An alert that fired while this page is open: the same words as the lens, for
- * anyone without glasses on. It stays a few seconds; Activity keeps it.
+ * An alert that fired while this page is open: the same words as the lens, as
+ * a toast, for anyone without glasses on. Activity keeps it for good.
  */
 function AlertToast({ alert, onClose }: { alert: AlertNotice | null; onClose: () => void }) {
+  const router = useRouter()
   useEffect(() => {
     if (!alert) return
-    const hide = setTimeout(onClose, ALERT_SHOWN_MS)
-    return () => clearTimeout(hide)
-  }, [alert, onClose])
-
-  return (
-    <div
-      role="alert"
-      className="pointer-events-none fixed inset-x-4 bottom-[calc(76px+env(safe-area-inset-bottom))] z-50 flex justify-end md:bottom-6 md:left-auto md:right-6"
-    >
-      {alert && (
-        <div className="pointer-events-auto flex w-full max-w-[380px] animate-in items-start gap-3 rounded-[16px] bg-panel p-4 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.35),inset_0_0_0_1px_var(--soba-rule)] fade-in slide-in-from-bottom-2">
-          <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-command/12 text-command">
-            <BellRing className="size-[18px]" aria-hidden />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-[12px] font-medium text-caption">{alert.title}</p>
-            <p className="text-[15px] font-semibold text-headline">{alert.lines[0]}</p>
-            {alert.lines.slice(1, 3).map((line) => (
-              <p key={line} className="num truncate text-[13px] text-caption">
-                {line}
-              </p>
-            ))}
-            <Link
-              href={`${ROUTES.activity}?kind=alerts`}
-              className="touch-target mt-1.5 inline-block text-[13px] font-medium text-command underline-offset-2 hover:underline focus-visible:underline"
-            >
-              See it in Activity
-            </Link>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Dismiss alert"
-            className="touch-target -m-1 grid size-8 place-items-center rounded-[8px] text-caption hover:bg-soft hover:text-headline"
-          >
-            <X className="size-4" aria-hidden />
-          </button>
-        </div>
-      )}
-    </div>
-  )
+    // A sentence on the website (the lens's clipped lines read oddly in a
+    // toast). What follows the summary's last " · " (a fill's dollar value, a
+    // market's name) moves under it beside the app, so the headline stays one line.
+    const [headline, tail] = alert.summary
+      ? splitSummary(alert.summary)
+      : [alert.lines[0] ?? alert.title, null]
+    toast(headline, {
+      id: alert.replaces,
+      description: alert.summary
+        ? [alert.title, tail].filter(Boolean).join(' · ')
+        : [alert.title, ...alert.lines.slice(1, 3)].join(' · '),
+      icon: <BellRing className="size-4 text-accent-ink" aria-hidden />,
+      duration: ALERT_SHOWN_MS,
+      action: { label: 'Activity', onClick: () => router.push(`${ROUTES.activity}?kind=alerts`) },
+    })
+    onClose()
+  }, [alert, onClose, router])
+  return null
 }
 
 export function useLive(): LiveState {

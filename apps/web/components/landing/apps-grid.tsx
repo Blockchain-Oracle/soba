@@ -15,10 +15,10 @@ export function AppsGrid() {
       className="mx-auto max-w-[1284px] scroll-mt-24 px-4 pt-24 sm:pt-28"
     >
       <div className="mx-auto max-w-[828px] text-center">
-        <h2 id="apps-title" className="text-heading text-headline">
+        <h2 id="apps-title" className="text-heading text-ink">
           The apps you already trade on
         </h2>
-        <p className="text-support mt-3 text-caption">
+        <p className="text-support mt-3 text-muted-ink">
           Crypto futures, prediction markets, exchanges and wallets, side by side.
         </p>
       </div>
@@ -36,8 +36,8 @@ export function AppsGrid() {
                 height={44}
               />
               <div className="min-w-0 flex-1">
-                <p className="text-[16px] font-semibold text-headline">{venue.name}</p>
-                <p className="truncate text-[14px] text-caption">{venue.blurb}</p>
+                <p className="text-[16px] font-semibold text-ink">{venue.name}</p>
+                <p className="truncate text-[14px] text-muted-ink">{venue.blurb}</p>
               </div>
               <div className="flex shrink-0 flex-col items-end gap-1">
                 {ready ? (
@@ -63,10 +63,10 @@ function Chip({ children, tone }: { children: React.ReactNode; tone?: 'live' | '
       className={cn(
         'rounded-[8px] px-2 py-0.5 text-[12px] font-medium',
         tone === 'live'
-          ? 'bg-soft text-command'
+          ? 'bg-accent-soft text-accent-ink'
           : tone === 'soon'
-            ? 'bg-control text-dim'
-            : 'bg-control text-caption',
+            ? 'bg-control text-muted-ink'
+            : 'bg-control text-muted-ink',
       )}
     >
       {children}

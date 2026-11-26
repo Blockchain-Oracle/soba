@@ -4,8 +4,12 @@ import { ALERTS, type PriceAlert, type WatchCandidate, type WatchItem, type Watc
 import { formatCents, signedCents } from '@soba/glass-format'
 import { Bell, BellRing, Check, ExternalLink, Plus, Search, X } from 'lucide-react'
 import { type FormEvent, useEffect, useId, useState } from 'react'
-import { buttonClasses, CommandButton } from '@/components/ui/command-button'
+import { StarterCoins } from '@/components/overview/get-started'
+import { Button, buttonClasses } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { InlineAlert } from '@/components/ui/inline-alert'
 import { Input } from '@/components/ui/input'
+import { Loading, Skeleton } from '@/components/ui/skeleton'
 import { friendlyError } from '@/lib/api'
 import { clock, coinPrice, signedPercent } from '@/lib/format'
 import {
@@ -41,7 +45,7 @@ function Thumb({ src, name }: { src: string | null; name: string }) {
     return (
       <span
         aria-hidden
-        className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-control text-[13px] font-bold text-caption"
+        className="grid size-9 shrink-0 place-items-center rounded-sm bg-control text-sm font-bold text-muted-ink"
       >
         {name.slice(0, 1)}
       </span>
@@ -56,7 +60,7 @@ function Thumb({ src, name }: { src: string | null; name: string }) {
       height={36}
       loading="lazy"
       onError={() => setBroken(true)}
-      className="size-9 shrink-0 rounded-[10px] bg-control object-cover"
+      className="size-9 shrink-0 rounded-sm bg-control object-cover"
     />
   )
 }
@@ -73,49 +77,37 @@ export function Watchlist() {
   const full = items.length >= ALERTS.maxWatchItems
 
   return (
-    <section aria-labelledby="watchlist" className="panel p-5 sm:p-6">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id="watchlist" className="text-[16px] font-bold text-headline">
-          Watchlist
-        </h2>
-        {items.length > 0 && (
-          <p className="num text-[12px] text-caption">
-            {items.length} of {ALERTS.maxWatchItems}
-          </p>
-        )}
-      </div>
-      <p className="text-support mt-1 text-caption">
-        Coins and markets you follow. Your glasses show them after your positions.
-      </p>
-
+    <Card aria-label="Your watchlist">
       <AddToWatchlist watched={items} full={full} />
 
       {watchlist.isPending ? (
-        <div className="mt-4 flex flex-col gap-3" role="status" aria-label="Loading your watchlist">
+        <Loading label="Loading your watchlist" className="mt-4 flex flex-col gap-2">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-14 animate-pulse rounded-[12px] bg-control" />
+            <Skeleton key={i} className="h-12" />
           ))}
-        </div>
+        </Loading>
       ) : watchlist.isError ? (
-        <p className="mt-4 text-[14px] text-down">
+        <InlineAlert tone="error" className="mt-4">
           {friendlyError(watchlist.error, 'Your watchlist didn’t load. Refresh to try again.')}
-        </p>
+        </InlineAlert>
       ) : items.length === 0 ? (
-        <div className="mt-4 rounded-[14px] bg-control px-4 py-5 text-[14px] text-caption">
-          <p className="font-medium text-headline">Nothing watched yet</p>
-          <p className="mt-1">
-            Search above for a coin like BTC or a market like “Fed rate cut”. Set an alert on any of them and
-            your glasses tell you when it crosses the line.
-          </p>
+        <div className="mt-4 flex flex-col gap-3">
+          <p className="text-sm text-muted-ink">Start with one: your glasses tell you when it moves.</p>
+          <StarterCoins />
         </div>
       ) : (
-        <ul className="mt-2 divide-y divide-rule">
-          {items.map((item) => (
-            <WatchRow key={item.id} item={item} quote={quotes.get(item.id)} />
-          ))}
-        </ul>
+        <>
+          <ul className="mt-2 divide-y divide-hairline">
+            {items.map((item) => (
+              <WatchRow key={item.id} item={item} quote={quotes.get(item.id)} />
+            ))}
+          </ul>
+          <p className="num mt-3 text-xs text-muted-ink">
+            {items.length} of {ALERTS.maxWatchItems}
+          </p>
+        </>
       )}
-    </section>
+    </Card>
   )
 }
 
@@ -155,7 +147,7 @@ function AddToWatchlist({ watched, full }: { watched: WatchItem[]; full: boolean
       </label>
       <div className="relative">
         <Search
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-dim"
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-ink"
           aria-hidden
         />
         <Input
@@ -175,14 +167,14 @@ function AddToWatchlist({ watched, full }: { watched: WatchItem[]; full: boolean
         Results appear below as you type.
       </p>
       {error && (
-        <p role="alert" className="mt-2 text-[13px] text-down">
+        <InlineAlert tone="error" className="mt-2">
           {error}
-        </p>
+        </InlineAlert>
       )}
       {searching && (
-        <div id={resultsId} className="mt-2 rounded-[14px] p-1 shadow-[inset_0_0_0_1px_var(--soba-rule)]">
+        <div id={resultsId} className="mt-2 rounded-md p-1 shadow-[inset_0_0_0_1px_var(--soba-rule)]">
           {results.length === 0 ? (
-            <p role="status" className="px-3 py-3 text-[14px] text-caption">
+            <p role="status" className="px-3 py-3 text-md text-muted-ink">
               {search.isFetching || settled !== query
                 ? 'Searching…'
                 : `Nothing open matches “${query.trim()}”. Coins go by their symbol, like SOL.`}
@@ -198,18 +190,18 @@ function AddToWatchlist({ watched, full }: { watched: WatchItem[]; full: boolean
                       type="button"
                       onClick={() => pick(c)}
                       disabled={on || add.isPending}
-                      className="flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2 text-left hover:bg-control focus-visible:bg-control disabled:opacity-60"
+                      className="flex w-full items-center gap-3 rounded-sm px-2.5 py-2 text-left hover:bg-control focus-visible:bg-control disabled:opacity-60"
                     >
                       <Thumb src={c.kind === 'coin' ? coinLogo(c.symbol) : c.icon} name={name} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[14px] font-medium text-headline">{name}</span>
-                        <span className="block text-[12px] text-caption">
+                        <span className="block truncate text-md font-medium text-ink">{name}</span>
+                        <span className="block text-xs text-muted-ink">
                           {c.kind === 'coin'
                             ? `Coin · Hyperliquid${c.price !== null ? ` · ${coinPrice(c.price)}` : ''}`
                             : `Polymarket · ${c.outcome}${c.price !== null ? ` ${formatCents(c.price)}` : ''}`}
                         </span>
                       </span>
-                      <span className="flex shrink-0 items-center gap-1 text-[13px] font-medium text-command">
+                      <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-accent-ink">
                         {on ? (
                           <>
                             <Check className="size-4" aria-hidden /> Watching
@@ -246,17 +238,17 @@ function WatchRow({ item, quote }: { item: WatchItem; quote: WatchQuote | undefi
         <div className="min-w-0 flex-1">
           {item.kind === 'coin' ? (
             <>
-              <p className="text-[15px] font-semibold text-headline">{item.symbol}</p>
-              <p className="text-[12px] text-caption">Hyperliquid price</p>
+              <p className="text-base font-semibold text-ink">{item.symbol}</p>
+              <p className="text-xs text-muted-ink">Hyperliquid price</p>
             </>
           ) : (
             <>
-              <p className="line-clamp-2 text-[14px] font-semibold text-headline">{item.title}</p>
+              <p className="line-clamp-2 text-md font-semibold text-ink">{item.title}</p>
               <a
                 href={item.url}
                 target="_blank"
                 rel="noreferrer"
-                className="touch-target inline-flex items-center gap-1 text-[12px] text-caption hover:text-headline"
+                className="touch-target inline-flex items-center gap-1 text-xs text-muted-ink hover:text-ink"
               >
                 Polymarket <ExternalLink className="size-3" aria-hidden />
                 <span className="sr-only">(opens in a new tab)</span>
@@ -266,10 +258,10 @@ function WatchRow({ item, quote }: { item: WatchItem; quote: WatchQuote | undefi
         </div>
         <div className="shrink-0 text-right">
           {quote?.closed ? (
-            <p className="text-[13px] text-caption">Closed</p>
+            <p className="text-sm text-muted-ink">Closed</p>
           ) : (
             <>
-              <p className="num text-[15px] font-semibold text-headline">
+              <p className="num text-base font-semibold text-ink">
                 {quote?.price === null || quote?.price === undefined
                   ? '—'
                   : item.kind === 'coin'
@@ -277,7 +269,7 @@ function WatchRow({ item, quote }: { item: WatchItem; quote: WatchQuote | undefi
                     : `${item.outcome} ${formatCents(quote.price)}`}
               </p>
               {change !== null && (
-                <p className={cn('num text-[12px] font-medium', change >= 0 ? 'text-up' : 'text-down')}>
+                <p className={cn('num text-xs font-medium', change >= 0 ? 'text-up' : 'text-down')}>
                   {item.kind === 'coin' ? signedPercent(change) : signedCents(change)} today
                 </p>
               )}
@@ -292,20 +284,20 @@ function WatchRow({ item, quote }: { item: WatchItem; quote: WatchQuote | undefi
         ))}
         <div className="ml-auto flex items-center gap-1">
           {canAlert && !adding && (
-            <CommandButton variant="ghost" size="sm" onClick={() => setAdding(true)} className="h-8 px-2.5">
+            <Button variant="ghost" size="sm" onClick={() => setAdding(true)} className="h-8 px-2.5">
               <Bell className="size-4" aria-hidden />
               Alert<span className="sr-only"> on {name}</span>
-            </CommandButton>
+            </Button>
           )}
-          <CommandButton
+          <Button
             variant="ghost"
             size="sm"
             onClick={() => remove.mutate(item.id)}
             disabled={remove.isPending}
-            className="h-8 px-2.5 text-caption"
+            className="h-8 px-2.5 text-muted-ink"
           >
             Remove<span className="sr-only"> {name}</span>
-          </CommandButton>
+          </Button>
         </div>
       </div>
 
@@ -323,8 +315,8 @@ function AlertChip({ item, alert }: { item: WatchItem; alert: PriceAlert }) {
   return (
     <span
       className={cn(
-        'inline-flex h-8 max-w-full items-center gap-1.5 rounded-[10px] pr-1 pl-2.5 text-[13px] font-medium whitespace-nowrap',
-        fired ? 'bg-control text-caption' : 'bg-soft text-command',
+        'inline-flex h-8 max-w-full items-center gap-1.5 rounded-sm pr-1 pl-2.5 text-sm font-medium whitespace-nowrap',
+        fired ? 'bg-control text-muted-ink' : 'bg-accent-soft text-accent-ink',
       )}
     >
       {fired ? (
@@ -342,7 +334,7 @@ function AlertChip({ item, alert }: { item: WatchItem; alert: PriceAlert }) {
           type="button"
           onClick={() => rearm.mutate(alert.id)}
           disabled={rearm.isPending}
-          className="touch-target shrink-0 rounded-[7px] px-1.5 py-0.5 text-command hover:bg-soft"
+          className="touch-target shrink-0 rounded-xs px-1.5 py-0.5 text-accent-ink hover:bg-accent-soft"
         >
           Turn on again
         </button>
@@ -352,7 +344,7 @@ function AlertChip({ item, alert }: { item: WatchItem; alert: PriceAlert }) {
         onClick={() => remove.mutate(alert.id)}
         disabled={remove.isPending}
         aria-label={`Remove the alert at ${line}`}
-        className="touch-target grid size-6 shrink-0 place-items-center rounded-[7px] hover:bg-panel/70"
+        className="touch-target grid size-6 shrink-0 place-items-center rounded-xs hover:bg-surface/70"
       >
         <X className="size-3.5" aria-hidden />
       </button>
@@ -405,8 +397,8 @@ function AlertForm({
   }
 
   return (
-    <form onSubmit={submit} className="rounded-[14px] bg-control p-3.5 sm:ml-12">
-      <label htmlFor={inputId} className="text-[13px] font-medium text-headline">
+    <form onSubmit={submit} className="rounded-md bg-control p-3.5 sm:ml-12">
+      <label htmlFor={inputId} className="text-sm font-medium text-ink">
         {coin ? `${item.symbol} price in dollars` : `${item.outcome} odds in cents`}
       </label>
       <div className="mt-2 flex flex-wrap gap-2">
@@ -419,23 +411,23 @@ function AlertForm({
           placeholder={now === null ? '' : coin ? String(Math.round(now)) : String(Math.round(now * 100))}
           aria-describedby={noteId}
           aria-invalid={error ? true : undefined}
-          className="h-9 w-40 bg-panel"
+          className="h-9 w-40 bg-surface"
         />
-        <CommandButton type="submit" size="sm" disabled={add.isPending}>
+        <Button type="submit" size="sm" disabled={add.isPending}>
           {add.isPending ? 'Saving…' : 'Save alert'}
-        </CommandButton>
+        </Button>
         <button type="button" onClick={onClose} className={buttonClasses('ghost', 'sm')}>
           Cancel
         </button>
       </div>
-      <p id={noteId} aria-live="polite" className="mt-2 text-[13px] text-caption">
+      <p id={noteId} aria-live="polite" className="mt-2 text-sm text-muted-ink">
         {sentence}
         {now !== null && <span className="num"> · now {priceText(item, now)}</span>}
       </p>
       {error && (
-        <p role="alert" className="mt-1 text-[13px] text-down">
+        <InlineAlert tone="error" className="mt-1">
           {error}
-        </p>
+        </InlineAlert>
       )}
     </form>
   )

@@ -1,8 +1,8 @@
 'use client'
 
 import type { IChartApi, ISeriesApi, UTCTimestamp } from 'lightweight-charts'
-import { useTheme } from 'next-themes'
 import { useEffect, useRef, useState } from 'react'
+import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
 export interface ChartPoint {
@@ -48,7 +48,6 @@ export function ValueChart({
   const hover = useRef(onHover)
   hover.current = onHover
   const [ready, setReady] = useState(false)
-  const { resolvedTheme } = useTheme()
 
   // The library loads only where a chart is drawn.
   useEffect(() => {
@@ -62,7 +61,7 @@ export function ValueChart({
             background: { type: ColorType.Solid, color: 'transparent' },
             textColor: token('--soba-caption'),
             fontFamily: 'var(--font-geist), ui-sans-serif, system-ui',
-            // Credited with a text link instead: the logo can't be read in dark mode or by screen readers.
+            // Credited with a text link instead: the logo can't be read on the dark page or by screen readers.
             attributionLogo: false,
           },
           grid: { vertLines: { visible: false }, horzLines: { visible: false } },
@@ -104,14 +103,16 @@ export function ValueChart({
 
   useEffect(() => {
     if (!ready || !series.current) return
-    series.current.setData(
-      points.map((p) => ({ time: Math.floor(p.t / 1000) as UTCTimestamp, value: p.value })),
-    )
+    // The chart wants one point per second, oldest first. Two samples can land
+    // in the same second (the live "now" point right after a stored one): the
+    // later one wins.
+    const bySecond = new Map<number, number>()
+    for (const p of [...points].sort((a, b) => a.t - b.t)) bySecond.set(Math.floor(p.t / 1000), p.value)
+    series.current.setData([...bySecond].map(([time, value]) => ({ time: time as UTCTimestamp, value })))
     chart.current?.timeScale().fitContent()
   }, [points, ready])
 
-  // Colours follow the theme and the range's direction.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: resolvedTheme changes the tokens read here
+  // Colours come from the tokens and the range's direction.
   useEffect(() => {
     if (!ready || !series.current || !chart.current) return
     const line = token(tone === 'up' ? '--soba-up' : '--soba-down')
@@ -126,7 +127,7 @@ export function ValueChart({
       layout: { textColor: token('--soba-caption') },
       crosshair: { vertLine: { color: token('--soba-rule') } },
     })
-  }, [ready, tone, resolvedTheme])
+  }, [ready, tone])
 
   return (
     <>
@@ -137,16 +138,14 @@ export function ValueChart({
           className="absolute inset-0"
           onPointerLeave={() => hover.current?.(null)}
         />
-        {!ready && (
-          <div aria-hidden className="absolute inset-0 animate-pulse rounded-[12px] bg-control/60" />
-        )}
+        {!ready && <Skeleton className="absolute inset-0 rounded-md" />}
       </div>
-      <p className="mt-1 text-right text-[11px] text-dim">
+      <p className="mt-1 text-right text-2xs text-muted-ink">
         <a
           href="https://www.tradingview.com/"
           target="_blank"
           rel="noopener noreferrer"
-          className="touch-target hover:text-caption hover:underline"
+          className="touch-target hover:text-muted-ink hover:underline"
         >
           Chart by TradingView<span className="sr-only"> (opens in a new tab)</span>
         </a>

@@ -1,10 +1,10 @@
 'use client'
 
 import { createAppKit } from '@reown/appkit/react'
-import { useTheme } from 'next-themes'
 import { type ReactNode, useEffect } from 'react'
 import { type Config, WagmiProvider } from 'wagmi'
 import { reownProjectId, wagmiAdapter, walletNetworks } from '@/lib/wallet-config'
+import { setWalletPickerOpenCheck } from '@/lib/wallet-picker'
 
 /**
  * Wallets (Reown AppKit + wagmi), loaded only by the pages that use one:
@@ -25,7 +25,7 @@ export const appKit =
           name: 'Sōba',
           description: 'Your trading session on Even G2 glasses',
           url: window.location.origin,
-          icons: [`${window.location.origin}/icon.svg`],
+          icons: [`${window.location.origin}/apple-icon`],
         },
         // A wallet on any network can sign in or approve: Sōba never asks people to
         // switch networks just to sign a message (only Polymarket's own signing needs Polygon).
@@ -36,14 +36,15 @@ export const appKit =
       })
     : null
 
-/** The wallet picker follows the site's light or dark theme, accent included. */
+// Panels ask this before closing on Escape (lib/wallet-picker).
+if (appKit) setWalletPickerOpenCheck(() => appKit.isOpen())
+
+/** The wallet picker in Sōba's one theme: dark, with the render's mint-green as its accent. */
 function WalletThemeSync() {
-  const { resolvedTheme } = useTheme()
   useEffect(() => {
-    const mode = resolvedTheme === 'dark' ? 'dark' : 'light'
-    appKit?.setThemeMode(mode)
-    appKit?.setThemeVariables({ '--apkt-accent': mode === 'dark' ? '#43d892' : '#0a7449' })
-  }, [resolvedTheme])
+    appKit?.setThemeMode('dark')
+    appKit?.setThemeVariables({ '--apkt-accent': '#86d9a6' })
+  }, [])
   return null
 }
 

@@ -7,11 +7,14 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { useAccount, useWalletClient } from 'wagmi'
 import { SafetyReceipt } from '@/components/connections/connect-panel'
+import { ConnectedWallet, SwitchWalletButton } from '@/components/connections/connected-wallet'
 import { openWallet } from '@/components/providers/wallet-provider'
-import { buttonClasses, CommandButton } from '@/components/ui/command-button'
+import { Button, buttonClasses } from '@/components/ui/button'
+import { InlineAlert } from '@/components/ui/inline-alert'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Stepper, StepperIndicator, StepperItem, StepperSeparator } from '@/components/ui/stepper'
-import { api, friendlyError } from '@/lib/api'
+import { ApiError, api, friendlyError } from '@/lib/api'
+import { keys } from '@/lib/query-keys'
 import { ROUTES } from '@/lib/routes'
 import { shortAddress } from '@/lib/venues'
 
@@ -28,7 +31,12 @@ export function HyperliquidConnect({ onDone, presetMode }: { onDone: () => void;
   const venue = VENUES.hyperliquid
   const [mode, setMode] = useState<Mode>(presetMode ?? 'test')
   const [step, setStep] = useState<Step>('idle')
-  const [error, setError] = useState<{ message: string; faucet?: boolean } | null>(null)
+  /** `wallet`: the wallet itself is the problem (no account, no deposit): offer another one. */
+  const [error, setError] = useState<{
+    message: string
+    help?: { label: string; url: string }
+    wallet?: boolean
+  } | null>(null)
   const { address, isConnected } = useAccount()
   const { data: walletClient } = useWalletClient()
   const queryClient = useQueryClient()
@@ -54,18 +62,33 @@ export function HyperliquidConnect({ onDone, presetMode }: { onDone: () => void;
 
       setStep('verifying')
       await activateWithRetry(prep.connectionId)
-      await queryClient.invalidateQueries({ queryKey: ['connections'] })
+      // Everything that shows accounts reads again now (the live push refines it as the first read lands).
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['connections'] }),
+        queryClient.invalidateQueries({ queryKey: keys.portfolio('me') }),
+        queryClient.invalidateQueries({ queryKey: keys.me }),
+        queryClient.invalidateQueries({ queryKey: ['history'] }),
+      ])
       setStep('done')
     } catch (err) {
       setStep('idle')
       const message = err instanceof Error ? err.message : String(err)
-      if (/deposit/i.test(message)) {
+      // The server checked the wallet before any key or signature: show its reason and the one place that fixes it.
+      const help =
+        err instanceof ApiError ? (err.body?.help as { label: string; url: string } | undefined) : undefined
+      if (err instanceof ApiError && help) {
+        setError({ message: err.message, help, wallet: true })
+      } else if (/deposit/i.test(message)) {
         setError({
           message:
             mode === 'test'
               ? 'This wallet has no Hyperliquid Testnet balance yet. Get practice USDC from the faucet, then try again.'
               : 'This wallet has never deposited on Hyperliquid. Deposit first, then try again.',
-          faucet: mode === 'test',
+          help:
+            mode === 'test'
+              ? { label: 'Get practice USDC', url: FAUCET_URL }
+              : { label: 'Deposit on Hyperliquid', url: 'https://app.hyperliquid.xyz/trade' },
+          wallet: true,
         })
       } else if (/reject|denied|cancel/i.test(message)) {
         setError({ message: 'You cancelled the approval in your wallet. Nothing was changed.' })
@@ -80,20 +103,20 @@ export function HyperliquidConnect({ onDone, presetMode }: { onDone: () => void;
   if (step === 'done' && address) {
     return (
       <SafetyReceipt
-        title={`Hyperliquid ${mode === 'test' ? 'Practice' : 'Live'} connected`}
+        title={`Hyperliquid ${mode === 'test' ? 'Testnet' : 'Mainnet'} connected`}
         accountRef={`Wallet ${shortAddress(address)}`}
         report={[
           { label: 'Trading agent approved by your wallet', status: 'pass' },
           {
             label: 'Cannot withdraw',
             status: 'pass',
-            detail: 'Hyperliquid never lets an approved app move money',
+            detail: 'It can never send money out of your account',
           },
           { label: 'Expires in 180 days', status: 'info', detail: 'Disconnect any time to end it sooner' },
         ]}
         actions={
           <>
-            <CommandButton onClick={onDone}>Done</CommandButton>
+            <Button onClick={onDone}>Done</Button>
             <Link href={ROUTES.app} className={buttonClasses('secondary')}>
               See it on Home
             </Link>
@@ -114,12 +137,12 @@ export function HyperliquidConnect({ onDone, presetMode }: { onDone: () => void;
             value={mode}
             onChange={(next) => setMode(next as Mode)}
             options={[
-              { value: 'test', label: `Practice · ${venue.test.label}` },
-              { value: 'live', label: 'Live' },
+              { value: 'test', label: venue.test.label },
+              { value: 'live', label: 'Mainnet' },
             ]}
           />
         )}
-        <p className="text-[14px] text-caption">
+        <p className="text-md text-muted-ink">
           {mode === 'test'
             ? venue.test.note
             : 'Live uses your real Hyperliquid account. Every order still needs your tap on the glasses.'}
@@ -129,44 +152,34 @@ export function HyperliquidConnect({ onDone, presetMode }: { onDone: () => void;
       <Stepper orientation="vertical" value={walletReady ? 2 : 1}>
         <StepperItem step={1} completed={walletReady} className="relative items-start not-last:flex-1">
           <div className="flex w-full items-start gap-4 pb-8">
-            <StepperIndicator className="size-7 shrink-0 bg-control text-[12px] font-semibold text-headline data-[state=completed]:bg-command data-[state=completed]:text-on-command" />
+            <StepperIndicator className="size-7 shrink-0 bg-control text-xs font-semibold text-ink data-[state=completed]:bg-accent data-[state=completed]:text-on-accent" />
             <div className="flex min-w-0 flex-1 items-start justify-between gap-4">
               <div>
-                <p className="text-[17px] tracking-[-0.02em] text-headline">Connect your wallet</p>
-                <p className="mt-1 text-[14px] text-caption">MetaMask or any WalletConnect wallet.</p>
+                <p className="text-lg tracking-[-0.02em] text-ink">Connect your wallet</p>
+                <p className="mt-1 text-md text-muted-ink">MetaMask or any WalletConnect wallet.</p>
               </div>
               {walletReady && address ? (
-                <button
-                  type="button"
-                  onClick={() => void openWallet()}
-                  className="shrink-0 font-mono text-[13px] text-body underline-offset-4 hover:underline"
-                >
-                  {shortAddress(address)}
-                </button>
+                <ConnectedWallet address={address} className="shrink-0 justify-end" />
               ) : (
-                <CommandButton variant="secondary" size="sm" onClick={() => void openWallet()}>
+                <Button variant="secondary" size="sm" onClick={() => void openWallet()}>
                   Connect
-                </CommandButton>
+                </Button>
               )}
             </div>
           </div>
-          <StepperSeparator className="absolute top-8 bottom-0 left-3.5 m-0 w-px -translate-x-1/2 bg-edge" />
+          <StepperSeparator className="absolute top-8 bottom-0 left-3.5 m-0 w-px -translate-x-1/2 bg-hairline" />
         </StepperItem>
         <StepperItem step={2} loading={busy} className="relative items-start">
           <div className="flex w-full items-start gap-4">
-            <StepperIndicator className="size-7 shrink-0 bg-control text-[12px] font-semibold text-headline" />
+            <StepperIndicator className="size-7 shrink-0 bg-control text-xs font-semibold text-ink" />
             <div className="flex min-w-0 flex-1 flex-col gap-4">
               <div>
-                <p className="text-[17px] tracking-[-0.02em] text-headline">Approve Sōba once</p>
-                <p className="mt-1 text-[14px] text-caption">
+                <p className="text-lg tracking-[-0.02em] text-ink">Approve Sōba once</p>
+                <p className="mt-1 text-md text-muted-ink">
                   One signature. Sōba can trade, never withdraw. Lasts 180 days.
                 </p>
               </div>
-              <CommandButton
-                className="w-full"
-                disabled={!walletReady || !walletClient || busy}
-                onClick={approve}
-              >
+              <Button className="w-full" disabled={!walletReady || !walletClient || busy} onClick={approve}>
                 {step === 'preparing'
                   ? 'Preparing…'
                   : step === 'signing'
@@ -174,29 +187,33 @@ export function HyperliquidConnect({ onDone, presetMode }: { onDone: () => void;
                     : step === 'verifying'
                       ? 'Checking with Hyperliquid…'
                       : 'Approve in my wallet'}
-              </CommandButton>
+              </Button>
             </div>
           </div>
         </StepperItem>
       </Stepper>
 
       {error && (
-        <div
-          role="alert"
-          className="flex flex-col gap-2 border border-down/40 bg-down/5 px-4 py-3 text-[15px]"
-        >
-          <p className="text-down">{error.message}</p>
-          {error.faucet && (
-            <a
-              href={FAUCET_URL}
-              target="_blank"
-              rel="noreferrer"
-              className={buttonClasses('secondary', 'sm', 'self-start')}
-            >
-              Get practice USDC<span className="sr-only"> (opens in a new tab)</span>
-            </a>
+        <InlineAlert tone="error" title={error.message}>
+          {(error.help || error.wallet) && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              {error.wallet && (
+                <SwitchWalletButton className={buttonClasses('secondary', 'sm')} label="Use another wallet" />
+              )}
+              {error.help && (
+                <a
+                  href={error.help.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={buttonClasses('ghost', 'sm')}
+                >
+                  {error.help.label}
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              )}
+            </div>
           )}
-        </div>
+        </InlineAlert>
       )}
     </div>
   )

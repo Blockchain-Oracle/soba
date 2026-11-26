@@ -2,9 +2,9 @@
 
 import { type Mode, practiceCanTrade, VENUE_ORDER, VENUES, type VenueId } from '@soba/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import Image from 'next/image'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Contacts } from '@/components/apps/contacts'
 import { ConnectPanel } from '@/components/connections/connect-panel'
 import { ExchangeConnect } from '@/components/connections/exchange-connect'
@@ -13,8 +13,13 @@ import { HyperliquidRevoke } from '@/components/connections/hyperliquid-revoke'
 import { PolymarketConnect } from '@/components/connections/polymarket-connect'
 import { PolymarketTrading } from '@/components/connections/polymarket-trading'
 import { WalletConnect } from '@/components/connections/wallet-connect'
+import { VenueLogo } from '@/components/kit/asset-icon'
 import { WalletProvider, walletsEnabled } from '@/components/providers/wallet-provider'
-import { CommandButton } from '@/components/ui/command-button'
+import { Button } from '@/components/ui/button'
+import { InlineAlert } from '@/components/ui/inline-alert'
+import { ResponsiveSheet } from '@/components/ui/responsive-sheet'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
 import { api, type ConnectionDto } from '@/lib/api'
 import { isExchangeVenue } from '@/lib/exchange-guides'
 import { ago } from '@/lib/format'
@@ -41,38 +46,65 @@ export function AppsPage() {
 function AppsList() {
   const connections = useConnections()
   const [opening, setOpening] = useState<Opening>(null)
+  const [managing, setManaging] = useState<Opening>(null)
   const live = (connections.data ?? []).filter((c) => c.status === 'active' || c.status === 'error')
+
+  // Arriving from a setup step ("?connect=hyperliquid&mode=test") opens that app's rounded-lg bg-surface shadow-sm straight away.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const venue = params.get('connect')
+    const mode = params.get('mode') === 'live' ? 'live' : 'test'
+    if (venue && (VENUE_ORDER as readonly string[]).includes(venue))
+      setOpening({ venue: venue as VenueId, mode })
+  }, [])
 
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-heading text-headline">Apps</h1>
-        <p className="text-support mt-1 text-caption">
-          One Live and one Practice login per app. Keys can trade, never withdraw.
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Apps</h1>
+        <p className="mt-1 text-md text-muted-ink">
+          The accounts your glasses show. Keys can trade, never withdraw.
         </p>
       </div>
 
       {connections.isPending ? (
         <div className="grid gap-4">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="panel h-40 animate-pulse" />
+            <Skeleton key={i} className="h-40 rounded-lg" />
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4">
-          {[...VENUE_ORDER]
-            // Apps you use first, then the rest in the usual order.
-            .sort((a, b) => Number(live.some((c) => c.venue === b)) - Number(live.some((c) => c.venue === a)))
-            .map((id) => (
-              <AppCard
-                key={id}
-                id={id}
-                connections={live.filter((c) => c.venue === id)}
-                onConnect={(mode) => setOpening({ venue: id, mode })}
-              />
-            ))}
+        <div className="flex flex-col gap-6">
+          {GROUPS.map((group) => (
+            <section key={group.title} aria-labelledby={`group-${group.title}`}>
+              <h2 id={`group-${group.title}`} className="mb-3 text-sm font-medium text-muted-ink">
+                {group.title}
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {group.venues.map((id) => (
+                  <AppTile
+                    key={id}
+                    id={id}
+                    connections={live.filter((c) => c.venue === id)}
+                    onConnect={(mode) => setOpening({ venue: id, mode })}
+                    onManage={(mode) => setManaging({ venue: id, mode })}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
         </div>
       )}
+
+      <ManageSheet
+        managing={managing}
+        connections={live}
+        onClose={() => setManaging(null)}
+        onConnect={(m) => {
+          setManaging(null)
+          setOpening(m)
+        }}
+      />
 
       <ConnectPanel
         venue={opening?.venue ?? null}
@@ -101,7 +133,7 @@ function AppsList() {
               <PolymarketConnect presetMode={opening.mode} onDone={() => setOpening(null)} />
             )
           ) : (
-            <p className="text-[15px] text-down">Hyperliquid and Polymarket can’t be connected right now.</p>
+            <InlineAlert tone="error">Hyperliquid and Polymarket can’t be connected right now.</InlineAlert>
           )
         ) : null}
       </ConnectPanel>
@@ -109,65 +141,154 @@ function AppsList() {
   )
 }
 
-function AppCard({
+/** The apps, grouped the way the hackathon's tracks are. */
+const GROUPS: { title: string; venues: VenueId[] }[] = [
+  { title: 'Crypto & DeFi', venues: ['hyperliquid', 'polymarket', 'gram', 'trust'] },
+  { title: 'Exchanges', venues: ['binance', 'bybit', 'okx', 'coinbase'] },
+]
+
+/** A network's short name on a tile: Mainnet, or the app's own word for its test one. */
+function networkName(id: VenueId, mode: Mode): string {
+  if (mode === 'live') return 'Mainnet'
+  const label = VENUES[id].test.label
+  return label === 'Demo Trading' ? 'Demo' : label
+}
+
+/**
+ * One app: its logo and what it is, then one chip per network. A connected
+ * network is filled (its dot red when it's failing) and opens its settings;
+ * an open one says "+" and connects. Nothing else on the tile.
+ */
+function AppTile({
   id,
   connections,
   onConnect,
+  onManage,
 }: {
   id: VenueId
   connections: ConnectionDto[]
   onConnect: (mode: Mode) => void
+  onManage: (mode: Mode) => void
 }) {
   const venue = VENUES[id]
   const ready = CONNECTABLE.includes(id)
   return (
-    <article className="panel p-5 sm:p-6">
-      <div className="flex items-start gap-4">
+    <article className="flex flex-col gap-4 rounded-lg bg-surface p-4 shadow-sm">
+      <div className="flex items-center gap-3">
         <Image
           src={VENUE_LOGOS[id]}
           alt=""
-          width={44}
-          height={44}
-          className={cn('size-11 shrink-0 rounded-[12px]', !ready && 'opacity-60 grayscale')}
+          width={40}
+          height={40}
+          // All eight are on screen at once: no lazy loading.
+          loading="eager"
+          className={cn('size-10 shrink-0 rounded-md', !ready && 'opacity-60 grayscale')}
         />
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[18px] font-bold text-headline">{venue.name}</h2>
-          <p className="text-sm text-caption">{venue.blurb}</p>
+        <div className="min-w-0">
+          <h3 className="text-md font-semibold text-ink">{venue.name}</h3>
+          <p className="truncate text-xs text-muted-ink">{venue.blurb}</p>
         </div>
-        {!ready && (
-          <span className="rounded-[8px] bg-control px-2 py-0.5 text-[12px] font-medium text-dim">
-            Coming
-          </span>
-        )}
       </div>
-
-      {ready && (
-        <>
-          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-            {(['live', 'test'] as const).map((mode) => (
-              <Slot
+      {ready ? (
+        <div className="mt-auto grid grid-cols-2 gap-2">
+          {(['test', 'live'] as const).map((mode) => {
+            const available = mode === 'live' ? venue.live.available : venue.test.available
+            const connection = connections.find((c) => c.mode === mode)
+            const name = networkName(id, mode)
+            if (!available) {
+              return (
+                <span
+                  key={mode}
+                  className="flex h-9 items-center justify-center rounded-md text-xs text-faint ring-1 ring-hairline ring-inset"
+                >
+                  {mode === 'live' ? 'No mainnet' : 'No test network'}
+                </span>
+              )
+            }
+            if (connection) {
+              const failing = connection.status === 'error'
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => onManage(mode)}
+                  className={cn(
+                    'flex h-9 items-center justify-center gap-1.5 rounded-md text-sm font-medium transition-colors',
+                    failing ? 'bg-down-soft text-down' : 'bg-up-soft text-up hover:bg-up-soft/70',
+                  )}
+                >
+                  <span aria-hidden className={cn('size-1.5 rounded-full', failing ? 'bg-down' : 'bg-up')} />
+                  {name}
+                  <span className="sr-only"> connected. Manage {venue.name}</span>
+                </button>
+              )
+            }
+            return (
+              <button
                 key={mode}
-                id={id}
-                mode={mode}
-                connection={connections.find((c) => c.mode === mode) ?? null}
-                onConnect={() => onConnect(mode)}
-              />
-            ))}
-          </div>
-          <details className="group mt-4">
-            <summary className="touch-target flex w-fit cursor-pointer list-none items-center gap-1 text-sm font-medium text-caption hover:text-headline">
-              How?<span className="sr-only"> Connecting {venue.name}</span>
-              <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
-            </summary>
-            <p className="mt-2 max-w-[720px] text-sm text-caption">{venue.connectWith}</p>
-            {venue.test.note && <p className="mt-1 max-w-[720px] text-sm text-dim">{venue.test.note}</p>}
-          </details>
-          {venue.kind === 'wallet' && connections.length > 0 && (
-            <Contacts family={id === 'gram' ? 'ton' : 'evm'} />
-          )}
-        </>
+                type="button"
+                onClick={() => onConnect(mode)}
+                className="flex h-9 items-center justify-center gap-1 rounded-md bg-control text-sm font-medium text-ink transition-colors hover:bg-control-hover"
+              >
+                <Plus className="size-3.5 text-muted-ink" aria-hidden />
+                {name}
+                <span className="sr-only">: connect {venue.name}</span>
+              </button>
+            )
+          })}
+        </div>
+      ) : (
+        <span className="mt-auto self-start rounded-sm bg-control px-2 py-0.5 text-xs font-medium text-muted-ink">
+          Coming
+        </span>
       )}
     </article>
+  )
+}
+
+/** A connected network's settings in a side panel: its account, health, trading switch and disconnect. */
+function ManageSheet({
+  managing,
+  connections,
+  onClose,
+  onConnect,
+}: {
+  managing: Opening
+  connections: ConnectionDto[]
+  onClose: () => void
+  onConnect: (opening: NonNullable<Opening>) => void
+}) {
+  const id = managing?.venue
+  const venue = id ? VENUES[id] : null
+  const connection = managing
+    ? (connections.find((c) => c.venue === managing.venue && c.mode === managing.mode) ?? null)
+    : null
+  return (
+    <ResponsiveSheet
+      open={managing !== null}
+      onOpenChange={(open) => !open && onClose()}
+      title={venue && managing ? `${venue.name} ${networkName(managing.venue, managing.mode)}` : ''}
+      icon={id ? <VenueLogo venue={id} size="md" /> : null}
+      width="sm"
+    >
+      {managing && venue && (
+        <div className="flex flex-col gap-4">
+          <Slot
+            id={managing.venue}
+            mode={managing.mode}
+            connection={connection}
+            onConnect={() => onConnect(managing)}
+          />
+          <div>
+            <p className="text-sm font-medium text-ink">How it connects</p>
+            <p className="mt-1 text-sm text-muted-ink">{venue.connectWith}</p>
+          </div>
+          {venue.kind === 'wallet' && connection && (
+            <Contacts family={managing.venue === 'gram' ? 'ton' : 'evm'} />
+          )}
+        </div>
+      )}
+    </ResponsiveSheet>
   )
 }
 
@@ -197,13 +318,13 @@ function Slot({
     },
   })
   const available = mode === 'live' ? venue.live.available : venue.test.available
-  const label = mode === 'live' ? 'Live' : `Practice · ${venue.test.label}`
+  const label = mode === 'live' ? 'Mainnet' : venue.test.label
 
   if (!available) {
     return (
-      <div className="rounded-[14px] bg-raised p-4">
-        <p className="text-sm font-medium text-dim">{mode === 'live' ? 'Live' : 'Practice'}</p>
-        <p className="mt-1 text-[13px] text-dim">
+      <div className="rounded-md bg-raised p-4">
+        <p className="text-sm font-medium text-muted-ink">{mode === 'live' ? 'Mainnet' : venue.test.label}</p>
+        <p className="mt-1 text-sm text-muted-ink">
           Not offered{mode === 'test' && venue.test.note ? `: ${venue.test.note}` : ''}
         </p>
       </div>
@@ -212,10 +333,10 @@ function Slot({
 
   if (!connection) {
     return (
-      <div className="flex items-center justify-between gap-3 rounded-[14px] border border-dashed border-rule p-4">
+      <div className="flex items-center justify-between gap-3 rounded-md border border-dashed border-rule p-4">
         <div>
-          <p className="text-sm font-medium text-headline">{label}</p>
-          <p className="text-[13px] text-caption">
+          <p className="text-sm font-medium text-ink">{label}</p>
+          <p className="text-sm text-muted-ink">
             {venue.kind === 'wallet'
               ? mode === 'live'
                 ? 'Your real wallet'
@@ -223,17 +344,17 @@ function Slot({
               : mode === 'live'
                 ? 'Your real account'
                 : practiceCanTrade(id)
-                  ? 'Practice money, no risk'
+                  ? 'Test money, no risk'
                   : 'Your real bets, read-only'}
           </p>
         </div>
-        <CommandButton size="sm" variant={mode === 'test' ? 'primary' : 'secondary'} onClick={onConnect}>
+        <Button size="sm" variant={mode === 'test' ? 'primary' : 'secondary'} onClick={onConnect}>
           Connect
           <span className="sr-only">
             {' '}
             {venue.name} {label}
           </span>
-        </CommandButton>
+        </Button>
       </div>
     )
   }
@@ -249,14 +370,14 @@ function Slot({
     : null
 
   return (
-    <div className="flex flex-col gap-3 rounded-[14px] bg-raised p-4">
+    <div className="flex flex-col gap-3 rounded-md bg-raised p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 text-sm font-medium text-headline">
+          <p className="flex items-center gap-2 text-sm font-medium text-ink">
             <span className={cn('size-2 rounded-full', failing ? 'bg-down' : 'bg-status')} aria-hidden />
             {label}
           </p>
-          <p className="num mt-0.5 truncate font-mono text-[13px] text-caption">
+          <p className="num mt-0.5 truncate font-mono text-sm text-muted-ink">
             {/* Wallets: the address as the wallet app shows it (TON's friendly form), shortened. */}
             {connection.meta.address
               ? shortAddress(connection.meta.address)
@@ -264,41 +385,54 @@ function Slot({
                 ? shortAddress(connection.accountRef)
                 : connection.accountRef}
           </p>
-          <p className="text-[12px] text-dim">
+          <p className="text-xs text-muted-ink">
             Connected {ago(connection.createdAt)}
             {expiresIn !== null && expiresIn > 0 ? ` · key expires in ${expiresIn} days` : ''}
             {connection.meta.ipLocked === true ? ' · locked to Sōba’s server' : ''}
           </p>
         </div>
         {!confirming && (
-          <button
+          <Button
             ref={focus.trigger}
-            type="button"
+            variant="ghost-danger"
+            size="sm"
             onClick={() => setConfirming(true)}
-            className="-mr-2 inline-flex min-h-11 shrink-0 items-center rounded-[8px] px-2 text-[13px] font-medium text-caption hover:bg-control hover:text-down"
+            className="-mr-2"
           >
             Disconnect
             <span className="sr-only">
               {' '}
               {venue.name} {label}
             </span>
-          </button>
+          </Button>
         )}
       </div>
-      {failing && reason && (
-        <p className="rounded-[10px] bg-down-soft px-3 py-2 text-[13px] text-down">{reason}</p>
+      {failing && reason && <InlineAlert tone="error">{reason}</InlineAlert>}
+      {/* The lens says "Approval expired: approve on the website" when Hyperliquid no longer knows
+          Sōba's agent: this is where. A new approval replaces the old one; nothing else changes. */}
+      {id === 'hyperliquid' && !confirming && (
+        <div className="flex items-center justify-between gap-3 rounded-md bg-control/60 p-3">
+          <p className="text-sm text-muted-ink">
+            Orders refused with “approval expired”? Approve Sōba again in your wallet.
+          </p>
+          <Button size="sm" variant="secondary" onClick={onConnect}>
+            Approve again
+            <span className="sr-only"> on Hyperliquid {label}</span>
+          </Button>
+        </div>
       )}
+      {!confirming && <TradingSwitch connection={connection} name={`${venue.name} ${label}`} />}
       {id === 'polymarket' && mode === 'live' && walletsEnabled && (
         <PolymarketTrading connection={connection} />
       )}
       {confirming && (
         <fieldset
           aria-labelledby={`disconnect-${connection.id}`}
-          className="m-0 flex min-w-0 flex-col gap-3 border-0 rounded-[12px] bg-down-soft p-3"
+          className="m-0 flex min-w-0 flex-col gap-3 border-0 rounded-md bg-down-soft p-3"
         >
-          <p id={`disconnect-${connection.id}`} className="text-[13px] text-body">
-            Disconnect {venue.name} {mode === 'live' ? 'Live' : 'Practice'}? Sōba deletes its key now and
-            stops showing this account.
+          <p id={`disconnect-${connection.id}`} className="text-sm text-body">
+            Disconnect {venue.name} {mode === 'live' ? 'Mainnet' : venue.test.label}? Sōba deletes its key now
+            and stops showing this account.
             {revocable && ' To also cancel its approval on Hyperliquid, sign once in your wallet.'}
           </p>
           <div className="flex flex-wrap gap-2">
@@ -309,7 +443,7 @@ function Slot({
                 onRevoked={() => disconnect.mutate(connection.id)}
               />
             )}
-            <CommandButton
+            <Button
               ref={focus.confirm}
               size="sm"
               variant={revocable ? 'secondary' : 'primary'}
@@ -318,13 +452,48 @@ function Slot({
               className={revocable ? undefined : 'bg-down text-on-down hover:bg-down/90'}
             >
               {disconnect.isPending ? 'Disconnecting…' : revocable ? 'Disconnect only' : 'Disconnect'}
-            </CommandButton>
-            <CommandButton size="sm" variant="secondary" onClick={() => setConfirming(false)}>
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => setConfirming(false)}>
               Keep connected
-            </CommandButton>
+            </Button>
           </div>
         </fieldset>
       )}
+    </div>
+  )
+}
+
+/**
+ * Trading on or off for one login (plan R4-7). Off, the app still shows its
+ * numbers on the website and the glasses, but Sōba sends nothing there: no
+ * lens action, spoken order, website trade or shortcut.
+ */
+function TradingSwitch({ connection, name }: { connection: ConnectionDto; name: string }) {
+  const client = useQueryClient()
+  const on = connection.meta.tradingPaused !== true
+  const toggle = useMutation({
+    mutationFn: (next: boolean) =>
+      api(`/api/connections/${connection.id}/trading`, { method: 'PUT', json: { on: next } }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: keys.connections })
+      void client.invalidateQueries({ queryKey: ['portfolio'] })
+      void client.invalidateQueries({ queryKey: ['activity'] })
+    },
+  })
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-md bg-surface px-3 py-2.5 ring-1 ring-hairline ring-inset">
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-ink">{on ? 'Trading on' : 'Trading paused'}</p>
+        <p className="text-xs text-muted-ink">
+          {on ? 'Sōba can act here when you confirm' : 'Shows its numbers; sends nothing'}
+        </p>
+      </div>
+      <Switch
+        checked={toggle.isPending ? (toggle.variables ?? on) : on}
+        onChange={(next) => toggle.mutate(next)}
+        disabled={toggle.isPending}
+        label={`Trading on ${name}`}
+      />
     </div>
   )
 }

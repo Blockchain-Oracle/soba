@@ -2,16 +2,19 @@
 
 import { REGEXP_ONLY_DIGITS } from 'input-otp'
 import { ClipboardPaste, Wallet } from 'lucide-react'
+import Image from 'next/image'
 import { useEffect, useState } from 'react'
+import { SwitchWalletButton } from '@/components/connections/connected-wallet'
 import { walletsEnabled } from '@/components/providers/wallet-provider'
-import { buttonClasses, CommandButton } from '@/components/ui/command-button'
+import { Button, buttonClasses } from '@/components/ui/button'
+import { InlineAlert } from '@/components/ui/inline-alert'
 import { Input } from '@/components/ui/input'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp'
 import { api } from '@/lib/api'
 import { authClient } from '@/lib/auth-client'
 import { useConfig } from '@/lib/queries'
 import { useWalletSignIn } from '@/lib/use-wallet-sign-in'
-import { cn } from '@/lib/utils'
+import { shortAddress } from '@/lib/venues'
 
 /**
  * One card for signing in and signing up (§R11): the first sign-in with any
@@ -38,7 +41,7 @@ export function SignInCard({ returnTo, onSignedIn }: { returnTo: string; onSigne
             })
           }
         >
-          <GoogleMark /> Continue with Google
+          <Image src="/logos/google.svg" alt="" width={18} height={18} priority /> Continue with Google
         </button>
       )}
       {methods?.telegram && (
@@ -52,20 +55,16 @@ export function SignInCard({ returnTo, onSignedIn }: { returnTo: string; onSigne
             })
           }
         >
-          <TelegramMark /> Continue with Telegram
+          <Image src="/logos/telegram.svg" alt="" width={18} height={18} priority /> Continue with Telegram
         </button>
       )}
-      <div className="my-2 flex items-center gap-3 text-[13px] text-dim">
-        <span className="h-px flex-1 bg-edge" />
+      <div className="my-2 flex items-center gap-3 text-sm text-muted-ink">
+        <span className="h-px flex-1 bg-hairline" />
         or with an email code
-        <span className="h-px flex-1 bg-edge" />
+        <span className="h-px flex-1 bg-hairline" />
       </div>
       <EmailCode devCodes={config.data?.devCodes === true} onSignedIn={onSignedIn} />
-      {error && (
-        <p role="alert" className="rounded-[10px] bg-down-soft px-3 py-2 text-sm text-down">
-          {error}
-        </p>
-      )}
+      {error && <InlineAlert tone="error">{error}</InlineAlert>}
     </div>
   )
 }
@@ -90,18 +89,29 @@ function WalletButton({
         ? 'Sign the message in your wallet…'
         : wallet.step === 'verifying'
           ? 'Checking…'
-          : 'Continue with a wallet'
+          : wallet.address
+            ? `Continue with ${shortAddress(wallet.address)}`
+            : 'Continue with a wallet'
   return (
-    <CommandButton
-      className="w-full"
-      disabled={busy && wallet.step !== 'connecting'}
-      onClick={async () => {
-        onError(null)
-        if (await wallet.start()) onSignedIn()
-      }}
-    >
-      <Wallet className="size-[18px]" aria-hidden /> {label}
-    </CommandButton>
+    <div className="flex flex-col gap-1.5">
+      <Button
+        className="w-full"
+        disabled={busy && wallet.step !== 'connecting'}
+        onClick={async () => {
+          onError(null)
+          if (await wallet.start()) onSignedIn()
+        }}
+      >
+        <Wallet className="size-[18px]" aria-hidden /> {label}
+      </Button>
+      {/* A wallet already connected here is used as is: the way to pick a different one. */}
+      {wallet.address && !busy && (
+        <SwitchWalletButton
+          className="self-center text-sm text-muted-ink underline-offset-4 hover:text-body hover:underline"
+          label="Use another wallet"
+        />
+      )}
+    </div>
   )
 }
 
@@ -200,11 +210,11 @@ function EmailCode({ devCodes, onSignedIn }: { devCodes: boolean; onSignedIn: ()
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? 'email-error' : undefined}
           autoFocus={emailFocus}
-          className="h-12 rounded-[12px] text-base"
+          className="h-12 rounded-md text-base"
         />
-        <CommandButton type="submit" variant="secondary" disabled={busy}>
+        <Button type="submit" variant="secondary" disabled={busy}>
           {busy ? 'Sending…' : 'Send code'}
-        </CommandButton>
+        </Button>
         {error && (
           <p id="email-error" role="alert" className="text-sm text-down">
             {error}
@@ -216,8 +226,8 @@ function EmailCode({ devCodes, onSignedIn }: { devCodes: boolean; onSignedIn: ()
 
   return (
     <div className="flex flex-col gap-3">
-      <p id="otp-sent" className="text-sm text-caption">
-        We sent a 6-digit code to <span className="font-medium text-headline">{email}</span>.
+      <p id="otp-sent" className="text-sm text-muted-ink">
+        We sent a 6-digit code to <span className="font-medium text-ink">{email}</span>.
       </p>
       {devCode && (
         <button
@@ -226,7 +236,7 @@ function EmailCode({ devCodes, onSignedIn }: { devCodes: boolean; onSignedIn: ()
             setOtp(devCode)
             void verify(devCode)
           }}
-          className="flex items-center justify-between rounded-[12px] border border-dashed border-warn/50 bg-warn-soft px-3 py-2 text-left text-sm text-warn"
+          className="flex items-center justify-between rounded-md border border-dashed border-warn/50 bg-warn-soft px-3 py-2 text-left text-sm text-warn"
         >
           <span>
             Development: your code is <span className="num font-mono font-semibold">{devCode}</span>
@@ -256,20 +266,20 @@ function EmailCode({ devCodes, onSignedIn }: { devCodes: boolean; onSignedIn: ()
         </InputOTPGroup>
       </InputOTP>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-        <CommandButton size="sm" variant="secondary" onClick={() => void paste()} disabled={busy}>
+        <Button size="sm" variant="secondary" onClick={() => void paste()} disabled={busy}>
           <ClipboardPaste aria-hidden className="size-4" /> Paste code
-        </CommandButton>
+        </Button>
         <button
           type="button"
           disabled={cooldown > 0 || busy}
           onClick={() => void send()}
-          className="touch-target text-caption hover:text-headline disabled:opacity-50"
+          className="touch-target text-muted-ink hover:text-ink disabled:opacity-50"
         >
           {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend code'}
         </button>
         <button
           type="button"
-          className="touch-target text-caption hover:text-headline"
+          className="touch-target text-muted-ink hover:text-ink"
           onClick={() => {
             setStage('email')
             setEmailFocus(true)
@@ -282,47 +292,15 @@ function EmailCode({ devCodes, onSignedIn }: { devCodes: boolean; onSignedIn: ()
         </button>
       </div>
       {busy && (
-        <p role="status" className="text-sm text-caption">
+        <p role="status" className="text-sm text-muted-ink">
           Checking…
         </p>
       )}
       {error && (
-        <p id="otp-error" role="alert" className={cn('text-sm text-down')}>
+        <InlineAlert id="otp-error" tone="error">
           {error}
-        </p>
+        </InlineAlert>
       )}
     </div>
-  )
-}
-
-function GoogleMark() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden className="size-[18px]">
-      <path
-        fill="#4285F4"
-        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1Z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M5.84 14.1A6.6 6.6 0 0 1 5.5 12c0-.73.13-1.44.34-2.1V7.06H2.18a11 11 0 0 0 0 9.88l3.66-2.84Z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15A10.96 10.96 0 0 0 12 1 11 11 0 0 0 2.18 7.06l3.66 2.84C6.71 7.31 9.14 5.38 12 5.38Z"
-      />
-    </svg>
-  )
-}
-
-/** Telegram's paper-plane mark, drawn inline so the button never waits for an image. */
-function TelegramMark() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden className="size-[18px] text-[#2AABEE]" fill="currentColor">
-      <path d="M21.94 4.6 18.9 19.04c-.23 1.01-.83 1.26-1.68.79l-4.64-3.42-2.24 2.16c-.25.25-.46.46-.94.46l.33-4.74 8.63-7.8c.38-.33-.08-.52-.58-.19L7.1 13.03 2.5 11.6c-1-.31-1.02-1 .21-1.48L20.66 3.2c.83-.3 1.56.2 1.28 1.4Z" />
-    </svg>
   )
 }

@@ -29,7 +29,7 @@ export function LensControls({
         type="button"
         onClick={() => rotation.setPaused(!paused)}
         aria-label={paused ? 'Play the lens' : 'Pause the lens'}
-        className="grid size-11 place-items-center rounded-[12px] text-on-stage-dim transition-colors hover:bg-white/10 hover:text-on-stage"
+        className="grid size-11 place-items-center rounded-md text-on-stage-dim transition-colors hover:bg-white/10 hover:text-on-stage"
       >
         {paused ? <Play className="size-4" aria-hidden /> : <Pause className="size-4" aria-hidden />}
       </button>

@@ -1,4 +1,4 @@
-import type { HistoryRange, Mode } from '@soba/core'
+import type { BetCategory, BetChartRange, BetView, HistoryRange, Mode, SpotChartRange } from '@soba/core'
 
 /**
  * Query keys, shared by client hooks, the live socket and server prefetching
@@ -6,7 +6,7 @@ import type { HistoryRange, Mode } from '@soba/core'
  */
 
 export type Source = 'me' | 'demo'
-export type ActivityKind = 'all' | 'orders' | 'alerts' | 'connections'
+export type ActivityKind = 'all' | 'orders' | 'swaps' | 'alerts' | 'connections' | 'shortcuts'
 
 export const keys = {
   me: ['me'] as const,
@@ -22,6 +22,22 @@ export const keys = {
   watchlist: ['watchlist'] as const,
   watchSearch: (q: string) => ['watchlist', 'search', q] as const,
   alertPrefs: ['alert-prefs'] as const,
+  shortcuts: ['shortcuts'] as const,
   telegram: ['telegram'] as const,
   calls: ['calls'] as const,
+  perps: (mode: Mode) => ['perps', mode] as const,
+  spotPrice: (connectionId: string, coin: string, network = '') =>
+    ['spot-price', connectionId, coin, network] as const,
+  spotChart: (connectionId: string, coin: string, range: SpotChartRange) =>
+    ['spot-chart', connectionId, coin, range] as const,
+  deposit: (connectionId: string, coin: string, network: string) =>
+    ['deposit', connectionId, coin, network] as const,
+  bets: (view: BetView, category: BetCategory | null, q: string) =>
+    ['bets', view, category ?? '', q] as const,
+  betEvent: (slug: string) => ['bet-event', slug] as const,
+  betHistory: (tokenId: string, range: BetChartRange) => ['bet-history', tokenId, range] as const,
+  betDeposit: (connectionId: string) => ['bet-deposit', connectionId] as const,
+  assetQuotes: (symbols: string) => ['asset-quotes', symbols] as const,
+  walletTxs: (mode: Mode | undefined) => ['wallet-txs', mode ?? ''] as const,
+  earn: (mode: Mode | undefined) => ['earn', mode ?? ''] as const,
 }

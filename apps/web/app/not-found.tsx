@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { StatusPage } from '@/components/status-page'
-import { buttonClasses } from '@/components/ui/command-button'
+import { buttonClasses } from '@/components/ui/button'
 import { ROUTES } from '@/lib/routes'
 
 export const metadata = { title: 'Page not found' }

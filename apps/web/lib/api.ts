@@ -1,4 +1,4 @@
-import type { GlassesSettings, WatchItem, WatchQuote } from '@soba/core'
+import type { GlassesSettings, ShortcutOutcome, WatchItem, WatchQuote } from '@soba/core'
 import { API_ORIGIN } from './config'
 
 /** A failed API call: the server's plain-words message, and how to fix it when it knows. */
@@ -7,6 +7,8 @@ export class ApiError extends Error {
     message: string,
     readonly fix?: string,
     readonly status?: number,
+    /** The whole JSON answer, for callers that read more than the message (a trade's receipt). */
+    readonly body?: Record<string, unknown>,
   ) {
     super(message)
   }
@@ -38,9 +40,12 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
   }).catch(() => {
     throw new ApiError('Sōba can’t be reached. Check your connection and try again.')
   })
-  const data = (await response.json().catch(() => ({}))) as { error?: string; fix?: string }
+  const data = (await response.json().catch(() => ({}))) as { error?: string; fix?: string } & Record<
+    string,
+    unknown
+  >
   if (!response.ok) {
-    throw new ApiError(data.error ?? 'Sōba couldn’t finish that. Try again.', data.fix, response.status)
+    throw new ApiError(data.error ?? 'Sōba couldn’t finish that. Try again.', data.fix, response.status, data)
   }
   return data as T
 }
@@ -64,6 +69,8 @@ export interface ConnectionDto {
     signer?: string
     sessionAddress?: string | null
     sessionStatus?: 'pending' | 'active' | 'off'
+    /** Trading paused on this login: it still shows its numbers but sends nothing. */
+    tradingPaused?: boolean
     /** Wallets: the friendly address (TON), the networks the wallet allowed (EVM, CAIP-2), the app. */
     address?: string
     chains?: string[]
@@ -80,7 +87,8 @@ export interface ActivityDto {
   mode: 'live' | 'test' | null
   kind: string
   /** `muted`: an alert that fired while alerts were muted. */
-  status: 'done' | 'failed' | 'muted'
+  /** Shortcut runs: how each ended (proposed, filled, failed, expired, skipped, notified). */
+  status: 'done' | 'failed' | 'muted' | 'pending' | ShortcutOutcome
   summary: string
   detail: Record<string, unknown>
   createdAt: string

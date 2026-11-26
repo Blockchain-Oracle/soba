@@ -8,8 +8,10 @@ const config: NextConfig = {
   output: 'standalone',
   outputFileTracingRoot: monorepoRoot,
   // Workspace packages ship TypeScript source.
-  transpilePackages: ['@soba/core', '@soba/glass-format'],
+  transpilePackages: ['@soba/brand', '@soba/core', '@soba/glass-format'],
   reactStrictMode: true,
+  // No floating dev badge over the phone tab bar.
+  devIndicators: false,
   poweredByHeader: false,
   // Renamed pages keep their old addresses working.
   async redirects() {

@@ -17,9 +17,10 @@ import { useFocusOnMount } from '@/lib/use-focus-on-mount'
 import { useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { VENUE_LOGOS } from '@/lib/venues'
+import { keepOpenForWalletPicker } from '@/lib/wallet-picker'
 
 /**
- * Connecting happens in its own focused panel (Visitors' "Connect Stripe"
+ * Connecting happens in its own focused rounded-lg bg-surface shadow-sm (Visitors' "Connect Stripe"
  * reference): a side sheet on desktop, a bottom drawer on phones, so the flow
  * never unfolds inside the page and the list stays put behind it.
  */
@@ -40,12 +41,10 @@ export function ConnectPanel({
 
   const header = info && (
     <div className="flex items-center gap-3">
-      {logo && <Image src={logo} alt="" width={40} height={40} className="size-10 rounded-[9px]" />}
+      {logo && <Image src={logo} alt="" width={40} height={40} className="size-10 rounded-sm" />}
       <div className="text-left">
-        <p className="text-[22px] leading-tight font-bold tracking-[-0.02em] text-headline">
-          Connect {info.name}
-        </p>
-        <p className="text-[14px] text-caption">{info.blurb}</p>
+        <p className="text-2xl leading-tight font-bold tracking-[-0.02em] text-ink">Connect {info.name}</p>
+        <p className="text-md text-muted-ink">{info.blurb}</p>
       </div>
     </div>
   )
@@ -55,9 +54,10 @@ export function ConnectPanel({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
           side="right"
-          className="w-full gap-0 overflow-y-auto border-edge bg-panel p-0 sm:max-w-[560px]"
+          className="w-full gap-0 overflow-y-auto border-hairline bg-surface p-0 sm:max-w-[560px]"
+          {...keepOpenForWalletPicker}
         >
-          <SheetHeader className="sticky top-0 z-10 border-b border-edge bg-panel/95 p-6 pr-16 backdrop-blur">
+          <SheetHeader className="sticky top-0 z-10 border-b border-hairline bg-surface/95 p-6 pr-16 backdrop-blur">
             <SheetTitle asChild>{header ?? <span />}</SheetTitle>
             <SheetDescription className="sr-only">{info?.connectWith}</SheetDescription>
           </SheetHeader>
@@ -69,15 +69,18 @@ export function ConnectPanel({
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="max-h-[94dvh] rounded-t-[20px] border-none bg-panel">
-        <DrawerHeader className="flex-row items-start justify-between gap-3 border-b border-edge px-5 pb-4">
+      <DrawerContent
+        className="max-h-[94dvh] rounded-t-xl border-none bg-surface"
+        {...keepOpenForWalletPicker}
+      >
+        <DrawerHeader className="flex-row items-start justify-between gap-3 border-b border-hairline px-5 pb-4">
           <div className="min-w-0">
             <DrawerTitle asChild>{header ?? <span />}</DrawerTitle>
             <DrawerDescription className="sr-only">{info?.connectWith}</DrawerDescription>
           </div>
           <DrawerClose
             aria-label="Close"
-            className="-mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-[12px] text-caption hover:bg-control hover:text-headline"
+            className="-mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-ink hover:bg-control hover:text-ink"
           >
             <X className="size-5" strokeWidth={1.75} aria-hidden />
           </DrawerClose>
@@ -111,31 +114,31 @@ export function SafetyReceipt({
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-4">
-        <span className="flex size-11 items-center justify-center rounded-full bg-command text-on-command">
+        <span className="flex size-11 items-center justify-center rounded-full bg-accent text-on-accent">
           <Check aria-hidden className="size-5" />
         </span>
         <div>
           <h2
             ref={heading}
             tabIndex={-1}
-            className="text-[26px] font-bold tracking-[-0.02em] text-headline outline-none"
+            className="text-2xl font-bold tracking-[-0.02em] text-ink outline-none"
           >
             {title}
           </h2>
-          {accountRef && <p className="mt-1 font-mono text-[13px] text-caption">{accountRef}</p>}
+          {accountRef && <p className="mt-1 font-mono text-sm text-muted-ink">{accountRef}</p>}
         </div>
       </div>
       <div className="flex flex-col gap-3">
-        <p className="text-[13px] font-medium text-caption">What the exchange reported</p>
-        <ul className="divide-y divide-edge overflow-hidden rounded-[14px] border border-edge">
+        <p className="text-sm font-medium text-muted-ink">What the exchange reported</p>
+        <ul className="divide-y divide-hairline overflow-hidden rounded-md border border-hairline">
           {report.map((line) => (
             <li key={line.label} className="flex items-start gap-3 px-4 py-3">
               <span
                 className={cn(
                   'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full',
-                  line.status === 'pass' && 'bg-command/15 text-command',
+                  line.status === 'pass' && 'bg-accent/15 text-accent-ink',
                   line.status === 'warn' && 'bg-warn/15 text-warn',
-                  line.status === 'info' && 'bg-control text-caption',
+                  line.status === 'info' && 'bg-control text-muted-ink',
                 )}
               >
                 {line.status === 'pass' ? (
@@ -147,8 +150,8 @@ export function SafetyReceipt({
                 )}
               </span>
               <div className="min-w-0">
-                <p className="text-[15px] text-headline">{line.label}</p>
-                {line.detail && <p className="text-[14px] text-caption">{line.detail}</p>}
+                <p className="text-base text-ink">{line.label}</p>
+                {line.detail && <p className="text-md text-muted-ink">{line.detail}</p>}
               </div>
               <span className="sr-only">
                 {line.status === 'pass' ? 'Good' : line.status === 'warn' ? 'Warning' : 'Note'}

@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import type { ReactNode } from 'react'
 import { MotionProvider } from '@/components/motion-provider'
-import { ThemeProvider } from '@/components/theme-provider'
 import { SITE_ORIGIN } from '@/lib/config'
 import './globals.css'
 
@@ -19,26 +18,23 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: [
-    { media: '(prefers-color-scheme: dark)', color: '#070a09' },
-    { media: '(prefers-color-scheme: light)', color: '#f4f6f5' },
-  ],
+  // The top of the render, where the header sits.
+  themeColor: '#030504',
+  colorScheme: 'dark',
 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    // next-themes sets data-theme on <html> before React hydrates.
-    <html lang="en" className={`${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
+    // One theme (plan §R5.6): the render's colours, always.
+    <html lang="en" data-theme="dark" className={`${geist.variable} ${geistMono.variable}`}>
       <body className="min-h-dvh antialiased">
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-[12px] focus:bg-panel focus:px-4 focus:py-3 focus:text-headline focus:shadow-lg"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-surface focus:px-4 focus:py-3 focus:text-ink focus:shadow-lg"
         >
           Skip to content
         </a>
-        <ThemeProvider>
-          <MotionProvider>{children}</MotionProvider>
-        </ThemeProvider>
+        <MotionProvider>{children}</MotionProvider>
       </body>
     </html>
   )

@@ -1,8 +1,7 @@
-import type { Metadata } from 'next'
-import { AlertsPage } from '@/components/alerts/alerts-page'
+import { redirect } from 'next/navigation'
+import { ROUTES } from '@/lib/routes'
 
-export const metadata: Metadata = { title: 'Alerts' }
-
+/** Alerts grew into Shortcuts (plan §R5.5); old links land there. */
 export default function Page() {
-  return <AlertsPage />
+  redirect(ROUTES.shortcuts)
 }

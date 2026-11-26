@@ -30,6 +30,8 @@ export interface GlassesStageProps {
   shake?: number
   /** False while the stage is off-screen: no frames are drawn. */
   active?: boolean
+  /** Called once the glasses are compiled and drawn: the page can swap its stand-in for them. */
+  onReady?: () => void
 }
 
 const FOV = 30
@@ -135,10 +137,13 @@ function StageRig({
 }
 
 /** The glasses on a dark stage, showing a GlassView live. Loaded only where WebGL is available. */
-export default function GlassesStage({ active = true, ...props }: GlassesStageProps) {
+export default function GlassesStage({ active = true, onReady, ...props }: GlassesStageProps) {
   const phone = typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
   const [compiled, setCompiled] = useState(false)
-  const ready = useCallback(() => setCompiled(true), [])
+  const ready = useCallback(() => {
+    setCompiled(true)
+    onReady?.()
+  }, [onReady])
   return (
     <Canvas
       frameloop={active && compiled ? 'always' : 'never'}

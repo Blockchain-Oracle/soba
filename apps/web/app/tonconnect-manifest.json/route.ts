@@ -1,17 +1,17 @@
-/**
- * The TON Connect manifest: what a TON wallet shows when Sōba asks to connect
- * (name and icon), read from wherever the site runs. The icon must be a PNG
- * (wallets don't take SVG); /apple-icon is the 180×180 one.
- */
-export function GET(request: Request): Response {
-  const origin = new URL(request.url).origin
+import { SITE_ORIGIN } from '@/lib/config'
+import { ROUTES } from '@/lib/routes'
+
+/** Wallets fetch this outside the browser, including behind the production proxy. */
+export const dynamic = 'force-static'
+
+export function GET(): Response {
+  const origin = new URL(SITE_ORIGIN).origin
   return Response.json(
     {
       url: origin,
       name: 'Sōba',
-      iconUrl: `${origin}/apple-icon`,
-      termsOfUseUrl: `${origin}/#safety`,
-      privacyPolicyUrl: `${origin}/#safety`,
+      iconUrl: new URL('/apple-icon', origin).href,
+      privacyPolicyUrl: new URL(ROUTES.privacy, origin).href,
     },
     { headers: { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=3600' } },
   )

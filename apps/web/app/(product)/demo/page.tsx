@@ -1,9 +1,8 @@
 import type { Portfolio, PortfolioHistory } from '@soba/core'
 import { dehydrate, HydrationBoundary, QueryClient } from '@tanstack/react-query'
 import type { Metadata } from 'next'
-import { Dashboard } from '@/components/dashboard/dashboard'
 import { DemoShell } from '@/components/dashboard/demo-shell'
-import { NansenCredit } from '@/components/nansen-credit'
+import { Overview } from '@/components/overview/overview'
 import { API_ORIGIN } from '@/lib/config'
 import { keys } from '@/lib/query-keys'
 
@@ -38,9 +37,8 @@ export default async function DemoPage() {
   return (
     <DemoShell>
       <HydrationBoundary state={dehydrate(client)}>
-        <Dashboard source="demo" />
+        <Overview source="demo" />
       </HydrationBoundary>
-      <NansenCredit />
     </DemoShell>
   )
 }

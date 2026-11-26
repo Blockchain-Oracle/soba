@@ -30,10 +30,7 @@ export function Logo({ href = '/', className }: { href?: string; className?: str
   return (
     <Link
       href={href}
-      className={cn(
-        'flex items-center gap-2.5 text-[18px] font-semibold tracking-[-0.03em] text-headline',
-        className,
-      )}
+      className={cn('flex items-center gap-2.5 text-lg font-semibold tracking-[-0.03em] text-ink', className)}
     >
       <LogoMark />
       Sōba

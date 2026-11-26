@@ -17,6 +17,7 @@ const COLUMNS = [
     title: 'Your account',
     links: [
       { label: 'Sign in', href: ROUTES.signIn },
+      { label: 'Privacy', href: ROUTES.privacy },
       { label: 'Link glasses', href: ROUTES.link },
       { label: 'Your apps', href: ROUTES.apps },
       { label: 'Activity', href: ROUTES.activity },
@@ -47,11 +48,11 @@ export function SiteFooter() {
   }, [])
 
   return (
-    <footer className="bg-panel">
+    <footer className="bg-surface">
       <div className="mx-auto grid max-w-[1284px] gap-10 px-4 pt-10 pb-12 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <div className="flex max-w-[320px] flex-col gap-3">
           <Logo />
-          <p className="text-sm text-caption">
+          <p className="text-sm text-muted-ink">
             Your trading session on Even G2 glasses. Sōba places only the trades you confirm and never
             withdraws.
           </p>
@@ -59,14 +60,11 @@ export function SiteFooter() {
         <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
           {COLUMNS.map((column) => (
             <nav key={column.title} aria-label={column.title} className="flex flex-col gap-3">
-              <p className="text-sm font-medium text-headline">{column.title}</p>
+              <p className="text-sm font-medium text-ink">{column.title}</p>
               <ul className="flex flex-col gap-2">
                 {column.links.map((link) => (
                   <li key={link.href}>
-                    <Link
-                      href={link.href}
-                      className="text-sm text-caption hover:text-headline hover:underline"
-                    >
+                    <Link href={link.href} className="text-sm text-muted-ink hover:text-ink hover:underline">
                       {link.label}
                     </Link>
                   </li>
@@ -77,13 +75,13 @@ export function SiteFooter() {
         </div>
       </div>
       <div className="bg-canvas">
-        <div className="mx-auto flex max-w-[1284px] flex-wrap items-center justify-between gap-3 px-4 py-8 text-[13px] text-dim">
+        <div className="mx-auto flex max-w-[1284px] flex-wrap items-center justify-between gap-3 px-4 py-8 text-sm text-muted-ink">
           <p className="flex items-center gap-2">
             <span
               aria-hidden
               className={cn(
                 'size-1.5 rounded-full',
-                online === null ? 'bg-dim' : online ? 'bg-status' : 'bg-down',
+                online === null ? 'bg-muted-ink' : online ? 'bg-status' : 'bg-down',
               )}
             />
             {online === null

@@ -1,26 +1,48 @@
 'use client'
 
 import type {
+  AssetQuote,
+  BetCategory,
+  BetChartRange,
+  BetDeposit,
+  BetEvent,
+  BetPoint,
+  BetView,
   CallDto,
+  DoKind,
+  EarnProduct,
   GlassesSettings,
   HistoryRange,
   Mode,
+  PerpMarket,
   Portfolio,
   PortfolioHistory,
   ScorecardDto,
+  Shortcut,
+  ShortcutRule,
+  ShortcutTemplate,
+  SpotChartRange,
+  SpotPoint,
   TelegramDto,
+  TicketView,
+  TradeReceipt,
+  TradeRequest,
+  WalletTx,
   WatchCandidate,
+  WhenKind,
 } from '@soba/core'
 import {
   type InfiniteData,
   useInfiniteQuery,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
 import {
   type ActivityDto,
   type AlertPrefsDto,
+  ApiError,
   api,
   type ConfigDto,
   type ConnectionDto,
@@ -93,10 +115,11 @@ export function useHistory(source: Source, range: HistoryRange) {
   })
 }
 
-export function useConnections() {
+export function useConnections(enabled = true) {
   return useQuery({
     queryKey: keys.connections,
     queryFn: () => api<{ connections: ConnectionDto[] }>('/api/connections').then((r) => r.connections),
+    enabled,
   })
 }
 
@@ -168,11 +191,12 @@ export function useWallets() {
 const WATCHLIST_REFRESH_MS = 5_000
 
 /** The watchlist with fresh prices (refreshed while the page is open). */
-export function useWatchlist() {
+export function useWatchlist(enabled = true) {
   return useQuery({
     queryKey: keys.watchlist,
     queryFn: () => api<WatchlistDto>('/api/watchlist'),
     refetchInterval: WATCHLIST_REFRESH_MS,
+    enabled,
   })
 }
 
@@ -244,6 +268,68 @@ export function useMute() {
       client.setQueryData<AlertPrefsDto>(keys.alertPrefs, (prefs) =>
         prefs ? { ...prefs, mutedUntil } : prefs,
       ),
+  })
+}
+
+// ── Shortcuts ──────────────────────────────────────────────────────────
+
+export interface ShortcutsDto {
+  items: Shortcut[]
+  templates: ShortcutTemplate[]
+  doFor: Record<WhenKind, DoKind[]>
+  max: number
+}
+
+/** The user's shortcuts, the templates and what each condition can do. */
+export function useShortcuts() {
+  return useQuery({ queryKey: keys.shortcuts, queryFn: () => api<ShortcutsDto>('/api/shortcuts') })
+}
+
+/** Make one (from the editor or a template). */
+export function useCreateShortcut() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body: { rule: ShortcutRule; source: 'template' | 'website' }) =>
+      api<{ shortcut: Shortcut }>('/api/shortcuts', { method: 'POST', json: body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.shortcuts }),
+  })
+}
+
+/** Switch on or off (shown at once), or replace the rule. */
+export function useUpdateShortcut() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, ...patch }: { id: string; on?: boolean; rule?: ShortcutRule }) =>
+      api<{ shortcut: Shortcut }>(`/api/shortcuts/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        json: patch,
+      }),
+    onMutate: ({ id, on }) => {
+      if (on === undefined) return
+      client.setQueryData<ShortcutsDto>(keys.shortcuts, (dto) =>
+        dto ? { ...dto, items: dto.items.map((s) => (s.id === id ? { ...s, on } : s)) } : dto,
+      )
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: keys.shortcuts }),
+  })
+}
+
+export function useDeleteShortcut() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<{ ok: true }>(`/api/shortcuts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.shortcuts }),
+  })
+}
+
+/** "Test on glasses": where the test landed (the lens, or Telegram when no glasses are on). */
+export function useTestShortcut() {
+  return useMutation({
+    mutationFn: (id: string) =>
+      api<{ where: 'lens' | 'telegram' }>(`/api/shortcuts/${encodeURIComponent(id)}/test`, {
+        method: 'POST',
+      }),
   })
 }
 
@@ -336,5 +422,231 @@ export function useUnfollowChannel() {
   return useMutation({
     mutationFn: (id: string) => api(`/api/calls/channels/${encodeURIComponent(id)}`, { method: 'DELETE' }),
     onSettled: () => client.invalidateQueries({ queryKey: keys.calls }),
+  })
+}
+
+// ── Ask Sōba and trading ────────────────────────────────────────────────
+
+/** What Ask Sōba says back: an answer, a reason it can't, or a trade waiting for its confirm. */
+export type AskReply =
+  | { kind: 'answer'; lines: string[] }
+  | { kind: 'refuse'; lines: string[] }
+  | { kind: 'ticket'; ticket: TicketView }
+
+/** Ask in words: the same reader as the glasses' voice. The demo answers questions only. */
+export function useAsk(source: Source) {
+  return useMutation({
+    mutationFn: (text: string) =>
+      api<{ reply: AskReply }>(source === 'demo' ? '/api/demo/ask' : '/api/ask', {
+        method: 'POST',
+        json: { text },
+      }).then((r) => r.reply),
+  })
+}
+
+/** Every Hyperliquid perp on a network (Live = mainnet, Practice = Testnet), busiest first. Public. */
+export function usePerps(mode: Mode) {
+  return useQuery({
+    queryKey: keys.perps(mode),
+    queryFn: () =>
+      api<{ mode: Mode; markets: PerpMarket[] }>(`/api/market/perps?mode=${mode}`).then((r) => r.markets),
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+  })
+}
+
+/** A spot coin's price on one login (its own book: Testnet reads Testnet), for the swap card. */
+export function useSpotPrice(connectionId: string | null, coin: string | null, network?: string | null) {
+  return useQuery({
+    queryKey: keys.spotPrice(connectionId ?? '', coin ?? '', network ?? ''),
+    queryFn: () =>
+      api<{ price: number }>(
+        `/api/trade/spot-price?connectionId=${encodeURIComponent(connectionId ?? '')}&coin=${encodeURIComponent(coin ?? '')}${network ? `&network=${encodeURIComponent(network)}` : ''}`,
+      ).then((r) => r.price),
+    enabled: Boolean(connectionId && coin),
+    staleTime: 10_000,
+    refetchInterval: 15_000,
+    retry: 1,
+  })
+}
+
+/** A spot coin's closes over a range on one login, from the venue's own spot book (oldest first). */
+export function useSpotChart(connectionId: string | null, coin: string | null, range: SpotChartRange) {
+  return useQuery({
+    queryKey: keys.spotChart(connectionId ?? '', coin ?? '', range),
+    queryFn: () =>
+      api<{ points: SpotPoint[] }>(
+        `/api/trade/spot-chart?connectionId=${encodeURIComponent(connectionId ?? '')}&coin=${encodeURIComponent(coin ?? '')}&range=${range}`,
+      ).then((r) => r.points),
+    enabled: Boolean(connectionId && coin),
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    // Keep the old line while another range loads for the same coin; a new coin starts clean.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[1] === connectionId && previousQuery?.queryKey[2] === coin
+        ? previous
+        : undefined,
+    retry: 1,
+  })
+}
+
+export interface DepositAddressDto {
+  address: string
+  tag?: string
+  network?: string
+}
+
+/** The exchange's own deposit address for this account (read with the key; nothing moves). */
+export function useDepositAddress(connectionId: string, coin: string, network: string, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.deposit(connectionId, coin, network),
+    queryFn: () =>
+      api<DepositAddressDto>(
+        `/api/connections/${encodeURIComponent(connectionId)}/deposit?coin=${coin}&network=${network}`,
+      ),
+    enabled,
+    staleTime: 10 * 60_000,
+    retry: false,
+  })
+}
+
+/** Check a trade and get its read-back; nothing runs until it is confirmed. */
+export function usePrepareTrade() {
+  return useMutation({
+    mutationFn: async (
+      request: TradeRequest,
+    ): Promise<{ ticket: TicketView } | { receipt: TradeReceipt }> => {
+      try {
+        return {
+          ticket: (await api<{ ticket: TicketView }>('/api/trade/prepare', { method: 'POST', json: request }))
+            .ticket,
+        }
+      } catch (err) {
+        // A refusal comes back as a receipt (422): show it like any other answer.
+        if (err instanceof ApiError && err.status === 422 && err.body?.receipt)
+          return { receipt: err.body.receipt as TradeReceipt }
+        throw err
+      }
+    },
+  })
+}
+
+/** Run a held ticket once. Activity and the portfolio refresh after. */
+export function useConfirmTicket() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string): Promise<TradeReceipt> => {
+      try {
+        const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+        return (
+          await api<{ receipt: TradeReceipt }>(`/api/trade/${id}/confirm`, {
+            method: 'POST',
+            headers: { 'x-time-zone': timeZone },
+          })
+        ).receipt
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 422 && err.body?.receipt)
+          return err.body.receipt as TradeReceipt
+        throw err
+      }
+    },
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: ['activity'] })
+      void client.invalidateQueries({ queryKey: keys.watchlist })
+    },
+  })
+}
+
+// ── Bets (Polymarket, plan R4-4): public reads, shared by every visitor ──
+
+/** Open events for a view, a category and a search (the server caches each for 30 s). */
+export function useBets(view: BetView, category: BetCategory | null, q: string) {
+  return useQuery({
+    queryKey: keys.bets(view, category, q),
+    queryFn: () => {
+      const params = new URLSearchParams({ view })
+      if (category) params.set('category', category)
+      if (q) params.set('q', q)
+      return api<{ events: BetEvent[] }>(`/api/market/bets?${params}`).then((r) => r.events)
+    },
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    placeholderData: (previous) => previous,
+  })
+}
+
+/** One event with every open market; its odds refresh every 10 s while the page is open. */
+export function useBetEvent(slug: string) {
+  return useQuery({
+    queryKey: keys.betEvent(slug),
+    queryFn: () =>
+      api<{ event: BetEvent }>(`/api/market/bets/event/${encodeURIComponent(slug)}`).then((r) => r.event),
+    staleTime: 5_000,
+    refetchInterval: 10_000,
+    retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 2,
+  })
+}
+
+/** Several outcomes' price lines over one range (a many-outcome event draws a few at once). */
+export function useBetHistories(tokenIds: string[], range: BetChartRange) {
+  return useQueries({
+    queries: tokenIds.map((tokenId) => ({
+      queryKey: keys.betHistory(tokenId, range),
+      queryFn: () =>
+        api<{ points: BetPoint[] }>(
+          `/api/market/bets/history?token=${encodeURIComponent(tokenId)}&range=${range}`,
+        ).then((r) => r.points),
+      staleTime: 60_000,
+    })),
+  })
+}
+
+/** Where to send money for a Polymarket wallet (its own Bridge addresses; they never change). */
+export function useBetDeposit(connectionId: string | null) {
+  return useQuery({
+    queryKey: keys.betDeposit(connectionId ?? ''),
+    queryFn: () =>
+      api<BetDeposit>(`/api/connections/${encodeURIComponent(connectionId ?? '')}/polymarket/deposit`),
+    enabled: Boolean(connectionId),
+    staleTime: Infinity,
+    retry: false,
+  })
+}
+
+/** Coins' USD prices and 24-hour changes (DefiLlama via the API), for Portfolio's movers. */
+export function useAssetQuotes(symbols: string[]) {
+  const key = [...new Set(symbols)].sort().join(',')
+  return useQuery({
+    queryKey: keys.assetQuotes(key),
+    queryFn: () =>
+      api<{ quotes: Record<string, AssetQuote> }>(
+        `/api/market/assets?symbols=${encodeURIComponent(key)}`,
+      ).then((r) => r.quotes),
+    enabled: key.length > 0,
+    staleTime: 60_000,
+    refetchInterval: 120_000,
+  })
+}
+
+/** Your wallets' on-chain transactions in the mode you're viewing (cached on the server per wallet). */
+export function useWalletTxs(enabled = true) {
+  const mode = useMe().data?.viewMode
+  return useQuery({
+    queryKey: keys.walletTxs(mode),
+    queryFn: () => api<{ txs: WalletTx[] }>(`/api/activity/wallets?mode=${mode}`).then((r) => r.txs),
+    enabled: enabled && Boolean(mode),
+    staleTime: 60_000,
+  })
+}
+
+/** What your apps can earn on, and what they're earning now (plan R4-6), in the mode you're viewing. */
+export function useEarn() {
+  const mode = useMe().data?.viewMode
+  return useQuery({
+    queryKey: keys.earn(mode),
+    queryFn: () => api<{ products: EarnProduct[] }>(`/api/earn?mode=${mode}`).then((r) => r.products),
+    enabled: Boolean(mode),
+    staleTime: 30_000,
+    refetchInterval: 60_000,
   })
 }

@@ -5,12 +5,13 @@ import { Check, ClipboardPaste } from 'lucide-react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { accountLabel } from '@/components/app/app-shell'
 import { SignInCard } from '@/components/auth/sign-in-card'
 import { GlassesDisplay } from '@/components/glasses/glasses-display'
 import { WalletProvider } from '@/components/providers/wallet-provider'
-import { buttonClasses, CommandButton } from '@/components/ui/command-button'
+import { Button, buttonClasses } from '@/components/ui/button'
+import { InlineAlert } from '@/components/ui/inline-alert'
 import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from '@/components/ui/input-otp'
+import { Loading, Skeleton } from '@/components/ui/skeleton'
 import {
   Stepper,
   StepperIndicator,
@@ -18,6 +19,7 @@ import {
   StepperSeparator,
   StepperTitle,
 } from '@/components/ui/stepper'
+import { accountLabel } from '@/lib/account'
 import { authClient } from '@/lib/auth-client'
 import { KNOWN_DEVICE_CLIENTS } from '@/lib/config'
 import { ROUTES } from '@/lib/routes'
@@ -40,7 +42,7 @@ function setupView(code: string, host: string, checking: boolean): GlassView {
       { text: `Link at ${host}`, tone: 'normal' },
       { text: `code ${padded.slice(0, 4)} ${padded.slice(4)}`, tone: code ? 'bright' : 'dim' },
     ],
-    hint: 'double-tap to exit',
+    hint: 'double-tap: exit',
     freshness: 'live',
   }
 }
@@ -53,7 +55,7 @@ function linkedView(firstName: string, host: string): GlassView {
       { text: `Linked · hi ${firstName}`, tone: 'bright' },
       { text: `Connect an app at ${host}`, tone: 'normal' },
     ],
-    hint: 'double-tap to exit',
+    hint: 'double-tap: exit',
     freshness: 'live',
   }
 }
@@ -152,8 +154,8 @@ export function LinkFlow() {
       <div className="flex flex-col gap-7 lg:gap-10">
         {/* On a phone the page is about one thing, typing the code: the intro is for screen readers there. */}
         <div className="flex flex-col gap-2 max-lg:sr-only">
-          <h1 className="text-heading-lg text-headline">Link your glasses</h1>
-          <p className="text-support text-caption">
+          <h1 className="text-heading-lg text-ink">Link your glasses</h1>
+          <p className="text-support text-muted-ink">
             Your glasses show a code. Type it here and they’re yours.
           </p>
         </div>
@@ -162,22 +164,22 @@ export function LinkFlow() {
           {STEPS.map((title, i) => (
             <StepperItem key={title} step={i + 1} className="not-last:flex-1">
               <div className="flex items-center gap-2">
-                <StepperIndicator className="size-6 bg-control text-[11px] font-semibold text-caption data-[state=active]:bg-action data-[state=active]:text-on-action data-[state=completed]:bg-command data-[state=completed]:text-on-command" />
-                <StepperTitle className="text-[13px] font-normal text-caption max-sm:sr-only">
+                <StepperIndicator className="size-6 bg-control text-2xs font-semibold text-muted-ink data-[state=active]:bg-accent data-[state=active]:text-on-accent data-[state=completed]:bg-accent data-[state=completed]:text-on-accent" />
+                <StepperTitle className="text-sm font-normal text-muted-ink max-sm:sr-only">
                   {title}
                 </StepperTitle>
               </div>
               {i < STEPS.length - 1 && (
-                <StepperSeparator className="mx-3 h-px bg-edge group-data-[state=completed]/step:bg-command" />
+                <StepperSeparator className="mx-3 h-px bg-hairline group-data-[state=completed]/step:bg-accent" />
               )}
             </StepperItem>
           ))}
         </Stepper>
 
         {isPending ? (
-          <div role="status" className="h-48 animate-pulse rounded-[20px] bg-control">
-            <span className="sr-only">Loading…</span>
-          </div>
+          <Loading label="Loading">
+            <Skeleton className="h-48 rounded-xl" />
+          </Loading>
         ) : !session ? (
           <Section title="Sign in" note="So your glasses know whose accounts to show.">
             <WalletProvider>
@@ -186,13 +188,11 @@ export function LinkFlow() {
           </Section>
         ) : stage === 'done' ? (
           <Section title="Linked" note="Look at your glasses: they say hi." focus>
-            <div className="panel flex items-center gap-3 p-4">
-              <span className="flex size-8 items-center justify-center rounded-full bg-command text-on-command">
+            <div className="rounded-lg bg-surface shadow-sm flex items-center gap-3 p-4">
+              <span className="flex size-8 items-center justify-center rounded-full bg-accent text-on-accent">
                 <Check aria-hidden className="size-4" />
               </span>
-              <p className="text-[15px] text-body">
-                Your glasses are linked to {accountLabel(session.user)}.
-              </p>
+              <p className="text-base text-body">Your glasses are linked to {accountLabel(session.user)}.</p>
             </div>
             <div className="flex flex-wrap gap-3">
               <Link href={ROUTES.apps} className={buttonClasses('primary')}>
@@ -205,7 +205,7 @@ export function LinkFlow() {
           </Section>
         ) : stage === 'confirm' ? (
           <Section title="Is this your code?" note="Only link if this code matches your glasses." focus>
-            <dl className="panel overflow-hidden text-[15px]">
+            <dl className="rounded-lg bg-surface shadow-sm overflow-hidden text-base">
               {[
                 ['Glasses', clientName],
                 ['Code', `${code.slice(0, 4)} ${code.slice(4)}`],
@@ -213,22 +213,20 @@ export function LinkFlow() {
               ].map(([label, value]) => (
                 <div
                   key={label}
-                  className="flex justify-between gap-4 border-b border-edge px-4 py-3 last:border-b-0"
+                  className="flex justify-between gap-4 border-b border-hairline px-4 py-3 last:border-b-0"
                 >
-                  <dt className="text-caption">{label}</dt>
-                  <dd className={label === 'Code' ? 'font-mono text-headline' : 'truncate text-headline'}>
-                    {value}
-                  </dd>
+                  <dt className="text-muted-ink">{label}</dt>
+                  <dd className={label === 'Code' ? 'font-mono text-ink' : 'truncate text-ink'}>{value}</dd>
                 </div>
               ))}
             </dl>
             <div className="flex flex-wrap gap-3">
-              <CommandButton onClick={() => void decide('approve')} disabled={busy}>
+              <Button onClick={() => void decide('approve')} disabled={busy}>
                 {busy ? 'Linking…' : 'Link these glasses'}
-              </CommandButton>
-              <CommandButton variant="secondary" onClick={() => void decide('deny')} disabled={busy}>
+              </Button>
+              <Button variant="secondary" onClick={() => void decide('deny')} disabled={busy}>
                 Not my glasses
-              </CommandButton>
+              </Button>
             </div>
           </Section>
         ) : (
@@ -284,25 +282,21 @@ export function LinkFlow() {
                 </InputOTPGroup>
               </InputOTP>
               <div className="flex flex-wrap items-center gap-3">
-                <CommandButton type="submit" disabled={busy || code.length !== USER_CODE_LENGTH}>
+                <Button type="submit" disabled={busy || code.length !== USER_CODE_LENGTH}>
                   {busy ? 'Checking…' : 'Check code'}
-                </CommandButton>
-                <CommandButton variant="secondary" onClick={() => void pasteCode()} disabled={busy}>
+                </Button>
+                <Button variant="secondary" onClick={() => void pasteCode()} disabled={busy}>
                   <ClipboardPaste aria-hidden className="size-4" /> Paste code
-                </CommandButton>
+                </Button>
               </div>
             </form>
           </Section>
         )}
 
         {error && (
-          <p
-            id="link-error"
-            role="alert"
-            className="rounded-[10px] bg-down-soft px-3 py-2 text-[15px] text-down"
-          >
+          <InlineAlert id="link-error" tone="error">
             {error}
-          </p>
+          </InlineAlert>
         )}
       </div>
 
@@ -312,18 +306,18 @@ export function LinkFlow() {
           view={lens}
           pose={stage === 'done' ? 'pair' : 'lens'}
           shake={shakes}
-          stageClassName="aspect-[16/9] max-lg:max-h-[34svh] rounded-[20px] lg:aspect-[16/11]"
+          stageClassName="aspect-[16/9] max-lg:max-h-[34svh] rounded-xl lg:aspect-[16/11]"
           captionClassName="max-lg:hidden"
           badge={
             <span className="lg:hidden">
-              <span className="mr-2 inline-block size-1.5 animate-pulse rounded-full bg-command align-middle" />
+              <span className="mr-2 inline-block size-1.5 animate-pulse rounded-full bg-accent align-middle" />
               {stage === 'done' ? 'Your glasses say hi' : 'Check this matches your glasses'}
             </span>
           }
           label={
             stage === 'done' ? (
               <>
-                <span className="size-1.5 rounded-full bg-command" /> What your glasses say now
+                <span className="size-1.5 rounded-full bg-accent" /> What your glasses say now
               </>
             ) : (
               'Check this matches your glasses: the code fills in as you type.'
@@ -354,11 +348,11 @@ function Section({
         <h2
           ref={heading}
           tabIndex={-1}
-          className="text-[22px] font-bold tracking-[-0.02em] text-headline outline-none"
+          className="text-2xl font-bold tracking-[-0.02em] text-ink outline-none"
         >
           {title}
         </h2>
-        <p className="mt-1 text-[15px] text-caption">{note}</p>
+        <p className="mt-1 text-base text-muted-ink">{note}</p>
       </div>
       {children}
     </section>
