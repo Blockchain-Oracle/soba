@@ -1,4 +1,4 @@
-import { SessionSignerKnownScope } from '@polymarket/client'
+import { SessionKeyKnownScope } from '@polymarket/client'
 import { ModeSchema, supportsNetwork, VENUES } from '@soba/core'
 import { Hono } from 'hono'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
@@ -303,7 +303,7 @@ connections.post('/:id/polymarket/session/activate', async (c) => {
   const status = await sessionKeyStatus(row.accountRef, sessionKey, sessionAddress).catch(() => ({
     active: false,
   }))
-  if (!status.active || !('scopes' in status) || !status.scopes?.includes(SessionSignerKnownScope.CLOB)) {
+  if (!status.active || !('scopes' in status) || !status.scopes?.includes(SessionKeyKnownScope.CLOB)) {
     return c.json({ error: "Polymarket doesn't show the approval yet. Try again in a few seconds." }, 409)
   }
   await setConnectionSecret(row, row.secretId, {
