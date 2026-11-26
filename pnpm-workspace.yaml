@@ -6,6 +6,7 @@ allowBuilds:
   bufferutil: false
   ccxt: false
   esbuild: true
+  protobufjs: false
 overrides:
   hono: 4.13.19
   "@tanstack/query-core": 5.108.2
