@@ -3,8 +3,11 @@ import {
   type Card,
   type ClientMessage,
   ClientMessageSchema,
+  DEMO_EXIT_ACTION,
   type GlassView,
   MENU,
+  PAIRING,
+  SETUP_DEMO_ACTION,
   type ServerMessage,
   type ShortcutSummary,
 } from '@soba/core'
@@ -12,7 +15,7 @@ import type { WSContext } from 'hono/ws'
 import { auth } from '../auth'
 import { clockTime } from '../cards/alerts'
 import { type DeckUser, type ResultStatus, receiptCard, resultCard } from '../cards/deck'
-import { DEMO_EXIT_ACTION, SETUP_DEMO_ACTION, setupCard } from '../cards/setup'
+import { setupCard } from '../cards/setup'
 import { DEMO_USER_ID } from '../demo/constants'
 import { env } from '../env'
 import { lensActivity } from '../glasses/activity'
@@ -91,6 +94,7 @@ export class GlassesConnection implements GlassesSink {
   private live: UserLive | null = null
   private token: string | null = null
   private pairing: PairingCode | null = null
+  private pairingGeneration = 0
   private pollTimer: ReturnType<typeof setTimeout> | null = null
   private closed = false
   /** On the wearer's face (the plugin reports the Even app's wearing sensor). */
@@ -164,7 +168,6 @@ export class GlassesConnection implements GlassesSink {
    */
   private async enterDemo(): Promise<void> {
     this.stopPolling()
-    this.pairing = null
     if (this.demo) return
     this.send({ t: 'demo', on: true })
     this.demo = liveFor(DEMO_USER_ID)
@@ -503,7 +506,8 @@ export class GlassesConnection implements GlassesSink {
   }
 
   pushDeck(cards: Card[]): void {
-    if (cards.length) this.sendDeck(cards)
+    if (cards.length)
+      this.sendDeck(this.demo ? cards.map((card) => ({ ...card, readOnlyDemo: true })) : cards)
     this.sendApps()
   }
 
@@ -578,7 +582,8 @@ export class GlassesConnection implements GlassesSink {
       // Connected while off the face (the phone keeps the plugin running): it counts from now on.
       if (!this.worn) live.setWorn(this, false)
       // The glasses may have gone (or switched account) while attaching.
-      if (this.live === live) this.pushPrefs(live.currentPrefs())
+      if (this.closed || this.live !== live) return
+      this.pushPrefs(live.currentPrefs())
       this.stopActivity = hub.onActivity(session.user.id, () => this.scheduleActivity())
       this.scheduleActivity(0)
     }
@@ -587,8 +592,21 @@ export class GlassesConnection implements GlassesSink {
   private async beginPairing(): Promise<void> {
     this.stopPolling()
     this.sendDeck([setupCard({ displayHost: env.WEB_DISPLAY_HOST })])
-    const code = await startPairing()
-    if (this.closed) return
+    const generation = this.pairingGeneration
+    let code: PairingCode
+    try {
+      code = await startPairing()
+    } catch {
+      if (generation !== this.pairingGeneration || this.closed || this.session || this.demo) return
+      this.send({
+        t: 'error',
+        code: 'pairing_unavailable',
+        message: 'Couldn’t get your link code. Trying again…',
+      })
+      this.pollTimer = setTimeout(() => void this.beginPairing(), PAIRING.pollIntervalMs)
+      return
+    }
+    if (generation !== this.pairingGeneration || this.closed || this.session || this.demo) return
     this.pairing = code
     this.send({ t: 'pair', userCode: code.userCode, verifyUrl: code.verifyUrl, expiresAt: code.expiresAt })
     this.sendDeck([setupCard({ displayHost: env.WEB_DISPLAY_HOST, userCode: code.userCode })])
@@ -603,7 +621,7 @@ export class GlassesConnection implements GlassesSink {
     const code = this.pairing
     if (!code || this.closed) return
     const result = await pollPairing(code.deviceCode)
-    if (this.closed) return
+    if (this.closed || this.pairing !== code) return
     switch (result.status) {
       case 'pending':
         this.schedulePoll(intervalMs)
@@ -612,8 +630,9 @@ export class GlassesConnection implements GlassesSink {
         this.schedulePoll(intervalMs + 5_000)
         return
       case 'approved': {
+        const session = await sessionFromToken(result.token).catch(() => null)
+        if (this.closed || this.pairing !== code) return
         this.pairing = null
-        const session = await sessionFromToken(result.token)
         if (!session) {
           await this.beginPairing()
           return
@@ -631,6 +650,8 @@ export class GlassesConnection implements GlassesSink {
   }
 
   private stopPolling(): void {
+    this.pairingGeneration += 1
+    this.pairing = null
     if (this.pollTimer) clearTimeout(this.pollTimer)
     this.pollTimer = null
   }

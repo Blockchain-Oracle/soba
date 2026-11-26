@@ -39,7 +39,7 @@ function setupView(code: string, host: string, checking: boolean): GlassView {
     headerLeft: APP.name,
     headerRight: checking ? 'match?' : '',
     body: [
-      { text: `Link at ${host}`, tone: 'normal' },
+      { text: `Link at ${host}/link`, tone: 'normal' },
       { text: `code ${padded.slice(0, 4)} ${padded.slice(4)}`, tone: code ? 'bright' : 'dim' },
     ],
     hint: 'double-tap: exit',
@@ -47,17 +47,15 @@ function setupView(code: string, host: string, checking: boolean): GlassView {
   }
 }
 
-function linkedView(firstName: string, host: string): GlassView {
-  return {
-    headerLeft: APP.name,
-    headerRight: '',
-    body: [
-      { text: `Linked · hi ${firstName}`, tone: 'bright' },
-      { text: `Connect an app at ${host}`, tone: 'normal' },
-    ],
-    hint: 'double-tap: exit',
-    freshness: 'live',
-  }
+const approvedView: GlassView = {
+  headerLeft: APP.name,
+  headerRight: '',
+  body: [
+    { text: 'Pairing approved', tone: 'bright' },
+    { text: 'Return to Sōba in the Even app', tone: 'normal' },
+  ],
+  hint: '',
+  freshness: 'live',
 }
 
 export function LinkFlow() {
@@ -78,7 +76,6 @@ export function LinkFlow() {
   }, [error])
 
   const callbackPath = `/link${code ? `?user_code=${encodeURIComponent(code)}` : ''}`
-  const firstName = (session?.user.name || session?.user.email || '').split(/[\s@]/)[0] || 'there'
 
   const check = useCallback(async (userCode: string) => {
     setBusy(true)
@@ -145,8 +142,8 @@ export function LinkFlow() {
   const step = !session ? 1 : stage === 'code' ? 2 : 3
   // A new view only when the text changes, so the lens flashes per keystroke, not per render.
   const lens = useMemo(
-    () => (stage === 'done' ? linkedView(firstName, host) : setupView(code, host, stage === 'confirm')),
-    [stage, firstName, host, code],
+    () => (stage === 'done' ? approvedView : setupView(code, host, stage === 'confirm')),
+    [stage, host, code],
   )
 
   return (
@@ -187,12 +184,16 @@ export function LinkFlow() {
             </WalletProvider>
           </Section>
         ) : stage === 'done' ? (
-          <Section title="Linked" note="Look at your glasses: they say hi." focus>
+          <Section
+            title="Pairing approved"
+            note="Return to Sōba in the Even app. Your account appears there when your glasses finish linking."
+            focus
+          >
             <div className="rounded-lg bg-surface shadow-sm flex items-center gap-3 p-4">
               <span className="flex size-8 items-center justify-center rounded-full bg-accent text-on-accent">
                 <Check aria-hidden className="size-4" />
               </span>
-              <p className="text-base text-body">Your glasses are linked to {accountLabel(session.user)}.</p>
+              <p className="text-base text-body">You approved this pair for {accountLabel(session.user)}.</p>
             </div>
             <div className="flex flex-wrap gap-3">
               <Link href={ROUTES.apps} className={buttonClasses('primary')}>
@@ -311,16 +312,16 @@ export function LinkFlow() {
           badge={
             <span className="lg:hidden">
               <span className="mr-2 inline-block size-1.5 animate-pulse rounded-full bg-accent align-middle" />
-              {stage === 'done' ? 'Your glasses say hi' : 'Check this matches your glasses'}
+              {stage === 'done' ? 'Pairing approved' : 'Check this matches your glasses'}
             </span>
           }
           label={
             stage === 'done' ? (
               <>
-                <span className="size-1.5 rounded-full bg-accent" /> What your glasses say now
+                <span className="size-1.5 rounded-full bg-accent" /> Pairing approval
               </>
             ) : (
-              'Check this matches your glasses: the code fills in as you type.'
+              'Check that this code matches the one on your glasses.'
             )
           }
         />

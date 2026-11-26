@@ -100,6 +100,9 @@ export const SOCKET = {
 } as const
 
 /** Glasses pairing (device authorization, RFC 8628). */
+export const SETUP_DEMO_ACTION = 'setup.demo'
+export const DEMO_EXIT_ACTION = 'demo.exit'
+
 export const PAIRING = {
   clientId: 'soba-glasses',
   pollIntervalMs: 3_000,
@@ -143,7 +146,25 @@ export const MENU = {
   help: 11,
   /** Not on the lens menu: the phone page's network switch sends it. */
   switchMode: 4,
+  openDemo: 13,
+  linkGlasses: 14,
 } as const
+
+export type LensAccess = 'offline' | 'pairing' | 'demo' | 'member'
+
+/** Only offer controls the current wearer can actually use. */
+export function lensMenu(access: LensAccess): readonly { id: number; label: string }[] {
+  if (access === 'member') return MENU_ITEMS
+  const help = { id: MENU.help, label: 'How to use' }
+  if (access === 'offline') return [help]
+  if (access === 'pairing') return [{ id: MENU.openDemo, label: 'Open read-only demo' }, help]
+  return [
+    { id: MENU.home, label: 'Demo home' },
+    { id: MENU.linkGlasses, label: 'Link my glasses' },
+    { id: MENU.voice, label: 'Ask Soba' },
+    help,
+  ]
+}
 
 /** The menu items that become one read-back across every app. */
 export const BULK = {

@@ -103,7 +103,7 @@ export function homeView(deck: Card[], selected: number, ctx: ViewContext): Glas
   const session = deck.find((c) => c.kind === 'session')
   const entries = homeEntries(deck)
   const rows = entries.filter((e) => e.k === 'row')
-  const mode = modeLabel(session?.mode)
+  const mode = modeLabel(session?.mode, session?.readOnlyDemo)
   const freshness = ctx.connected ? (session ? cardView(session, ctx).freshness : 'live') : 'offline'
   const { start, label } = pageOf(selected, entries.length)
   const hintFor = (entry: HomeEntry | undefined) =>
@@ -143,7 +143,14 @@ export function homeView(deck: Card[], selected: number, ctx: ViewContext): Glas
 
   const pnl = session?.stat ? `P/L ${session.stat}` : 'P/L unavailable'
   const near = rows.filter((e) => e.card.row?.nearLiq).length
-  const withDanger = join(mode, pnl, near > 0 && `${near} near liq`)
+  const summary = join(mode, pnl)
+  const risk = `${near} near liq`
+  const header =
+    near > 0
+      ? ([join(summary, risk), `${summary}, ${risk}`, join(mode, risk)].find((text) =>
+          fits(ctx, text, 'header'),
+        ) ?? mode)
+      : summary
   const body = entries.slice(start, start + LENS.pageRows).map((e, i): CardLine => {
     const on = start + i === selected
     if (e.k === 'more') return { text: fit(`${pointer(on)} More`, 'body'), tone: on ? 'bright' : 'dim' }
@@ -156,7 +163,7 @@ export function homeView(deck: Card[], selected: number, ctx: ViewContext): Glas
   })
   return {
     // The danger count only when it fits beside P/L and the network.
-    headerLeft: fit(near > 0 && fits(ctx, withDanger, 'header') ? withDanger : join(mode, pnl), 'header'),
+    headerLeft: fit(header, 'header'),
     headerRight: homeRight(session, label, ctx),
     body,
     hint: hintFor(entries[selected]),
@@ -168,6 +175,7 @@ export function homeView(deck: Card[], selected: number, ctx: ViewContext): Glas
 
 /** What Tap does on a card, and the way back: "Tap: actions · Double-tap: home". */
 export function cardHint(card: Card, siblings: number, back: 'home' | 'back'): string {
+  if (card.id === 'demo' && card.hint) return card.hint
   const out = back === 'home' ? 'Double-tap: home' : 'Double-tap: back'
   if (card.actions.length > 1) return `Tap: actions${DOT}${out}`
   if (card.actions.length === 1) return `Tap: review${DOT}${out}`
@@ -275,9 +283,12 @@ export function alertView(card: Card, selected: number, ctx: ViewContext): Glass
   return {
     // A long shortcut name gives way before the network does: "Shortcut · TEST".
     headerLeft: fit(
-      fits(ctx, join(card.title, modeLabel(card.mode)), 'header')
-        ? join(card.title, modeLabel(card.mode))
-        : join(isProposal(card) ? 'Shortcut' : card.title.slice(0, 20), modeLabel(card.mode)),
+      fits(ctx, join(card.title, modeLabel(card.mode, card.readOnlyDemo)), 'header')
+        ? join(card.title, modeLabel(card.mode, card.readOnlyDemo))
+        : join(
+            isProposal(card) ? 'Shortcut' : card.title.slice(0, 20),
+            modeLabel(card.mode, card.readOnlyDemo),
+          ),
       'header',
     ),
     headerRight: right,

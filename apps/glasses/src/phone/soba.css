@@ -465,3 +465,15 @@ body {
 .card.hero .timer {
   margin: 4px 0;
 }
+
+.dot.practice {
+  background: #ab90ee;
+}
+.seg button[aria-checked="true"]:has(.practice) {
+  color: #cbb8ff;
+  background: #332b42;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

@@ -1,5 +1,18 @@
 import { waitForEvenAppBridge } from '@evenrealities/even_hub_sdk'
-import { APP, type Card, CardSchema, type GlassView, LENS, MENU, STORAGE_KEYS, type Tips } from '@soba/core'
+import {
+  APP,
+  type Card,
+  CardSchema,
+  DEMO_EXIT_ACTION,
+  type GlassView,
+  LENS,
+  type LensAccess,
+  lensMenu,
+  MENU,
+  SETUP_DEMO_ACTION,
+  STORAGE_KEYS,
+  type Tips,
+} from '@soba/core'
 import { cardView } from '@soba/glass-format'
 import { Navigator } from '@soba/glass-format/navigator'
 import { connectSocket } from '@soba/glass-format/socket'
@@ -16,38 +29,27 @@ import {
   setLensView,
   setLinked,
   setPairing,
+  setPhoneError,
   setPhoneStatus,
   setPrefs,
   setShortcuts,
 } from './phone/status'
 
-/** The phone page's Unlink, as a review on the lens ("Tap: unlink · Double-tap: cancel"). */
-const UNLINK_CARD: Card = {
-  id: 'device',
-  kind: 'notice',
-  title: 'Glasses',
-  target: 'glasses',
-  body: [{ text: 'Unlink these glasses?', tone: 'bright' }],
-  actions: [
-    {
-      id: 'device.unlink',
-      label: 'Unlink these glasses',
-      verb: 'unlink',
-      confirm: [
-        { text: 'Unlink these glasses?', tone: 'bright' },
-        { text: 'A new code is needed to link again', tone: 'normal' },
-      ],
-    },
-  ],
+// The phone has its own confirmation so a pair can be unlinked in its case.
+let phoneRequest: string | null = null
+function phoneAction(actionId: 'device.unlink' | 'demo.exit'): boolean {
+  const requestId = crypto.randomUUID()
+  const sent = socket?.send({ t: 'act', cardId: 'device', actionId, requestId }) ?? false
+  if (sent) phoneRequest = requestId
+  return sent
 }
 
 mountPhone({
-  // Unlink lives on the phone page; its review shows on the lens before anything happens.
-  unlink: () => navigator.showInterrupt(UNLINK_CARD, { open: 'device.unlink' }),
-  mute: (on) => socket?.send({ t: 'mute', on }),
-  // The same switch as the glasses menu's "Switch Mainnet / Testnet".
-  network: () => socket?.send({ t: 'menu', itemId: MENU.switchMode }),
-  shortcut: (id, on) => socket?.send({ t: 'shortcut', id, on }),
+  unlink: () => phoneAction('device.unlink'),
+  pair: () => phoneAction('demo.exit'),
+  mute: (on) => socket?.send({ t: 'mute', on }) ?? false,
+  network: () => socket?.send({ t: 'menu', itemId: MENU.switchMode }) ?? false,
+  shortcut: (id, on) => socket?.send({ t: 'shortcut', id, on }) ?? false,
 })
 
 const bridge = await waitForEvenAppBridge()
@@ -58,12 +60,14 @@ bridge.onLaunchSource((source) => {
 })
 
 let connected = false
+let showingPairing = false
+let access: LensAccess = 'offline'
 /** The OS menu or exit dialog is over the lens: no repaints, no frames until it's gone. */
 let overlayOpen = false
 /** The socket has failed at least once before ever opening: no network or no server. */
 let unreachable = false
 let lastReported = ''
-/** Created below, after the cached deck is painted; anything before that has no server to tell. */
+/** Created below, after the Even bridge is ready; anything before that has no server to tell. */
 let socket: ReturnType<typeof connectSocket> | null = null
 /** On the wearer's face. Hosts that don't report it count as worn; in the case never is. */
 const wearing = (status?: { isWearing?: boolean; isInCase?: boolean } | null): boolean =>
@@ -76,6 +80,7 @@ console.log(
 
 const renderer = new Renderer(
   bridge,
+  () => access,
   (shown, asked) => {
     reportView(shown)
     // A frame's one-second guard starts once that exact screen is wholly on the lens.
@@ -87,7 +92,8 @@ const renderer = new Renderer(
 
 const navigator = new Navigator({
   act: (cardId, actionId, requestId, terms) =>
-    socket?.send({ t: 'act', cardId, actionId, requestId, ...(terms ? { terms } : {}) }) ?? false,
+    connected &&
+    (socket?.send({ t: 'act', cardId, actionId, requestId, ...(terms ? { terms } : {}) }) ?? false),
   exit: () => void bridge.shutDownPageContainer(1),
   changed: () => render(),
   // Remember the newest event seen, so "While away" only shows what's new.
@@ -152,6 +158,17 @@ const input = new InputFilter({
     navigator.gesture(gesture)
   },
   menu: (itemId) => {
+    if (!lensMenu(access).some((item) => item.id === itemId)) return
+    if (itemId === MENU.openDemo || itemId === MENU.linkGlasses) {
+      const open = itemId === MENU.openDemo
+      socket?.send({
+        t: 'act',
+        cardId: open ? 'setup' : 'demo',
+        actionId: open ? SETUP_DEMO_ACTION : DEMO_EXIT_ACTION,
+        requestId: crypto.randomUUID(),
+      })
+      return
+    }
     if (itemId === MENU.home) navigator.goHome()
     else if (itemId === MENU.activity) navigator.showActivity()
     else if (itemId === MENU.voice) startTalking('tap')
@@ -245,12 +262,11 @@ function reportView(view: GlassView): void {
   socket.send({ t: 'view', view })
 }
 
-// Paint the last known deck instantly (marked OFFLINE until the socket is back).
-const cached = await readCachedDeck()
-if (cached.length) navigator.setDeck(cached)
-else render()
-
+// Wait for the API to validate the stored session before displaying cached balances.
 let sessionToken = (await bridge.getLocalStorage(STORAGE_KEYS.sessionToken)) || undefined
+let cached = sessionToken ? await readCachedDeck() : []
+render()
+
 /** Watching the public demo (not linked): asked for again on every (re)connect. */
 let watchingDemo = (await bridge.getLocalStorage(STORAGE_KEYS.demo)) === '1'
 if (watchingDemo && !sessionToken) setDemo(true)
@@ -271,11 +287,17 @@ socket = connectSocket({
     })
   },
   onState: (state) => {
-    connected = state === 'open'
+    connected = false
+    access = 'offline'
+    phoneRequest = null
     // The server's half of a spoken command is gone with the connection.
     if (state !== 'open' && (voice.mode || navigator.inVoice)) {
       voice.settled()
       navigator.voiceEnd()
+    }
+    if (state !== 'open' && showingPairing) {
+      showingPairing = false
+      navigator.setDeck([])
     }
     if (state === 'open') unreachable = false
     else if (state === 'closed' && !navigator.hasDeck()) unreachable = true
@@ -285,9 +307,12 @@ socket = connectSocket({
   onMessage: (message) => {
     switch (message.t) {
       case 'deck':
+        connected = true
+        showingPairing = message.cards[0]?.kind === 'setup'
+        if (showingPairing) access = 'pairing'
         navigator.setDeck(message.cards)
-        if (message.cards[0]?.kind === 'setup') setLinked(null)
-        saveDeck(message.cards)
+        if (showingPairing) setLinked(null)
+        if (sessionToken && message.cards[0]?.kind === 'session') saveDeck(message.cards)
         return
       case 'interrupt':
         if (message.voice) voice.settled()
@@ -302,6 +327,11 @@ socket = connectSocket({
         }
         return
       case 'actStatus':
+        if (message.requestId === phoneRequest) {
+          phoneRequest = null
+          if (message.status !== 'done') setPhoneError(message.card.body.map((line) => line.text).join(' · '))
+          return
+        }
         navigator.actFinished(message.requestId, message.card, message.status, message.actionId)
         return
       case 'voiceYes':
@@ -319,6 +349,7 @@ socket = connectSocket({
         setPairing({ userCode: message.userCode, verifyUrl: message.verifyUrl, expiresAt: message.expiresAt })
         return
       case 'demo':
+        access = message.on ? 'demo' : 'pairing'
         watchingDemo = message.on
         setDemo(message.on)
         void bridge.setLocalStorage(STORAGE_KEYS.demo, message.on ? '1' : '')
@@ -353,15 +384,20 @@ socket = connectSocket({
         }
         return
       case 'session':
+        access = 'member'
+        if (sessionToken === message.token && cached.length) navigator.setDeck(cached)
+        cached = []
         sessionToken = message.token
         void bridge.setLocalStorage(STORAGE_KEYS.sessionToken, message.token)
         setLinked(message.name ?? 'you')
         return
       case 'unlinked':
+        access = 'pairing'
         forgetToken()
         setLinked(null)
         return
       case 'error':
+        setPhoneError(message.message)
         console.warn('[soba] server error', message.code, message.message)
         // Say so on the lens: something went wrong on our side, and it's being retried.
         if (message.code === 'server_error') {
@@ -386,6 +422,12 @@ socket = connectSocket({
 
 function forgetToken(): void {
   sessionToken = undefined
+  if (saveTimer) clearTimeout(saveTimer)
+  cached = []
+  seenAt = 0
+  voice.settled()
+  navigator.forgetAccount()
+  void bridge.setLocalStorage(STORAGE_KEYS.seenAt, '')
   void bridge.setLocalStorage(STORAGE_KEYS.sessionToken, '')
   void bridge.setLocalStorage(STORAGE_KEYS.lastDeck, '')
 }

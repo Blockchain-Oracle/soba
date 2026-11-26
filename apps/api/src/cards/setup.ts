@@ -1,15 +1,11 @@
 import type { Card } from '@soba/core'
-import { APP, PAIRING } from '@soba/core'
+import { APP, PAIRING, SETUP_DEMO_ACTION } from '@soba/core'
 
 const CODE_MINUTES = Math.round(PAIRING.codeTtlMs / 60_000)
 
-/** Action ids the gateway handles itself (not venue actions). */
-export const SETUP_DEMO_ACTION = 'setup.demo'
-export const DEMO_EXIT_ACTION = 'demo.exit'
-
 /** First-run card. Store review: the glasses must never be blank, they must say what to do next. */
 export function setupCard(input: { displayHost: string; userCode?: string }): Card {
-  const body: Card['body'] = [{ text: `Link at ${input.displayHost}`, tone: 'normal' }]
+  const body: Card['body'] = [{ text: `Link at ${input.displayHost}/link`, tone: 'normal' }]
   if (input.userCode) {
     body.push({ text: `code ${formatUserCode(input.userCode)}`, tone: 'bright' })
     // Codes renew on their own when they expire, so the lens never shows a dead one.
@@ -22,7 +18,7 @@ export function setupCard(input: { displayHost: string; userCode?: string }): Ca
     kind: 'setup',
     title: APP.name,
     body,
-    hint: 'Tap: demo · Double-tap: exit',
+    hint: 'Tap: read-only demo · Double-tap: exit',
     actions: [
       {
         id: SETUP_DEMO_ACTION,

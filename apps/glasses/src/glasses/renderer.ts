@@ -6,7 +6,7 @@ import {
   RebuildPageContainer,
   TextContainerUpgrade,
 } from '@evenrealities/even_hub_sdk'
-import { GLASSES_TIMING, type GlassView, LENS } from '@soba/core'
+import { GLASSES_TIMING, type GlassView, LENS, type LensAccess } from '@soba/core'
 import { imagesKey, lensImages, tilePng } from '@soba/glass-format/pictures'
 import {
   CAPTURE_SLOT_ID,
@@ -42,6 +42,7 @@ export class Renderer {
   private drawn = new Map<number, SlotContent>()
   /** The image containers on the page now, as a key ('' for none). Changing them is a new page. */
   private layout = ''
+  private menu: LensAccess | null = null
   /** The images those containers show now ('' after a rebuild clears them). */
   private sentImages = ''
   /** When the glasses last refused an image. */
@@ -53,6 +54,7 @@ export class Renderer {
 
   constructor(
     private readonly bridge: EvenAppBridge,
+    private readonly getAccess: () => LensAccess,
     /** A view was drawn whole: `shown` as it is on the lens (text instead of refused images), `asked` as given. */
     private readonly onDrawn: (shown: GlassView, asked: GlassView) => void,
     /**
@@ -133,12 +135,13 @@ export class Renderer {
   private async drawText(view: GlassView, slots: Slot[]): Promise<boolean> {
     const next = slotContents(view)
     const layout = layoutKey(slots)
+    const access = this.getAccess()
     const changed = next.filter((item) => {
       const prev = this.drawn.get(item.slot.id)
       return !prev || prev.content !== item.content || prev.brightness !== item.brightness
     })
     // Adding, removing or moving image containers is a new page.
-    const layoutChanged = this.started && layout !== this.layout
+    const layoutChanged = this.started && (layout !== this.layout || access !== this.menu)
     if (changed.length === 0 && this.started && !layoutChanged) return true
     if (this.paused) return false
 
@@ -151,18 +154,18 @@ export class Renderer {
             containerTotalNum: next.length + images.length,
             textObject: next.map(toContainer),
             ...(images.length ? { imageObject: images } : {}),
-            menuObject: menuObject(),
+            menuObject: menuObject(access),
           }),
         ),
       )
       if (result === 0) {
-        this.remember(next, layout)
+        this.remember(next, layout, access)
         this.onRelayout()
         return true
       }
       // The page already exists (WebView reload, Android resume): take it over.
       console.warn(`[soba] startup page exists (code ${result}); rebuilding`)
-      await this.rebuild(next, slots)
+      await this.rebuild(next, slots, access)
       return true
     }
 
@@ -203,11 +206,11 @@ export class Renderer {
       return true
     }
 
-    await this.rebuild(next, slots)
+    await this.rebuild(next, slots, access)
     return true
   }
 
-  private async rebuild(next: SlotContent[], slots: Slot[]): Promise<void> {
+  private async rebuild(next: SlotContent[], slots: Slot[], access: LensAccess): Promise<void> {
     const images = imageContainers(slots)
     const ok = await withTimeout(
       this.bridge.rebuildPageContainer(
@@ -215,18 +218,19 @@ export class Renderer {
           containerTotalNum: next.length + images.length,
           textObject: next.map(toContainer),
           ...(images.length ? { imageObject: images } : {}),
-          menuObject: menuObject(),
+          menuObject: menuObject(access),
         }),
       ),
     )
     if (!ok) throw new Error('rebuildPageContainer returned false')
-    this.remember(next, layoutKey(slots))
+    this.remember(next, layoutKey(slots), access)
     this.onRelayout()
   }
 
-  private remember(items: SlotContent[], layout: string): void {
+  private remember(items: SlotContent[], layout: string, access: LensAccess): void {
     this.drawn = new Map(items.map((item) => [item.slot.id, item]))
     this.layout = layout
+    this.menu = access
     // A new page starts with empty image containers.
     this.sentImages = ''
   }

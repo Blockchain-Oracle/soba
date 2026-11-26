@@ -5,7 +5,15 @@ import {
   TextContainerProperty,
 } from '@evenrealities/even_hub_sdk'
 import { getTextWidth, pxTruncate } from '@evenrealities/pretext'
-import { BRIGHTNESS, DISPLAY, type GlassView, LENS_ICON, MENU_ITEMS, type Tone } from '@soba/core'
+import {
+  BRIGHTNESS,
+  DISPLAY,
+  type GlassView,
+  LENS_ICON,
+  type LensAccess,
+  lensMenu,
+  type Tone,
+} from '@soba/core'
 import { type FitFn, lensSafe, type WrapFn } from '@soba/glass-format'
 import { imageSlots } from '@soba/glass-format/pictures'
 
@@ -209,9 +217,9 @@ export function toContainer(item: SlotContent): TextContainerProperty {
 }
 
 /** The contextual menu must be re-sent on every create/rebuild or the OS clears it. */
-export function menuObject(): MenuContainerProperty {
+export function menuObject(access: LensAccess): MenuContainerProperty {
   return new MenuContainerProperty({
-    menuItems: MENU_ITEMS.map(
+    menuItems: lensMenu(access).map(
       (item) => new MenuItemProperty({ itemID: item.id, itemName: lensSafe(item.label) }),
     ),
   })

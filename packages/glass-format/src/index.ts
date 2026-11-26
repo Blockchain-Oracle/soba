@@ -24,9 +24,10 @@ const identityFit: FitFn = (text) => text
 /** Body lines visible at once; longer action lists scroll a window around the selection. */
 export const VISIBLE_BODY_LINES = 4
 
-export function modeLabel(mode: Mode | undefined): string {
-  if (mode === 'live') return 'LIVE'
-  if (mode === 'test') return 'TEST'
+export function modeLabel(mode: Mode | undefined, readOnlyDemo = false): string {
+  if (readOnlyDemo) return 'Demo · read-only'
+  if (mode === 'live') return 'Real'
+  if (mode === 'test') return 'Practice'
   return ''
 }
 
@@ -92,7 +93,7 @@ export function lensSafe(text: string): string {
 }
 
 function headerLeft(card: Card, fit: FitFn): string {
-  const mode = modeLabel(card.mode)
+  const mode = modeLabel(card.mode, card.readOnlyDemo)
   return fit([card.title, mode].filter(Boolean).join(` ${GLYPH.dot} `), 'header')
 }
 
@@ -181,7 +182,9 @@ export function actionsView(card: Card, selected: number, ctx: ViewContext): Gla
   const windowed = card.actions.slice(start, start + VISIBLE_BODY_LINES)
   return {
     headerLeft: fit(
-      [card.subject ?? card.title, modeLabel(card.mode)].filter(Boolean).join(` ${GLYPH.dot} `),
+      [card.subject ?? card.title, modeLabel(card.mode, card.readOnlyDemo)]
+        .filter(Boolean)
+        .join(` ${GLYPH.dot} `),
       'header',
     ),
     headerRight: ctx.connected ? `${selected + 1}/${card.actions.length}` : 'OFFLINE',
@@ -203,7 +206,7 @@ function targetHeader(word: string, card: Card, fit: FitFn, action?: Pick<CardAc
 }
 
 function headerText(word: string, card: Card, action?: Pick<CardAction, 'target'>): string {
-  const mode = modeLabel(card.mode)
+  const mode = modeLabel(card.mode, card.readOnlyDemo)
   return [`${word} ${action?.target ?? card.target ?? card.title}`, mode]
     .filter(Boolean)
     .join(` ${GLYPH.dot} `)

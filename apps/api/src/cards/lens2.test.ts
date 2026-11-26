@@ -109,7 +109,7 @@ describe('Home', () => {
   it('says the network, P/L and real danger; rows riskiest first; More last; lists stop at their ends', () => {
     const { n } = nav()
     const v = n.view(ctx())!
-    assert.equal(v.headerLeft, 'TEST · P/L +$500 · 1 near liq')
+    assert.equal(v.headerLeft, 'Practice · P/L +$500, 1 near liq')
     assert.deepEqual(
       v.body.map((l) => l.text),
       ['▶ ETH short · +2.5% on margin', '   BTC short · +2.5% on margin', '   More'],
@@ -138,15 +138,15 @@ describe('Back goes to the real caller', () => {
     assert.equal(n.view(ctx())!.hint, 'Tap: actions · Double-tap: home')
     n.gesture('down') // Detail: BTC
     n.gesture('tap') // Actions
-    assert.equal(n.view(ctx())!.headerLeft, 'BTC short · TEST')
+    assert.equal(n.view(ctx())!.headerLeft, 'BTC short · Practice')
     assert.equal(n.view(ctx())!.hint, 'Tap: review · Double-tap: back')
     n.gesture('tap') // review
     const review = n.view(ctx())!
-    assert.equal(review.headerLeft, 'Review BTC · TEST')
+    assert.equal(review.headerLeft, 'Review BTC · Practice')
     assert.equal(review.headerRight, 'Not sent')
     assert.equal(review.hint, 'Tap: send · Double-tap: cancel')
     n.gesture('double')
-    assert.equal(n.view(ctx())!.headerLeft, 'BTC short · TEST')
+    assert.equal(n.view(ctx())!.headerLeft, 'BTC short · Practice')
     n.gesture('double')
     assert.equal(n.view(ctx())!.body[0]!.text, 'BTC short body')
     n.gesture('double')
@@ -172,7 +172,7 @@ describe('Frames', () => {
     const { n, sent } = nav()
     n.showInterrupt(proposal('sc-1', Date.now() + 30_000))
     const v = n.view(ctx())!
-    assert.equal(v.headerLeft, 'Trim ETH · TEST')
+    assert.equal(v.headerLeft, 'Trim ETH · Practice')
     assert.equal(v.headerRight, '30s left')
     assert.equal(v.body[2]!.text, '▶ Skip this trade')
     // Choices carry a marker, so they never read as words (round 3).
@@ -197,7 +197,7 @@ describe('Frames', () => {
     assert.match(n.view(ctx())!.headerLeft, /^Review/)
     n.gesture('double')
     n.gesture('double') // Detail: passive
-    assert.equal(n.view(ctx())!.headerLeft, 'Trim ETH · TEST')
+    assert.equal(n.view(ctx())!.headerLeft, 'Trim ETH · Practice')
     // Another arrives while this frame shows; Skip closes this one only.
     n.showInterrupt(proposal('sc-2', Date.now() + 30_000))
     mock.timers.tick(LENS.alertGuardMs)
@@ -241,19 +241,19 @@ describe('Frames', () => {
     n.showInterrupt(fill(1, t0))
     n.showInterrupt(fill(2, t0))
     n.showInterrupt(fill(3, t0))
-    assert.match(n.view(ctx())!.headerLeft, /^TEST/) // not yet: the wearer was just here
+    assert.match(n.view(ctx())!.headerLeft, /^Practice/) // not yet: the wearer was just here
     mock.timers.tick(LENS.fillIdleMs + 100)
     const v = n.view(ctx())!
-    assert.equal(v.headerLeft, 'Orders filled · TEST')
+    assert.equal(v.headerLeft, 'Orders filled · Practice')
     assert.equal(v.body[0]!.text, '3 ETH orders filled outside Soba')
     assert.equal(v.body[1]!.text, 'Bought 0.006 ETH · $10.13 in all')
     mock.timers.tick(LENS.alertGuardMs)
     n.gesture('tap') // Done
     n.showInterrupt(fill(4, Date.now()))
     mock.timers.tick(LENS.fillIdleMs + 100)
-    assert.match(n.view(ctx())!.headerLeft, /^TEST/) // cooling down
+    assert.match(n.view(ctx())!.headerLeft, /^Practice/) // cooling down
     mock.timers.tick(LENS.fillCooldownMs)
-    assert.equal(n.view(ctx())!.headerLeft, 'Order filled · TEST')
+    assert.equal(n.view(ctx())!.headerLeft, 'Order filled · Practice')
   })
 })
 
@@ -307,21 +307,21 @@ describe('While away and Activity', () => {
       },
     ]
     n.setActivity(items, 200)
-    assert.equal(n.view(ctx())!.headerLeft, 'While away · TEST')
+    assert.equal(n.view(ctx())!.headerLeft, 'While away · Practice')
     assert.equal(n.view(ctx())!.headerRight, '1 new')
     n.gesture('tap')
-    assert.equal(n.view(ctx())!.headerLeft, 'Activity · TEST')
+    assert.equal(n.view(ctx())!.headerLeft, 'Activity · Practice')
     assert.equal(n.view(ctx())!.body[0]!.text, '▶ 2m ETH · close 25% · done')
     assert.deepEqual(seen, [items[0]!.at])
     n.gesture('tap')
     const record = n.view(ctx())!
-    assert.equal(record.headerLeft, 'ETH close · TEST')
+    assert.equal(record.headerLeft, 'ETH close · Practice')
     assert.equal(record.headerRight, '2m ago')
     assert.equal(record.body[3]!.text, '▶ View position')
     n.gesture('tap')
     assert.equal(n.view(ctx())!.hint, 'Tap: actions · Double-tap: back')
     n.gesture('double')
-    assert.equal(n.view(ctx())!.headerLeft, 'ETH close · TEST')
+    assert.equal(n.view(ctx())!.headerLeft, 'ETH close · Practice')
   })
 
   it('summarises again once the glasses go back on, only what came meanwhile', () => {
@@ -335,10 +335,10 @@ describe('While away and Activity', () => {
       lines: ['BTC rose above 60,000'],
     }
     n.setActivity([before], 2_000)
-    assert.notEqual(n.view(ctx())!.headerLeft, 'While away · TEST')
+    assert.notEqual(n.view(ctx())!.headerLeft, 'While away · Practice')
     // A later page while worn doesn't summarise: the wearer was looking.
     n.setActivity([{ ...before, id: '2', at: 3_000, row: 'ETH fell below 3,000' }, before], 2_000)
-    assert.notEqual(n.view(ctx())!.headerLeft, 'While away · TEST')
+    assert.notEqual(n.view(ctx())!.headerLeft, 'While away · Practice')
     // Off, then on again: the server's fresh page is summarised from what was seen last.
     n.wornAgain()
     const meanwhile: LensActivity = {
@@ -350,7 +350,7 @@ describe('While away and Activity', () => {
       lines: ['BTC long · liq 9.4% away'],
     }
     n.setActivity([meanwhile, before], 4_000)
-    assert.equal(n.view(ctx())!.headerLeft, 'While away · TEST')
+    assert.equal(n.view(ctx())!.headerLeft, 'While away · Practice')
     assert.equal(n.view(ctx())!.headerRight, '1 new')
     assert.equal(n.view(ctx())!.body[0]!.text, 'Near liquidation: BTC long')
   })
@@ -382,15 +382,15 @@ describe('Protection (what interrupts when)', () => {
     toResult(n)
     for (let i = 1; i <= 5; i++) n.showInterrupt(fill(i, Date.now()))
     mock.timers.tick(LENS.fillIdleMs + LENS.fillCooldownMs)
-    assert.equal(n.view(ctx())!.headerLeft, 'Result ETH · TEST')
+    assert.equal(n.view(ctx())!.headerLeft, 'Result ETH · Practice')
     assert.equal(n.view(ctx())!.headerRight, 'Done')
     n.gesture('double') // back to the browsing caller (Actions, still protected)…
-    assert.equal(n.view(ctx())!.headerLeft, 'ETH short · TEST')
+    assert.equal(n.view(ctx())!.headerLeft, 'ETH short · Practice')
     mock.timers.tick(LENS.fillIdleMs + 100)
-    assert.equal(n.view(ctx())!.headerLeft, 'ETH short · TEST')
+    assert.equal(n.view(ctx())!.headerLeft, 'ETH short · Practice')
     n.gesture('double') // …Detail is passive: once idle, the batch may show
     mock.timers.tick(LENS.fillIdleMs + 100)
-    assert.equal(n.view(ctx())!.headerLeft, 'Orders filled · TEST')
+    assert.equal(n.view(ctx())!.headerLeft, 'Orders filled · Practice')
   })
 
   it('holds a receipt from elsewhere while a review is open', () => {
@@ -416,9 +416,9 @@ describe('Protection (what interrupts when)', () => {
     const { n } = nav()
     n.overlay(true)
     n.showInterrupt(proposal('sc-1', Date.now() + 30_000))
-    assert.match(n.view(ctx())!.headerLeft, /^TEST · P\/L/)
+    assert.match(n.view(ctx())!.headerLeft, /^Practice · P\/L/)
     n.overlay(false)
-    assert.equal(n.view(ctx())!.headerLeft, 'Trim ETH · TEST')
+    assert.equal(n.view(ctx())!.headerLeft, 'Trim ETH · Practice')
   })
 
   it('lets a proposal expire under voice without taking voice away', () => {
@@ -444,12 +444,12 @@ describe('Protection (what interrupts when)', () => {
     const { n } = nav()
     n.showInterrupt(fill(1, Date.now()))
     mock.timers.tick(LENS.fillIdleMs + 100)
-    assert.equal(n.view(ctx())!.headerLeft, 'Order filled · TEST')
+    assert.equal(n.view(ctx())!.headerLeft, 'Order filled · Practice')
     mock.timers.tick(LENS.alertGuardMs)
     n.gesture('tap') // Done
     n.showInterrupt(fill(1, Date.now())) // the same fill again (a reconnect)
     mock.timers.tick(LENS.fillCooldownMs + LENS.fillIdleMs + 100)
-    assert.match(n.view(ctx())!.headerLeft, /^TEST · P\/L/)
+    assert.match(n.view(ctx())!.headerLeft, /^Practice · P\/L/)
   })
 })
 
@@ -592,7 +592,7 @@ describe('Answers that come late', () => {
     mock.timers.tick(LENS.alertGuardMs)
     n.gesture('tap') // Done
     mock.timers.tick(LENS.fillCooldownMs + LENS.fillIdleMs + 100)
-    assert.match(n.view(ctx())!.headerLeft, /^TEST · P\/L/)
+    assert.match(n.view(ctx())!.headerLeft, /^Practice · P\/L/)
   })
 })
 

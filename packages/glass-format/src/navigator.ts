@@ -1,12 +1,14 @@
 import {
   type Card,
   type CardActionVariant,
+  DEMO_EXIT_ACTION,
   type Gesture,
   GLASSES_TIMING,
   GLYPH,
   type GlassView,
   LENS,
   type LensActivity,
+  SETUP_DEMO_ACTION,
 } from '@soba/core'
 import {
   actionsView,
@@ -145,7 +147,7 @@ function groupsOf(deck: Card[]): Group[] {
       cards: [...session, ...of((c) => c.kind === 'account' || c.kind === 'wallet')],
     },
     { key: 'calls', label: 'Trade calls', cards: of((c) => c.kind === 'call') },
-    { key: 'glasses', label: glasses[0]?.id === 'demo' ? 'Live demo' : 'Glasses', cards: glasses },
+    { key: 'glasses', label: glasses[0]?.id === 'demo' ? 'Read-only demo' : 'Glasses', cards: glasses },
   ].filter((g) => g.cards.length > 0 || g.key === 'watch')
 }
 
@@ -252,7 +254,8 @@ export class Navigator {
   }
 
   private get mode(): string {
-    return modeLabel(this.deck.find((c) => c.kind === 'session')?.mode)
+    const session = this.deck.find((card) => card.kind === 'session')
+    return modeLabel(session?.mode, session?.readOnlyDemo)
   }
 
   private get rows(): Card[] {
@@ -289,6 +292,30 @@ export class Navigator {
   /** True once any deck (live or cached) has been shown. */
   hasDeck(): boolean {
     return this.deck.length > 0
+  }
+
+  /** Drop private views, pending reviews and deferred frames when this device changes account. */
+  forgetAccount(): void {
+    for (const timer of [this.pumpTimer, this.resetTimer, this.settleTimer, this.sendTimer, this.yesTimer]) {
+      if (timer) clearTimeout(timer)
+    }
+    this.pumpTimer = this.resetTimer = this.settleTimer = this.sendTimer = this.yesTimer = null
+    for (const timer of this.expiryTimers.values()) clearTimeout(timer)
+    this.expiryTimers.clear()
+    this.proposals.clear()
+    this.acknowledged.clear()
+    this.unanswered.clear()
+    this.activity = []
+    this.activityMore = this.activityLoading = this.olderLoaded = this.awayDone = false
+    this.activityCursor = undefined
+    this.awayPending = null
+    this.waiting = []
+    this.fillsWaiting = []
+    this.heldPlain = []
+    this.built = null
+    this.unsafeReview = false
+    this.lastInputAt = this.frameClosedAt = this.fillClosedAt = 0
+    this.setDeck([])
   }
 
   setDeck(cards: Card[]): void {
@@ -897,7 +924,26 @@ export class Navigator {
   /** Tap on a card: one action opens its review, several open the list. */
   private open(card: Card, origin: Origin, live: boolean): boolean {
     if (card.actions.length === 1) {
-      this.push({ k: 'review', card, actionId: card.actions[0]!.id, origin, since: 0 })
+      const actionId = card.actions[0]!.id
+      if (
+        (card.kind === 'setup' && actionId === SETUP_DEMO_ACTION) ||
+        (card.id === 'demo' && actionId === DEMO_EXIT_ACTION)
+      ) {
+        const sent = this.effects.act(card.id, actionId, crypto.randomUUID())
+        if (!sent)
+          this.push({
+            k: 'notice',
+            card: {
+              id: 'demo-offline',
+              kind: 'notice',
+              title: 'Offline',
+              body: [{ text: 'Reconnect to open this page', tone: 'normal' }],
+              actions: [],
+            },
+          })
+        return true
+      }
+      this.push({ k: 'review', card, actionId, origin, since: 0 })
       return true
     }
     if (card.actions.length > 1) {
@@ -1342,6 +1388,8 @@ export class Navigator {
 
 /** Before linking: setup cards exit on Double-tap. */
 function setupHint(card: Card, count: number): string {
+  if (card.kind === 'setup' && card.actions[0]?.id === SETUP_DEMO_ACTION)
+    return 'Tap: read-only demo · Double-tap: exit'
   if (card.actions.length > 1) return 'Tap: actions · Double-tap: exit'
   if (card.actions.length === 1) return 'Tap: review · Double-tap: exit'
   return count > 1 ? 'Swipe: next · Double-tap: exit' : 'Double-tap: exit'

@@ -1,7 +1,6 @@
-import { type Card, GLYPH, type Mode } from '@soba/core'
+import { type Card, DEMO_EXIT_ACTION, GLYPH, type Mode } from '@soba/core'
 import { charWrap, lensSafe } from '@soba/glass-format'
 import { env } from '../env'
-import { DEMO_EXIT_ACTION } from './setup'
 
 /**
  * The deck a linked user sees. Index 0 is always the session card. Venue cards
@@ -56,10 +55,11 @@ export function demoCard(): Card {
   return {
     id: 'demo',
     kind: 'notice',
-    title: 'Live demo',
+    title: 'Public accounts',
+    hint: 'Tap: link my glasses · Double-tap: back',
     body: [
       { text: 'Real public accounts, read-only', tone: 'normal' },
-      { text: `Yours: link at ${env.WEB_DISPLAY_HOST}`, tone: 'dim' },
+      { text: `Yours: link at ${env.WEB_DISPLAY_HOST}/link`, tone: 'dim' },
     ],
     actions: [
       {

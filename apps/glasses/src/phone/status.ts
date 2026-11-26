@@ -1,12 +1,12 @@
 import type { AlertSettings, GlassView, MicSource, Mode, ShortcutSummary, VenueId } from '@soba/core'
-import { VENUES } from '@soba/core'
+import { PAIRING, VENUES } from '@soba/core'
 import { config } from '../config'
 import './soba.css'
 
 /**
  * The plugin's phone page (inside the Even app): the few things a phone is
- * for while the glasses are on. Before linking: the code, big, and its QR.
- * Linked: your apps on Mainnet or Testnet (one tap switches), alerts on or
+ * for while the glasses are on. Before linking: the code and its browser handoff.
+ * Linked: your apps in Real or Practice (one tap switches), alerts on or
  * paused, your shortcuts with a switch each, and unlink. Everything else (connecting apps, settings, history)
  * lives on the website; the glasses teach themselves.
  */
@@ -58,71 +58,117 @@ const LOGO: Record<VenueId, string> = {
 }
 
 /** How long a link code lives, for its countdown bar. */
-const CODE_TTL_MS = 10 * 60_000
+const CODE_TTL_MS = PAIRING.codeTtlMs
 
 let root: HTMLElement | null = null
 interface PhoneHandlers {
-  unlink: () => void
-  mute: (on: boolean) => void
-  /** Switch the account between Mainnet and Testnet (it lives here, not on the glasses menu). */
-  network: () => void
-  /** Switch a shortcut on or off. */
-  shortcut: (id: string, on: boolean) => void
+  unlink: () => boolean
+  pair: () => boolean
+  mute: (on: boolean) => boolean
+  network: () => boolean
+  shortcut: (id: string, on: boolean) => boolean
 }
-let handlers: PhoneHandlers = { unlink: () => {}, mute: () => {}, network: () => {}, shortcut: () => {} }
+
+let memberReady = false
+let confirmingUnlink = false
+let pending: 'unlink' | 'pair' | null = null
+let phoneError = ''
+
+export function setPhoneError(message: string): void {
+  pending = null
+  phoneError = message
+  render()
+}
 
 /** The website, for everything the glasses can't do (connecting apps, history, settings). */
 const WEBSITE = config.webOrigin
 
-export function mountPhone(actions: Partial<PhoneHandlers>): void {
-  // Anything not wired does nothing, rather than throwing on a tap.
-  handlers = { ...handlers, ...actions }
+export function mountPhone(handlers: PhoneHandlers): void {
   root = document.querySelector<HTMLDivElement>('#app')
   root?.addEventListener('click', (event) => {
-    const target = event.target as HTMLElement
-    if (target.closest('[data-action="unlink"]')) handlers.unlink()
-    const copy = target.closest<HTMLElement>('[data-copy]')
-    if (copy?.dataset.copy) void copyLink(copy, copy.dataset.copy)
-    const alerts = target.closest<HTMLElement>('[data-action="alerts"]')
-    // The switch reads "alerts on": turning it off pauses them.
-    if (alerts) handlers.mute(alerts.getAttribute('aria-checked') === 'true')
-    const network = target.closest<HTMLElement>('[data-action="network"]')
-    if (network && network.getAttribute('aria-checked') !== 'true') handlers.network()
-    const shortcut = target.closest<HTMLElement>('[data-action="shortcut"]')
-    if (shortcut?.dataset.id) {
-      const on = shortcut.getAttribute('aria-checked') !== 'true'
-      // Flip at once; the server's list confirms it a moment later.
-      state.shortcuts = state.shortcuts.map((s) => (s.id === shortcut.dataset.id ? { ...s, on } : s))
-      render()
-      handlers.shortcut(shortcut.dataset.id, on)
+    const target = (event.target as HTMLElement).closest<HTMLButtonElement>('button')
+    if (!target || target.disabled) return
+    if (target.dataset.copy) {
+      void copyLink(target, target.dataset.copy)
+      return
     }
+    const action = target.dataset.action
+    if (state.conn !== 'open' || pending) return
+    let sent = true
+    if (action === 'pair' && state.demo) {
+      sent = handlers.pair()
+      if (sent) pending = 'pair'
+    } else if (memberReady) {
+      if (action === 'unlink') confirmingUnlink = true
+      if (action === 'keep') confirmingUnlink = false
+      if (action === 'confirm-unlink' && confirmingUnlink) {
+        sent = handlers.unlink()
+        if (sent) pending = 'unlink'
+      }
+      if (action === 'alerts') sent = handlers.mute(target.getAttribute('aria-checked') === 'true')
+      if (action === 'network' && target.getAttribute('aria-checked') !== 'true') sent = handlers.network()
+      if (action === 'shortcut' && target.dataset.id) {
+        sent = handlers.shortcut(target.dataset.id, target.getAttribute('aria-checked') !== 'true')
+      }
+    }
+    phoneError = sent ? '' : 'Connection lost. Reconnect and try again.'
+    render()
   })
   // The code's countdown bar moves on its own.
   setInterval(() => {
-    if (state.pairing) render()
+    if (!state.pairing || state.conn !== 'open') return
+    const timer = root?.querySelector<HTMLElement>('.timer')
+    if (!timer) return
+    const fraction = Math.max(0, Math.min(1, (state.pairing.expiresAt - Date.now()) / CODE_TTL_MS))
+    if (fraction === 0) render()
+    else {
+      timer.setAttribute('aria-valuenow', String(Math.round(fraction * 100)))
+      const bar = timer.firstElementChild as HTMLElement | null
+      if (bar) bar.style.width = `${fraction * 100}%`
+    }
   }, 1_000)
   render()
 }
 
 export function setPhoneStatus(conn: ConnState): void {
   state.conn = conn
+  if (conn !== 'open') {
+    state.pairing = null
+    memberReady = false
+    confirmingUnlink = false
+    pending = null
+    phoneError = ''
+  }
   render()
 }
 
 export function setPairing(pairing: PhoneState['pairing']): void {
+  phoneError = ''
   state.pairing = pairing
+  pending = null
   render()
 }
 
 export function setLinked(name: string | null): void {
   state.linkedAs = name
+  memberReady = Boolean(name)
+  confirmingUnlink = false
+  pending = null
   if (name) state.pairing = null
-  else state.apps = []
+  else {
+    state.apps = []
+    state.lens = null
+    state.mode = null
+    state.shortcuts = []
+    state.prefs = null
+  }
   render()
 }
 
 export function setDemo(on: boolean): void {
   state.demo = on
+  pending = null
+  phoneError = ''
   if (on) state.pairing = null
   render()
 }
@@ -173,6 +219,7 @@ async function copyLink(button: HTMLElement, text: string): Promise<void> {
     field.remove()
   }
   copied = ok ? (button.dataset.copy ?? null) : null
+  phoneError = ok ? '' : 'Copy failed. Open the address shown in your browser.'
   render()
   setTimeout(() => {
     copied = null
@@ -216,21 +263,22 @@ function appRows(): string {
       const name = VENUES[venue]?.name ?? app.venue
       const logo = LOGO[venue] ? `<img src="/logos/${LOGO[venue]}" alt="" width="28" height="28">` : ''
       const right =
-        app.health === 'live'
+        state.conn === 'open' && (memberReady || state.demo) && app.health === 'live'
           ? `<span class="num">${escapeHtml(money(app.valueUsd))}</span>`
-          : `<span class="tag ${app.health === 'error' ? 'bad' : ''}">${app.health === 'error' ? 'Error' : app.health === 'stale' ? 'Stale' : '…'}</span>`
+          : `<span class="tag ${app.health === 'error' ? 'bad' : ''}">${state.conn !== 'open' ? 'Offline' : app.health === 'error' ? 'Error' : app.health === 'stale' ? 'Stale' : '…'}</span>`
       return `<li class="app"><span class="app-name">${logo}${escapeHtml(name)}</span>${right}</li>`
     })
     .join('')
 }
 
-/** Mainnet / Testnet as a two-way switch; tapping the other one switches the whole account. */
+/** Real / Practice as a two-way switch; tapping the other one switches the whole account. */
 function networkSwitch(): string {
-  const mode = state.mode ?? 'live'
+  const mode = state.mode
+  if (!mode) return ''
   return `
     <div class="seg" role="radiogroup" aria-label="Network">
-      <button type="button" role="radio" data-action="network" aria-checked="${mode === 'live'}"><span class="dot ok"></span>Mainnet</button>
-      <button type="button" role="radio" data-action="network" aria-checked="${mode === 'test'}"><span class="dot warn"></span>Testnet</button>
+      <button type="button" role="radio" data-action="network" ${disabledMember()} aria-checked="${mode === 'live'}"><span class="dot ok"></span>Real</button>
+      <button type="button" role="radio" data-action="network" ${disabledMember()} aria-checked="${mode === 'test'}"><span class="dot practice"></span>Practice</button>
     </div>`
 }
 
@@ -244,7 +292,7 @@ function alertsRow(): string {
   return `
     <section class="card row-card">
       <span class="row-title">Alerts and requests${until === null ? '' : `<span class="sub">Paused till ${time}</span>`}</span>
-      <button type="button" class="switch" role="switch" data-action="alerts" aria-checked="${until === null}" aria-label="Alerts and trade requests on the glasses"><span></span></button>
+      <button type="button" class="switch" role="switch" data-action="alerts" ${disabledMember()} aria-checked="${until === null}" aria-label="Alerts and trade requests on the glasses"><span></span></button>
     </section>`
 }
 
@@ -256,7 +304,7 @@ function shortcutsCard(): string {
       (s) => `
       <li class="shortcut">
         <span class="row-title">${escapeHtml(s.name)}<span class="sub">${escapeHtml(s.sentence)}</span></span>
-        <button type="button" class="switch" role="switch" data-action="shortcut" data-id="${escapeHtml(s.id)}" aria-checked="${s.on}" aria-label="${escapeHtml(s.name)}"><span></span></button>
+        <button type="button" class="switch" role="switch" data-action="shortcut" ${disabledMember()} data-id="${escapeHtml(s.id)}" aria-checked="${s.on}" aria-label="${escapeHtml(s.name)}"><span></span></button>
       </li>`,
     )
     .join('')
@@ -274,7 +322,7 @@ function shortcutsCard(): string {
  */
 function lensMirror(): string {
   const v = state.lens
-  if (!v) return ''
+  if (!v || state.conn !== 'open') return ''
   const lines = v.body.map((l) => `<p class="lens-line ${l.tone}">${escapeHtml(l.text)}</p>`).join('')
   return `
     <section class="lens" aria-label="On your glasses now">
@@ -282,6 +330,10 @@ function lensMirror(): string {
       <div class="lens-body">${lines}</div>
       ${v.hint ? `<p class="lens-hint">${escapeHtml(v.hint)}</p>` : ''}
     </section>`
+}
+
+function disabledMember(): string {
+  return state.conn === 'open' && memberReady && !pending ? '' : 'disabled'
 }
 
 function header(): string {
@@ -313,15 +365,30 @@ function render(): void {
       <footer class="foot">
         <span>${escapeHtml(state.linkedAs)}</span>
         <span>${escapeHtml(host(WEBSITE))}</span>
-        <button type="button" class="link-button" data-action="unlink">Unlink</button>
-      </footer>`
+        <button type="button" class="link-button" data-action="unlink" ${disabledMember()}>Unlink</button>
+      </footer>
+      ${
+        confirmingUnlink
+          ? `<section class="card" aria-label="Confirm unlink">
+        <strong>Unlink this pair?</strong><span>You can link it again with a new code.</span>
+        <button type="button" class="button" data-action="confirm-unlink" ${disabledMember()}>${pending ? 'Unlinking…' : 'Unlink this pair'}</button>
+        <button type="button" class="button quiet" data-action="keep" ${disabledMember()}>Keep linked</button>
+      </section>`
+          : ''
+      }`
   } else if (state.demo) {
     body = `
       ${lensMirror()}
       <section class="card">
         <span class="badge">Demo · read-only</span>
+        <button type="button" class="button" data-action="pair" ${state.conn !== 'open' || pending ? 'disabled' : ''}>${pending ? 'Getting your code…' : 'Link my glasses'}</button>
         <ul class="apps">${appRows()}</ul>
       </section>`
+  } else if (state.conn !== 'open') {
+    body = `<section class="card hero"><strong>${state.conn === 'closed' ? 'Sōba is offline' : 'Connecting to Sōba…'}</strong><span>Pairing needs an internet connection. This page retries automatically.</span></section>`
+  } else if (state.pairing && state.pairing.expiresAt <= Date.now()) {
+    body =
+      '<section class="card hero"><strong>Link code expired</strong><span>Waiting for a new code…</span></section>'
   } else if (state.pairing) {
     const { userCode, verifyUrl, expiresAt } = state.pairing
     const left = Math.max(0, Math.min(1, (expiresAt - Date.now()) / CODE_TTL_MS))
@@ -331,11 +398,12 @@ function render(): void {
         <span class="code">${escapeHtml(formatCode(userCode))}</span>
         <span class="dim">at ${escapeHtml(host(verifyUrl))}</span>
         <div class="timer" role="progressbar" aria-label="Code time left" aria-valuenow="${Math.round(left * 100)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${left * 100}%"></span></div>
-        ${copyButton(verifyUrl, 'Copy link', true)}
+        <a class="button wide" href="${escapeHtml(verifyUrl)}" target="_blank" rel="noopener noreferrer">Open link page</a>
+        ${copyButton(verifyUrl, 'Copy link')}
       </section>`
   } else {
     body = '<section class="card hero"><span class="label">Getting your code…</span></section>'
   }
 
-  root.innerHTML = `<main class="page">${header()}${body}</main>`
+  root.innerHTML = `<main class="page">${header()}${phoneError ? `<p role="status">${escapeHtml(phoneError)}</p>` : ''}${body}</main>`
 }

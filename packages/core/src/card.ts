@@ -60,7 +60,7 @@ export const CardActionSchema = CardActionBaseSchema.extend({
 export type CardAction = z.infer<typeof CardActionSchema>
 export type CardActionVariant = z.infer<typeof CardActionBaseSchema>
 
-export const CardKindSchema = z.enum([
+const knownCardKind = z.enum([
   'setup',
   'linked',
   'session',
@@ -76,6 +76,7 @@ export const CardKindSchema = z.enum([
   /** A coin's last 24 hours of trading, from Nansen. */
   'market',
 ])
+export const CardKindSchema = knownCardKind.or(z.string().transform(() => 'notice' as const))
 export type CardKind = z.infer<typeof CardKindSchema>
 
 /**
@@ -124,12 +125,14 @@ export type CardChart = z.infer<typeof CardChartSchema>
 export const LensIconSchema = z.enum(['warning', 'up', 'down', 'bell'])
 export type LensIcon = z.infer<typeof LensIconSchema>
 
-export const CardSchema = z.object({
+const knownCard = z.object({
   id: z.string(),
   kind: CardKindSchema,
   /** Left of the header line, e.g. "Hyperliquid". */
   title: z.string(),
   mode: ModeSchema.optional(),
+  /** Shared public accounts shown by the glasses demo. */
+  readOnlyDemo: z.literal(true).optional(),
   /** Epoch ms of the underlying data; the plugin formats age locally ("3s"). */
   asOf: z.number().optional(),
   /** How old the data may get before the lens says STALE (default FRESHNESS.staleAfterMs). */
@@ -174,4 +177,19 @@ export const CardSchema = z.object({
     })
     .optional(),
 })
+/** A newer server can add card kinds without giving older clients unfamiliar actions. */
+export const CardSchema = z.preprocess((input) => {
+  if (typeof input !== 'object' || input === null || !('kind' in input)) return input
+  if (typeof input.kind !== 'string' || knownCardKind.safeParse(input.kind).success) return input
+  const card = input as Record<string, unknown>
+  return {
+    id: card.id,
+    kind: 'notice',
+    title: card.title,
+    ...('mode' in card && { mode: card.mode }),
+    ...('readOnlyDemo' in card && { readOnlyDemo: card.readOnlyDemo }),
+    body: card.body,
+    actions: [],
+  }
+}, knownCard)
 export type Card = z.infer<typeof CardSchema>
