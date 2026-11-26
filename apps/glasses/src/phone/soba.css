@@ -1,0 +1,467 @@
+/*
+ * Sōba's look for the plugin's phone page (inside the Even app): the website's
+ * one theme, taken from Abu's render (plan §R5.6), and the lens-green logo.
+ * Values match apps/web/app/globals.css, so the page reads as the same product.
+ */
+:root {
+  color-scheme: dark;
+  --canvas: #1c2523;
+  --surface: #232e2c;
+  --raised: #283432;
+  --control: #2a3634;
+  --control-hover: #33403e;
+  --hairline: #2e3a38;
+  --ink: #e8f3ee;
+  --muted: #94a39e;
+  --faint: #68766f;
+  --accent: #e3f1e9;
+  --accent-ink: #a8e6be;
+  --accent-soft: rgb(227 241 233 / 0.1);
+  --accent-fill: linear-gradient(180deg, #f3f9f5 0%, #e3f1e9 55%, #cfe2d8 100%);
+  --on-accent: #17201e;
+  --up: #86d9a6;
+  --down: #f0897d;
+  --warn: #e8c07c;
+  --radius: 16px;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", sans-serif;
+  --mono: "SF Mono", ui-monospace, Menlo, monospace;
+}
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 400 16px / 1.4 var(--font);
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  padding: 18px 16px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+/* Header: the mark and the name; the connection as a dot and a word. */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.brand svg {
+  width: 36px;
+  height: 18px;
+}
+.status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.dot.ok {
+  background: var(--up);
+}
+.dot.warn {
+  background: var(--warn);
+}
+.dot.bad {
+  background: var(--down);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+/* ── Link: the code is the point, the QR is for scanning, a bar is the time left. */
+.card.hero {
+  align-items: center;
+  text-align: center;
+  padding: 22px 16px 18px;
+  background: radial-gradient(120% 70% at 50% 0%, var(--accent-soft), transparent 65%), var(--surface);
+  border-color: rgb(168 230 190 / 0.3);
+}
+.code {
+  font-family: var(--mono);
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--ink);
+}
+.qr {
+  position: relative;
+  width: 168px;
+  height: 168px;
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 10px;
+  box-sizing: border-box;
+}
+.qr > svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.qr .qr-mark {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: 42px;
+  height: 25px;
+  padding: 3px;
+  background: #ffffff;
+  border-radius: 6px;
+}
+.qr .qr-mark svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.host {
+  color: var(--accent-ink);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.timer {
+  width: 168px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--control);
+  overflow: hidden;
+}
+.timer > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 1s linear;
+}
+
+/* ── Linked: network switch, apps, alerts. */
+.seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--control);
+}
+.seg button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.seg button[aria-checked="true"] {
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.seg button[aria-checked="false"] .dot {
+  opacity: 0.45;
+}
+
+.apps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.app {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--hairline);
+}
+.app:last-child {
+  border-bottom: 0;
+}
+.app-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 500;
+}
+.app-name img {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.tag {
+  font-size: 13px;
+  color: var(--muted);
+}
+.tag.bad {
+  color: var(--down);
+}
+.badge {
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.row-card {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.row-title {
+  display: flex;
+  flex-direction: column;
+  font-weight: 500;
+}
+.row-title .sub {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--warn);
+}
+
+/* Shortcuts: one row each, the rule in a sentence under its name, the switch at the end. */
+.shortcuts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.shortcut {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--hairline);
+}
+.shortcut:last-child {
+  border-bottom: 0;
+}
+.shortcut .row-title {
+  min-width: 0;
+}
+.shortcut .row-title .sub {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* An on/off switch: violet when on. */
+.switch {
+  position: relative;
+  width: 51px;
+  height: 31px;
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--control-hover);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.switch > span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  transition: transform 0.2s;
+}
+.switch[aria-checked="true"] {
+  background: var(--accent);
+}
+.switch[aria-checked="true"] > span {
+  transform: translateX(20px);
+  background: var(--on-accent);
+}
+
+/* A full action: the pale mint, dark text. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.button.wide {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Who's signed in, the website, and unlink: one quiet line. */
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 4px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.foot a {
+  color: var(--muted);
+}
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--down);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.button:focus-visible,
+.seg button:focus-visible,
+.switch:focus-visible,
+.link-button:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+/* ── The lens, mirrored: black glass, the G2's three greens, a slow scan of light. */
+.lens {
+  position: relative;
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 4.5% 5%;
+  box-sizing: border-box;
+  border-radius: var(--radius);
+  background: radial-gradient(120% 90% at 30% 20%, #03140b, #010604 70%);
+  border: 1px solid rgb(125 255 180 / 0.14);
+  box-shadow: inset 0 0 40px rgb(125 255 180 / 0.04);
+  color: #7dffb4;
+  font-size: clamp(12px, 3.9vw, 17px);
+  line-height: 1.35;
+}
+.lens::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 0%, rgb(125 255 180 / 0.07) 50%, transparent 100%);
+  height: 40%;
+  animation: lens-scan 5s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes lens-scan {
+  0% {
+    transform: translateY(-110%);
+  }
+  100% {
+    transform: translateY(260%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lens::after {
+    animation: none;
+    display: none;
+  }
+}
+.lens-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: rgb(125 255 180 / 0.6);
+}
+.lens-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.15em;
+}
+.lens-line {
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lens-line.bright {
+  color: #7dffb4;
+  text-shadow: 0 0 8px rgb(125 255 180 / 0.45);
+}
+.lens-line.normal {
+  color: rgb(125 255 180 / 0.82);
+}
+.lens-line.dim {
+  color: #3d9b6b;
+}
+.lens-hint {
+  margin: 0;
+  color: rgb(125 255 180 / 0.5);
+  font-size: 0.85em;
+}
+
+/* A quieter button (copy a link). */
+.button.quiet {
+  background: var(--control);
+  color: var(--ink);
+}
+.card.hero .dim {
+  margin-top: -6px;
+  font-size: 14px;
+}
+.card.hero .timer {
+  margin: 4px 0;
+}

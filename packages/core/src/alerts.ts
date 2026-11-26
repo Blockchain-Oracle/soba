@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { TRADE, TradeLimitsSchema } from './trade'
 import { PRESETS, RISK } from './venues'
 import { VoiceSettingsSchema } from './voice'
 
@@ -42,7 +43,15 @@ export const PRESET_CHOICES = {
   maxClose: 3,
   marginStepUsd: [10, 25, 50, 100, 250],
   stopDistancePct: [1, 2, 3, 5, 10],
+  targetDistancePct: [2, 4, 5, 10, 20],
   buyMoreUsd: [5, 10, 25, 50, 100],
+  /** Opening from a coin card on the glasses (the read-back swipes between these). */
+  openMarginUsd: [10, 25, 50, 100, 250],
+  /** Swapping or moving money between spot and perps from the glasses. */
+  swapUsd: [10, 25, 50, 100, 250],
+  openLeverage: [1, 2, 3, 5, 10, 20],
+  /** Changing a position's leverage from its card. */
+  leverageSteps: [2, 3, 5, 10, 20],
   /** Copying a Telegram call: the margin put in, and the most leverage used (the call's, capped). */
   copyMarginUsd: [10, 25, 50, 100, 250],
   copyMaxLeverage: [1, 2, 3, 5, 10, 20],
@@ -75,16 +84,31 @@ export const PresetsSchema = z.object({
     .transform((list) => [...new Set(list)].sort((a, b) => a - b)),
   marginStepUsd: oneOf(PRESET_CHOICES.marginStepUsd),
   stopDistancePct: oneOf(PRESET_CHOICES.stopDistancePct),
+  targetDistancePct: oneOf(PRESET_CHOICES.targetDistancePct),
   buyMoreUsd: oneOf(PRESET_CHOICES.buyMoreUsd),
+  openMarginUsd: oneOf(PRESET_CHOICES.openMarginUsd),
+  swapUsd: oneOf(PRESET_CHOICES.swapUsd),
+  openLeverage: oneOf(PRESET_CHOICES.openLeverage),
   copyMarginUsd: oneOf(PRESET_CHOICES.copyMarginUsd),
   copyMaxLeverage: oneOf(PRESET_CHOICES.copyMaxLeverage),
 })
 export type Presets = z.infer<typeof PresetsSchema>
 
+/** Gesture hints on the lens: auto (full for the first sessions, then short), always full, or short. */
+export const TipsSchema = z.enum(['auto', 'full', 'short'])
+export type Tips = z.infer<typeof TipsSchema>
+
+export const LensSettingsSchema = z.object({ tips: TipsSchema })
+export type LensSettings = z.infer<typeof LensSettingsSchema>
+
 export const GlassesSettingsSchema = z.object({
   alerts: AlertSettingsSchema,
   presets: PresetsSchema,
   voice: VoiceSettingsSchema,
+  /** The most one order may put at risk, on any surface. */
+  trading: TradeLimitsSchema.default({ maxOrderUsd: TRADE.defaultMaxOrderUsd }),
+  /** How the lens talks to the wearer (Lens 2.0). */
+  lens: LensSettingsSchema.default({ tips: 'auto' }),
 })
 export type GlassesSettings = z.infer<typeof GlassesSettingsSchema>
 
@@ -101,11 +125,17 @@ export const DEFAULT_GLASSES_SETTINGS: GlassesSettings = {
     closePercents: [...PRESETS.closePercents],
     marginStepUsd: PRESETS.marginStepUsd,
     stopDistancePct: PRESETS.stopDistancePct,
+    targetDistancePct: PRESETS.targetDistancePct,
     buyMoreUsd: PRESETS.buyMoreUsd,
+    openMarginUsd: PRESETS.openMarginUsd,
+    openLeverage: PRESETS.openLeverage,
+    swapUsd: PRESETS.swapUsd,
     copyMarginUsd: 25,
     copyMaxLeverage: 5,
   },
   voice: { mic: 'glasses' },
+  trading: { maxOrderUsd: TRADE.defaultMaxOrderUsd },
+  lens: { tips: 'auto' },
 }
 
 /** Stored settings may predate a field: fill gaps from the defaults, drop anything invalid. */
@@ -114,10 +144,14 @@ export function readGlassesSettings(raw: unknown): GlassesSettings {
   const alerts = AlertSettingsSchema.safeParse({ ...DEFAULT_GLASSES_SETTINGS.alerts, ...value.alerts })
   const presets = PresetsSchema.safeParse({ ...DEFAULT_GLASSES_SETTINGS.presets, ...value.presets })
   const voice = VoiceSettingsSchema.safeParse({ ...DEFAULT_GLASSES_SETTINGS.voice, ...value.voice })
+  const trading = TradeLimitsSchema.safeParse({ ...DEFAULT_GLASSES_SETTINGS.trading, ...value.trading })
+  const lens = LensSettingsSchema.safeParse({ ...DEFAULT_GLASSES_SETTINGS.lens, ...value.lens })
   return {
     alerts: alerts.success ? alerts.data : DEFAULT_GLASSES_SETTINGS.alerts,
     presets: presets.success ? presets.data : DEFAULT_GLASSES_SETTINGS.presets,
     voice: voice.success ? voice.data : DEFAULT_GLASSES_SETTINGS.voice,
+    trading: trading.success ? trading.data : DEFAULT_GLASSES_SETTINGS.trading,
+    lens: lens.success ? lens.data : DEFAULT_GLASSES_SETTINGS.lens,
   }
 }
 
@@ -174,6 +208,11 @@ export type WatchCandidate =
 /** An alert that fired, as the website shows it (a toast) and the glasses show it (a card). */
 export interface AlertNotice {
   title: string
+  /** The lens's short lines. */
   lines: string[]
+  /** The same alert as one sentence, for a toast ("Sold 0.003 BTC at $58,783 · $178"). */
+  summary?: string
+  /** A newer notice with the same key replaces this one instead of stacking. */
+  replaces?: string
   at: number
 }

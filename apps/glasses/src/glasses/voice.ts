@@ -1,7 +1,7 @@
 import { AudioInputSource, type EvenAppBridge } from '@evenrealities/even_hub_sdk'
 import { type MicSource, VOICE } from '@soba/core'
-import type { Socket } from '../net/socket'
-import type { Navigator } from './navigator'
+import type { Navigator } from '@soba/glass-format/navigator'
+import type { Socket } from '@soba/glass-format/socket'
 
 /**
  * Hold to talk, on the plugin side. The mic opens on the press, before the

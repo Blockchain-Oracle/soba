@@ -1,12 +1,14 @@
 import { type ClientMessage, type ServerMessage, ServerMessageSchema, SOCKET } from '@soba/core'
 
 /**
- * The plugin's single connection to the API. Reconnects with backoff and
+ * The lens's single connection to the API: the glasses plugin's, and the
+ * sandbox's virtual glasses in a browser tab. Reconnects with backoff and
  * heartbeats so a suspended WebView (Android) or a flaky network recovers on
  * its own. Every (re)connect sends `hello` again via `onOpen`.
  */
 export interface Socket {
-  send(message: ClientMessage): void
+  /** False when the socket is down: the message was not sent (nothing is queued). */
+  send(message: ClientMessage): boolean
   /** Mic audio for the spoken command in progress (dropped when not connected). */
   sendBinary(data: Uint8Array): void
   close(): void
@@ -53,8 +55,11 @@ export function connectSocket(opts: {
     }
   }
 
-  const send = (message: ClientMessage) => {
-    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message))
+  /** False when the socket is down: the message was not sent (nothing is queued). */
+  const send = (message: ClientMessage): boolean => {
+    if (ws?.readyState !== WebSocket.OPEN) return false
+    ws.send(JSON.stringify(message))
+    return true
   }
 
   open()

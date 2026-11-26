@@ -43,7 +43,17 @@ export const GLASSES_TIMING = {
   scrollAfterTextUpdateMs: 80,
   lifecycleDedupMs: 600,
   bridgeCallTimeoutMs: 4000,
+  /**
+   * A new screen with up to this many changed lines is upgraded in place; more
+   * rebuild the page (about the cost of two upgrades, and it follows the
+   * wearer's own gesture). New values on the same screen (a price tick changes
+   * up to five lines of Home) are always upgraded in place: while a rebuild
+   * runs there's no input container, so a swipe or tap at that moment is lost.
+   */
+  maxInPlaceUpgrades: 3,
   receiptHoldMs: 3000,
+  /** A tap's "Sending…" gives up after this long with no answer (the order may still have gone: check Activity). */
+  sendTimeoutMs: 15_000,
 } as const
 
 /** Glyphs confirmed to render in the G2 firmware font (refs/ecosystem-even-g2-notes/docs/display.md). */
@@ -51,6 +61,8 @@ export const GLYPH = {
   up: '▲',
   down: '▼',
   pointer: '▶',
+  /** A choice that isn't selected, where words and choices share a screen: choices must look like choices. */
+  choice: '▷',
   dot: '·',
   barFull: '━',
   barEmpty: '─',
@@ -95,27 +107,113 @@ export const PAIRING = {
 } as const
 
 /**
- * Items in the Even OS contextual menu (tap, then long-press). Labels ≤ 32
- * bytes, ids non-zero and unique. Labels are verbs, not state, because the OS
- * doesn't refresh them on its own.
+ * Items in the Even OS contextual menu, in the final spec's order: navigation,
+ * portfolio actions, voice, utilities. One flat list (the OS has no headings).
+ * At most 10, labels ≤ 32 bytes, ids non-zero and unique. Labels are verbs or
+ * places, not state, because the OS doesn't refresh them. Every money item
+ * opens one read-back across every app before anything is sent. Pause,
+ * network and unlink live on the phone page, not here.
  */
 export const MENU_ITEMS = [
-  { id: 1, label: 'Back to session' },
-  { id: 6, label: 'Speak a command' },
-  { id: 5, label: 'Mute alerts 15 min' },
-  { id: 4, label: 'Switch Live / Practice' },
-  { id: 2, label: 'Refresh' },
-  { id: 3, label: 'Unlink these glasses' },
+  { id: 12, label: 'Home' },
+  { id: 10, label: 'Activity' },
+  { id: 7, label: 'Add missing stops' },
+  { id: 8, label: 'Add entry stops' },
+  { id: 9, label: 'Close all perps' },
+  { id: 6, label: 'Ask Soba' },
+  { id: 2, label: 'Refresh data' },
+  { id: 11, label: 'How to use' },
 ] as const
 
 export const MENU = {
-  backToSession: 1,
-  refresh: 2,
-  unlink: 3,
-  switchMode: 4,
-  muteAlerts: 5,
-  /** Tap-to-talk: for when holding the temple isn't handy (tap ends it). */
+  /** Back to Home's root, from anywhere. */
+  home: 12,
+  /** Recent history, over the current screen (Back returns to it). */
+  activity: 10,
+  /** A stop at your preset on every perp that has none. */
+  missingStops: 7,
+  /** A stop at entry on every winning perp that has none. */
+  entryStops: 8,
+  /** Close every perp in this network (one summary read-back). */
+  closeAll: 9,
+  /** Tap-to-talk: for when holding the temple isn't handy (tap finishes). */
   voice: 6,
+  refresh: 2,
+  /** The three help pages, over the current screen. */
+  help: 11,
+  /** Not on the lens menu: the phone page's network switch sends it. */
+  switchMode: 4,
+} as const
+
+/** The menu items that become one read-back across every app. */
+export const BULK = {
+  protect: 'bulk:protect',
+  lock: 'bulk:lock',
+  close: 'bulk:close',
+} as const
+export type BulkKind = keyof typeof BULK
+
+/** Lens 2.0 (plan §R5.3): how the screens behave. */
+export const LENS = {
+  /** Rows on one page of Home (and of any list). */
+  pageRows: 4,
+  /** An alert ignores taps this long after it appears, so a tap meant for the last screen can't act on it. */
+  alertGuardMs: 1_000,
+  /** A spoken "yes" on a read-back sends after this long, with a bar draining; any gesture but Tap cancels. */
+  voiceYesMs: 5_000,
+  /**
+   * An alert waiting behind a screen it can't take over (a review, Sending, a
+   * Result, a frame) blinks a mark at the lens's top-right edge at this pace.
+   * Text, not an image: the header already redraws each second for its ages,
+   * while an image costs a Bluetooth transfer every time it changes.
+   */
+  waitingBlinkMs: 1_000,
+  /** Left alone this long, an alert's pointer goes back to Skip or Done. */
+  alertResetMs: 8_000,
+  /** Full gesture hints for this many sessions, short ones after (unless set otherwise). */
+  fullTipsSessions: 3,
+  /** Activity events in one page of the lens's list (fills from one coin count once, as a batch). */
+  activityKept: 40,
+  /** A fill takes over only after the lens has been left alone this long on a passive screen. */
+  fillIdleMs: 2_000,
+  /** After a fill frame closes, no other fill takes over for this long (one timer for every coin and account). */
+  fillCooldownMs: 60_000,
+  /** After any frame closes, the screen under it stays at least this long before another frame. */
+  callerHoldMs: 2_000,
+  /** After an action, the Result waits at most this long for the venue's next read (before → after). */
+  resultWaitMs: 2_500,
+  /** Positions that get a chart (the largest first); each coin's history is read at most once a minute. */
+  chartPositions: 6,
+  chartTtlMs: 60_000,
+  /** A bet's day of prices. */
+  betChartTtlMs: 5 * 60_000,
+  /** After the glasses refuse a chart image, Detail shows its full text this long before trying again. */
+  pictureRetryMs: 60_000,
+} as const
+
+/**
+ * Where a chart sits on the lens: the band under Detail's first two lines, down
+ * to the hint, as two image tiles (the SDK takes at most 288×144 per image).
+ * Matches the text frame in apps/glasses/src/glasses/layout.ts (lines at 43,
+ * 82, 121, 160; the hint at 249).
+ */
+export const PICTURE = {
+  top: 121,
+  height: 128,
+  width: 576,
+  tileWidth: 288,
+} as const
+
+/**
+ * An alert's icon: 48×48, centred on its first two lines (43–121) at the right
+ * edge. Those two lines stop `room` px short of the edge so the icon never
+ * covers their text.
+ */
+export const LENS_ICON = {
+  size: 48,
+  x: 576 - 48 - 8,
+  y: 43 + (78 - 48) / 2,
+  room: 64,
 } as const
 
 /** Local storage keys used by the plugin through the Even bridge. */
@@ -125,6 +223,10 @@ export const STORAGE_KEYS = {
   settings: 'soba.settings',
   /** Not linked, but watching the public demo: resume it after a restart. */
   demo: 'soba.demo',
+  /** The newest notification the wearer has seen (epoch ms), for "While you were away". */
+  seenAt: 'soba.seenAt',
+  /** How many times Sōba has started on these glasses (full gesture hints at first). */
+  sessions: 'soba.sessions',
 } as const
 
 /**
@@ -172,6 +274,8 @@ export const NANSEN = {
   contextTtlMs: 20 * 60_000,
   /** A wallet's profit and loss is read at most this often. */
   pnlTtlMs: 60 * 60_000,
+  /** A wallet's transactions (Activity) are read at most this often. */
+  historyTtlMs: 10 * 60_000,
   /** Coins that get a market card on the glasses: the largest positions first. */
   contextCoins: 6,
   /** Credits the server spends a day at most; past it, Nansen lines pause until midnight UTC. */

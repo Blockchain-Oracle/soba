@@ -48,7 +48,7 @@ export const VENUES: Record<VenueId, VenueInfo> = {
       available: true,
       label: 'Testnet',
       capabilities: ['positions', 'balances', 'close', 'margin', 'stop', 'order'],
-      note: 'Practice USDC comes from Hyperliquid’s faucet. It needs one real deposit from this wallet first.',
+      note: 'Testnet USDC comes from Hyperliquid’s faucet. It needs one real deposit from this wallet first.',
     },
   },
   polymarket: {
@@ -63,7 +63,7 @@ export const VENUES: Record<VenueId, VenueInfo> = {
       available: true,
       label: 'Read-only',
       capabilities: ['positions', 'odds'],
-      note: 'Polymarket has no open practice exchange, so Practice shows your real bets, read-only.',
+      note: 'Polymarket has no test exchange, so Testnet shows your real bets, read-only.',
     },
   },
   gram: {
@@ -71,7 +71,7 @@ export const VENUES: Record<VenueId, VenueInfo> = {
     name: 'Gram Wallet',
     track: 'crypto',
     kind: 'wallet',
-    blurb: 'TON and multichain wallet for Telegram',
+    blurb: 'TON wallet inside Telegram',
     connectWith:
       'Connect with TON Connect (Gram Wallet, Keeper, Walt or My Wallet). Every send is approved in your wallet.',
     live: { available: true, capabilities: ['balances', 'send'] },
@@ -137,14 +137,15 @@ export const VENUES: Record<VenueId, VenueInfo> = {
     name: 'Coinbase',
     track: 'exchanges',
     kind: 'exchange',
-    blurb: 'Advanced Trade',
-    connectWith: 'Create a View key (read-only) in the Coinbase Developer Platform.',
-    live: { available: true, capabilities: ['balances'] },
+    blurb: 'Spot on Advanced Trade',
+    connectWith:
+      'Create a key with View, and Trade to buy and sell from Sōba, in the Coinbase Developer Platform. Never Transfer.',
+    live: { available: true, capabilities: ['balances', 'order'] },
     test: {
       available: false,
       label: 'Not offered',
       capabilities: [],
-      note: 'Coinbase has no usable practice account, so Sōba connects it in Live, read-only.',
+      note: 'Coinbase has no usable practice account, so Sōba connects it on Mainnet only.',
     },
   },
 }
@@ -166,7 +167,7 @@ export function modeLabelFor(venue: VenueId, mode: Mode): string {
 
 /** The website's name for a login's mode: "Live", or "Practice · Testnet" with the app's own word. */
 export function modeTagFor(venue: VenueId, mode: Mode): string {
-  return mode === 'live' ? 'Live' : `Practice · ${VENUES[venue].test.label}`
+  return mode === 'live' ? 'Mainnet' : VENUES[venue].test.label
 }
 
 /** Whether an app's practice account can place trades (Polymarket's is read-only). */
@@ -188,6 +189,13 @@ export const PRESETS = {
   closePercents: [25, 50, 100],
   marginStepUsd: 25,
   stopDistancePct: 2,
+  /** Take-profit this far from the mark price, in percent. */
+  targetDistancePct: 4,
+  /** Opening from a coin card on the glasses: the margin put in, and the leverage. */
+  openMarginUsd: 25,
+  openLeverage: 5,
+  /** Swaps and spot ↔ perps moves from the glasses, in dollars. */
+  swapUsd: 25,
   /** Price buffer for market-style IOC orders. */
   marketSlippage: 0.01,
   /** Prediction markets: sell half or all of a holding. */

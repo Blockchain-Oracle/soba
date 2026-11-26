@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { CardLineSchema } from './card'
+import { CardChartSchema, CardLineSchema, LensIconSchema } from './card'
 
 /**
  * Exactly what is on the lens right now: one header line split left/right,
@@ -15,5 +15,11 @@ export const GlassViewSchema = z.object({
   body: z.array(CardLineSchema).max(4),
   hint: z.string(),
   freshness: FreshnessSchema,
+  /** Detail's chart, drawn in the band under the first two lines from the card's numbers. */
+  picture: CardChartSchema.optional(),
+  /** An alert's icon, at the right of its first two lines. */
+  icon: LensIconSchema.optional(),
+  /** With a picture or an icon: the full text, shown instead when the glasses can't draw the image. */
+  textOnly: z.array(CardLineSchema).max(4).optional(),
 })
 export type GlassView = z.infer<typeof GlassViewSchema>

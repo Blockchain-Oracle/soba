@@ -1,14 +1,14 @@
-import { ALERTS, type AlertSettings, type MicSource, type Mode, VENUES, type VenueId } from '@soba/core'
-import { renderSVG } from 'uqr'
+import type { AlertSettings, GlassView, MicSource, Mode, ShortcutSummary, VenueId } from '@soba/core'
+import { VENUES } from '@soba/core'
 import { config } from '../config'
-import './even-tokens.css'
+import './soba.css'
 
 /**
- * The plugin's phone page (inside the Even app). It mirrors what the glasses
- * say and adds the phone-only extras: the link code with a QR and its
- * countdown, the connected apps and their health, the website, a privacy note
- * and unlink. Account setup itself happens on the Sōba website (the Even
- * WebView can't open other apps or finish OAuth logins).
+ * The plugin's phone page (inside the Even app): the few things a phone is
+ * for while the glasses are on. Before linking: the code, big, and its QR.
+ * Linked: your apps on Mainnet or Testnet (one tap switches), alerts on or
+ * paused, your shortcuts with a switch each, and unlink. Everything else (connecting apps, settings, history)
+ * lives on the website; the glasses teach themselves.
  */
 
 type ConnState = 'connecting' | 'open' | 'closed'
@@ -22,8 +22,12 @@ interface PhoneState {
   demo: boolean
   mode: Mode | null
   apps: { venue: string; health: Health; valueUsd: number | null }[]
-  /** Alert rules, mute and voice's microphone (P3), from the server. */
+  /** Alert rules, mute and voice's microphone, from the server. */
   prefs: { mutedUntil: number | null; alerts: AlertSettings; mic: MicSource; voice: boolean } | null
+  /** What the lens shows right now, mirrored on the phone. */
+  lens: GlassView | null
+  /** Shortcuts, each with its switch (made and edited on the website or by voice). */
+  shortcuts: ShortcutSummary[]
 }
 
 const state: PhoneState = {
@@ -34,42 +38,66 @@ const state: PhoneState = {
   mode: null,
   apps: [],
   prefs: null,
+  lens: null,
+  shortcuts: [],
 }
+
+/** Sōba's mark, as on the website: a tiny lit lens, three lines of green light on black glass. */
+const MARK = `<svg viewBox="0 0 32 16" aria-hidden="true"><rect width="32" height="16" rx="4" fill="#010604"/><rect x="0.5" y="0.5" width="31" height="15" rx="3.5" fill="none" stroke="#7dffb4" stroke-opacity="0.22"/><rect x="5" y="4" width="15" height="1.8" rx="0.9" fill="#7dffb4"/><rect x="5" y="7.2" width="10" height="1.8" rx="0.9" fill="#7dffb4" fill-opacity="0.7"/><rect x="5" y="10.4" width="6" height="1.8" rx="0.9" fill="#7dffb4" fill-opacity="0.4"/></svg>`
+
+/** App logos ship inside the plugin (it may only reach Sōba's API). */
+const LOGO: Record<VenueId, string> = {
+  hyperliquid: 'hyperliquid.png',
+  gram: 'gram.png',
+  polymarket: 'polymarket.png',
+  trust: 'trust.svg',
+  binance: 'binance.svg',
+  bybit: 'bybit.jpg',
+  okx: 'okx.png',
+  coinbase: 'coinbase.svg',
+}
+
+/** How long a link code lives, for its countdown bar. */
+const CODE_TTL_MS = 10 * 60_000
+
 let root: HTMLElement | null = null
 interface PhoneHandlers {
   unlink: () => void
   mute: (on: boolean) => void
-  mic: (source: MicSource) => void
+  /** Switch the account between Mainnet and Testnet (it lives here, not on the glasses menu). */
+  network: () => void
+  /** Switch a shortcut on or off. */
+  shortcut: (id: string, on: boolean) => void
 }
-let handlers: PhoneHandlers = { unlink: () => {}, mute: () => {}, mic: () => {} }
+let handlers: PhoneHandlers = { unlink: () => {}, mute: () => {}, network: () => {}, shortcut: () => {} }
 
 /** The website, for everything the glasses can't do (connecting apps, history, settings). */
 const WEBSITE = config.webOrigin
 
-const HEALTH_LABEL: Record<Health, string> = {
-  live: 'Live',
-  connecting: 'Connecting',
-  stale: 'Not updating',
-  error: 'Not working: see the website',
-}
-
-export function mountPhone(actions: PhoneHandlers): void {
-  handlers = actions
+export function mountPhone(actions: Partial<PhoneHandlers>): void {
+  // Anything not wired does nothing, rather than throwing on a tap.
+  handlers = { ...handlers, ...actions }
   root = document.querySelector<HTMLDivElement>('#app')
   root?.addEventListener('click', (event) => {
     const target = event.target as HTMLElement
     if (target.closest('[data-action="unlink"]')) handlers.unlink()
-    const mute = target.closest<HTMLElement>('[data-action="mute"]')
-    if (mute) handlers.mute(mute.dataset.on === '1')
-    const mic = target.closest<HTMLElement>('[data-action="mic"]')
-    if (mic && state.prefs) {
-      const source = mic.dataset.source === 'phone' ? 'phone' : 'glasses'
-      state.prefs = { ...state.prefs, mic: source }
-      handlers.mic(source)
+    const copy = target.closest<HTMLElement>('[data-copy]')
+    if (copy?.dataset.copy) void copyLink(copy, copy.dataset.copy)
+    const alerts = target.closest<HTMLElement>('[data-action="alerts"]')
+    // The switch reads "alerts on": turning it off pauses them.
+    if (alerts) handlers.mute(alerts.getAttribute('aria-checked') === 'true')
+    const network = target.closest<HTMLElement>('[data-action="network"]')
+    if (network && network.getAttribute('aria-checked') !== 'true') handlers.network()
+    const shortcut = target.closest<HTMLElement>('[data-action="shortcut"]')
+    if (shortcut?.dataset.id) {
+      const on = shortcut.getAttribute('aria-checked') !== 'true'
+      // Flip at once; the server's list confirms it a moment later.
+      state.shortcuts = state.shortcuts.map((s) => (s.id === shortcut.dataset.id ? { ...s, on } : s))
       render()
+      handlers.shortcut(shortcut.dataset.id, on)
     }
   })
-  // The code's countdown ticks on its own.
+  // The code's countdown bar moves on its own.
   setInterval(() => {
     if (state.pairing) render()
   }, 1_000)
@@ -104,10 +132,60 @@ export function setPrefs(prefs: NonNullable<PhoneState['prefs']>): void {
   render()
 }
 
+export function setLensView(view: GlassView): void {
+  state.lens = view
+  render()
+}
+
+export function setShortcuts(items: ShortcutSummary[]): void {
+  state.shortcuts = items
+  render()
+}
+
 export function setApps(mode: Mode, apps: PhoneState['apps']): void {
   state.mode = mode
   state.apps = apps
   render()
+}
+
+/** Which copy button just copied, so its label can say so for a moment. */
+let copied: string | null = null
+
+/**
+ * Put a link on the clipboard (the Even app's view can't open the phone's
+ * browser, and following a link would replace this page, which drives the
+ * glasses). Falls back to a selected text field where the clipboard API is off.
+ */
+async function copyLink(button: HTMLElement, text: string): Promise<void> {
+  let ok = false
+  try {
+    await navigator.clipboard.writeText(text)
+    ok = true
+  } catch {
+    const field = document.createElement('textarea')
+    field.value = text
+    field.setAttribute('readonly', '')
+    field.style.position = 'fixed'
+    field.style.opacity = '0'
+    document.body.appendChild(field)
+    field.select()
+    ok = document.execCommand('copy')
+    field.remove()
+  }
+  copied = ok ? (button.dataset.copy ?? null) : null
+  render()
+  setTimeout(() => {
+    copied = null
+    render()
+  }, 2_500)
+}
+
+/** A button that copies a link; it says "Copied" for a moment after. */
+function copyButton(url: string, label: string, primary = false): string {
+  const done = copied === url
+  return `<button type="button" class="button ${primary ? 'wide' : 'quiet'}" data-copy="${escapeHtml(url)}">${
+    done ? 'Copied · paste it in your browser' : escapeHtml(label)
+  }</button>`
 }
 
 function escapeHtml(text: string): string {
@@ -126,153 +204,138 @@ function money(value: number | null): string {
     : `$${Math.round(value).toLocaleString('en-US')}`
 }
 
-function countdown(expiresAt: number): string {
-  const left = Math.max(0, Math.round((expiresAt - Date.now()) / 1000))
-  if (left === 0) return 'A new code is on its way'
-  return `Expires in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
-}
-
 function host(url: string): string {
   return url.replace(/^https?:\/\//, '').split('?')[0] ?? url
 }
 
+/** One app per row: logo, name, and its value (or a word when it isn't live). */
 function appRows(): string {
-  const modeLabel = state.mode === 'test' ? 'Practice' : 'Live'
-  if (state.apps.length === 0)
-    return `<li class="dim">No ${modeLabel} apps yet. Connect one on the website.</li>`
   return state.apps
     .map((app) => {
-      const name = VENUES[app.venue as VenueId]?.name ?? app.venue
-      const dot = app.health === 'live' ? 'ok' : app.health === 'error' ? 'bad' : ''
-      const right = app.health === 'live' ? money(app.valueUsd) : HEALTH_LABEL[app.health]
-      return `<li class="row"><span><span class="dot ${dot}"></span>${escapeHtml(name)}</span><span class="dim">${escapeHtml(right)}</span></li>`
+      const venue = app.venue as VenueId
+      const name = VENUES[venue]?.name ?? app.venue
+      const logo = LOGO[venue] ? `<img src="/logos/${LOGO[venue]}" alt="" width="28" height="28">` : ''
+      const right =
+        app.health === 'live'
+          ? `<span class="num">${escapeHtml(money(app.valueUsd))}</span>`
+          : `<span class="tag ${app.health === 'error' ? 'bad' : ''}">${app.health === 'error' ? 'Error' : app.health === 'stale' ? 'Stale' : '…'}</span>`
+      return `<li class="app"><span class="app-name">${logo}${escapeHtml(name)}</span>${right}</li>`
     })
     .join('')
 }
 
-/** P3: whether alerts are on, what fires them, and one button to mute or unmute. */
-function alertsCard(): string {
+/** Mainnet / Testnet as a two-way switch; tapping the other one switches the whole account. */
+function networkSwitch(): string {
+  const mode = state.mode ?? 'live'
+  return `
+    <div class="seg" role="radiogroup" aria-label="Network">
+      <button type="button" role="radio" data-action="network" aria-checked="${mode === 'live'}"><span class="dot ok"></span>Mainnet</button>
+      <button type="button" role="radio" data-action="network" aria-checked="${mode === 'test'}"><span class="dot warn"></span>Testnet</button>
+    </div>`
+}
+
+/** Alerts and trade requests on the lens: on, or paused (with when they come back). */
+function alertsRow(): string {
   const prefs = state.prefs
   if (!prefs) return ''
   const until = prefs.mutedUntil !== null && prefs.mutedUntil > Date.now() ? prefs.mutedUntil : null
-  const { liquidation, move, odds, fills } = prefs.alerts
-  const rules = [
-    liquidation.on && `liquidation within ${liquidation.withinPct}%`,
-    move.on && `moves of ${move.pct}% on margin`,
-    odds.on && `bet odds moving ${odds.points}¢`,
-    fills.on && 'fills',
-  ].filter(Boolean)
   const time =
     until === null ? '' : new Date(until).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
   return `
-      <section class="card">
-        <span class="label">Alerts</span>
-        <p style="margin:0">${until === null ? 'On' : `Muted till ${time}`}</p>
-        <p class="dim" style="margin:0">${rules.length ? escapeHtml(`On your glasses for ${rules.join(', ')}.`) : 'Every rule is off.'} Change them on the website, under Alerts.</p>
-        <button type="button" class="button" data-action="mute" data-on="${until === null ? '1' : '0'}">${
-          until === null ? `Mute for ${ALERTS.muteMs / 60_000} minutes` : 'Unmute alerts'
-        }</button>
-      </section>`
+    <section class="card row-card">
+      <span class="row-title">Alerts and requests${until === null ? '' : `<span class="sub">Paused till ${time}</span>`}</span>
+      <button type="button" class="switch" role="switch" data-action="alerts" aria-checked="${until === null}" aria-label="Alerts and trade requests on the glasses"><span></span></button>
+    </section>`
 }
 
-/** P3: how to talk to Sōba, and which microphone it listens with. */
-function voiceCard(questionsOnly = false): string {
-  const prefs = state.prefs
-  if (prefs && !prefs.voice) {
-    return `
-      <section class="card">
-        <span class="label">Voice</span>
-        <p class="dim" style="margin:0">Voice isn’t set up on this server yet.</p>
-      </section>`
-  }
-  const examples = questionsOnly
-    ? '“How’s the PnL?” or “What’s ETH at?”'
-    : '“How’s my PnL?”, “Close half my ETH” or “Alert me if BTC hits 70k”.'
-  const mic = prefs?.mic ?? 'glasses'
-  const choice = prefs
-    ? `
-        <div class="choice" role="group" aria-label="Microphone">
-          <button type="button" data-action="mic" data-source="glasses" aria-pressed="${mic === 'glasses'}">Glasses mic</button>
-          <button type="button" data-action="mic" data-source="phone" aria-pressed="${mic === 'phone'}">Phone mic</button>
-        </div>`
-    : ''
+/** Shortcuts, one row each: its name, its rule in a sentence, and a switch. */
+function shortcutsCard(): string {
+  if (state.shortcuts.length === 0) return ''
+  const rows = state.shortcuts
+    .map(
+      (s) => `
+      <li class="shortcut">
+        <span class="row-title">${escapeHtml(s.name)}<span class="sub">${escapeHtml(s.sentence)}</span></span>
+        <button type="button" class="switch" role="switch" data-action="shortcut" data-id="${escapeHtml(s.id)}" aria-checked="${s.on}" aria-label="${escapeHtml(s.name)}"><span></span></button>
+      </li>`,
+    )
+    .join('')
   return `
-      <section class="card">
-        <span class="label">Voice</span>
-        <p style="margin:0">Hold the temple and speak. Let go to see the answer.</p>
-        <p class="dim" style="margin:0">${escapeHtml(examples)} ${questionsOnly ? '' : 'Trades and alerts show a read-back first; a tap sends them.'}</p>${choice}
-      </section>`
+    <section class="card">
+      <span class="label">Shortcuts</span>
+      <ul class="shortcuts">${rows}</ul>
+      ${copyButton(`${WEBSITE}/app/shortcuts`, 'Copy link to make one')}
+    </section>`
+}
+
+/**
+ * The lens, mirrored: the same words in the same green as the G2 shows them,
+ * on black glass (2:1, like the 576×288 display), with a slow scan of light.
+ */
+function lensMirror(): string {
+  const v = state.lens
+  if (!v) return ''
+  const lines = v.body.map((l) => `<p class="lens-line ${l.tone}">${escapeHtml(l.text)}</p>`).join('')
+  return `
+    <section class="lens" aria-label="On your glasses now">
+      <div class="lens-head"><span>${escapeHtml(v.headerLeft)}</span><span>${escapeHtml(v.headerRight)}</span></div>
+      <div class="lens-body">${lines}</div>
+      ${v.hint ? `<p class="lens-hint">${escapeHtml(v.hint)}</p>` : ''}
+    </section>`
+}
+
+function header(): string {
+  const label = state.conn === 'open' ? 'Online' : state.conn === 'connecting' ? 'Connecting' : 'Offline'
+  const tone = state.conn === 'open' ? 'ok' : state.conn === 'closed' ? 'bad' : ''
+  return `
+    <header class="header">
+      <h1 class="brand">${MARK}Sōba</h1>
+      <span class="status"><span class="dot ${tone}"></span>${label}</span>
+    </header>`
 }
 
 function render(): void {
   if (!root) return
-  const conn =
-    state.conn === 'open'
-      ? '<span class="dot ok"></span>Connected'
-      : state.conn === 'connecting'
-        ? '<span class="dot"></span>Connecting…'
-        : '<span class="dot bad"></span>Offline, retrying…'
-
   let body = ''
   if (state.linkedAs) {
-    const modeLabel = state.mode === 'test' ? 'Practice' : 'Live'
     body = `
+      ${lensMirror()}
       <section class="card">
-        <span class="label">Linked</span>
-        <p style="margin:0">Signed in as ${escapeHtml(state.linkedAs)}.</p>
+        ${networkSwitch()}
+        ${
+          state.apps.length
+            ? `<ul class="apps">${appRows()}</ul>`
+            : copyButton(`${WEBSITE}/app/apps`, 'Copy link to connect an app', true)
+        }
       </section>
-      <section class="card">
-        <span class="label">${modeLabel} apps</span>
-        <ul class="list">${appRows()}</ul>
-        <p class="dim" style="margin:0">Switch Live / Practice from the glasses menu: tap, then hold.</p>
-      </section>${alertsCard()}${voiceCard()}
-      <section class="card">
-        <span class="label">More on the website</span>
-        <p class="dim" style="margin:0">Connect apps, see history and activity, manage your glasses.</p>
-        <a href="${escapeHtml(WEBSITE)}/app">${escapeHtml(host(WEBSITE))}</a>
-      </section>
-      <section class="card">
-        <span class="label">Privacy</span>
-        <p class="dim" style="margin:0">Sōba never holds your money and its keys can’t withdraw. Nothing trades without your tap on the glasses.</p>
-        <button type="button" class="link-button" data-action="unlink">Unlink these glasses</button>
-      </section>`
+      ${alertsRow()}
+      ${shortcutsCard()}
+      <footer class="foot">
+        <span>${escapeHtml(state.linkedAs)}</span>
+        <span>${escapeHtml(host(WEBSITE))}</span>
+        <button type="button" class="link-button" data-action="unlink">Unlink</button>
+      </footer>`
   } else if (state.demo) {
     body = `
+      ${lensMirror()}
       <section class="card">
-        <span class="label">Live demo</span>
-        <p style="margin:0">Your glasses show real public accounts, read-only.</p>
-        <ul class="list">${appRows()}</ul>
-      </section>${voiceCard(true)}
-      <section class="card">
-        <span class="label">Use your own</span>
-        <p class="dim" style="margin:0">On the glasses, go to the last card and tap Link your own glasses. Then sign in on the website.</p>
-        <a href="${escapeHtml(WEBSITE)}/signin">${escapeHtml(host(WEBSITE))}</a>
+        <span class="badge">Demo · read-only</span>
+        <ul class="apps">${appRows()}</ul>
       </section>`
   } else if (state.pairing) {
     const { userCode, verifyUrl, expiresAt } = state.pairing
+    const left = Math.max(0, Math.min(1, (expiresAt - Date.now()) / CODE_TTL_MS))
     body = `
-      <section class="card">
+      <section class="card hero">
         <span class="label">Link your glasses</span>
-        <p class="dim" style="margin:0">Open this on any browser and sign in. The code is filled in for you.</p>
-        <div class="qr">${renderSVG(verifyUrl, { border: 0 })}</div>
         <span class="code">${escapeHtml(formatCode(userCode))}</span>
-        <span class="dim">${countdown(expiresAt)}</span>
-        <a href="${escapeHtml(verifyUrl)}">${escapeHtml(host(verifyUrl))}</a>
-      </section>
-      <section class="card">
-        <span class="label">Just looking?</span>
-        <p class="dim" style="margin:0">On the glasses, tap the first card to try a live demo on real public accounts.</p>
+        <span class="dim">at ${escapeHtml(host(verifyUrl))}</span>
+        <div class="timer" role="progressbar" aria-label="Code time left" aria-valuenow="${Math.round(left * 100)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${left * 100}%"></span></div>
+        ${copyButton(verifyUrl, 'Copy link', true)}
       </section>`
   } else {
-    body = '<section class="card"><span class="dim">Getting your code…</span></section>'
+    body = '<section class="card hero"><span class="label">Getting your code…</span></section>'
   }
 
-  root.innerHTML = `
-    <main class="page">
-      <header style="display:flex;justify-content:space-between;align-items:center">
-        <h1 class="title">Sōba</h1>
-        <span class="status">${conn}</span>
-      </header>
-      ${body}
-    </main>`
+  root.innerHTML = `<main class="page">${header()}${body}</main>`
 }

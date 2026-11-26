@@ -30,6 +30,9 @@ export const VOICE = {
   maxFrameBytes: 32_000,
   /** Spoken commands per pair of glasses per minute (speech and the reader both cost money). */
   perMinute: 6,
+  /** The sandbox's typed commands: the longest accepted, and how many all guests get an hour. */
+  typedMaxChars: 200,
+  guestsPerHour: 400,
   /** The lens shows the end of the caption, this many characters. */
   captionChars: 96,
 } as const

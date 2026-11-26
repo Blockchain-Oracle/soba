@@ -57,6 +57,40 @@ export function freshnessOf(
   return 'live'
 }
 
+/**
+ * The G2 firmware font skips characters it lacks without a trace, so "Sōba"
+ * would show as "Sba" and "Can’t" as "Cant". The font covers ASCII, Latin-1,
+ * arrows, box drawing and a few shapes (refs display.md); everything else that
+ * Sōba writes is spelled with those here, at the last step before the lens.
+ */
+const LENS_REPLACEMENTS: Record<string, string> = {
+  '\u2018': "'",
+  '\u2019': "'",
+  '\u201C': '"',
+  '\u201D': '"',
+  '\u2026': '...',
+  '\u2013': '-',
+  '\u2014': '-',
+  '\u2212': '-',
+  '\u2248': '~',
+  '\u2022': '·',
+  '\u20AE': 'T',
+  '\u00A0': ' ',
+}
+
+export function lensSafe(text: string): string {
+  let out = ''
+  for (const ch of text) {
+    const code = ch.codePointAt(0) ?? 0
+    const swap = LENS_REPLACEMENTS[ch]
+    if (swap !== undefined) out += swap
+    // Latin Extended-A (ō, ā, ž…): drop the accent, keep the letter.
+    else if (code >= 0x100 && code <= 0x17f) out += ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    else out += ch
+  }
+  return out
+}
+
 function headerLeft(card: Card, fit: FitFn): string {
   const mode = modeLabel(card.mode)
   return fit([card.title, mode].filter(Boolean).join(` ${GLYPH.dot} `), 'header')
@@ -85,7 +119,8 @@ export const charWrap: WrapFn = (text) => {
   let line = ''
   for (const word of text.split(/\s+/).filter(Boolean)) {
     const next = line ? `${line} ${word}` : word
-    if (next.length > LINE_CHARS && line) {
+    // Counted as the lens spells it ("…" is three characters there).
+    if (lensSafe(next).length > LINE_CHARS && line) {
       lines.push(line)
       line = word
     } else {
@@ -98,29 +133,45 @@ export const charWrap: WrapFn = (text) => {
 
 export interface ViewContext {
   now: number
+  /**
+   * Gesture hints: `full` names every gesture ("tap: open · hold: speak"), for
+   * the first sessions; `short` keeps only the essential (Lens 2.0). Default full.
+   */
+  tips?: 'full' | 'short'
+  /**
+   * Whoever draws this view can show images (the glasses, the website's lens):
+   * Detail then puts the card's chart under its first two lines. Left out,
+   * Detail keeps all four text lines.
+   */
+  pictures?: boolean
   /** Socket state: when false the header says OFFLINE instead of an age. */
   connected: boolean
   fit?: FitFn
   wrap?: WrapFn
 }
 
-/** A card as it appears while browsing the deck. `position` is e.g. "2/4". */
+/** What Tap does on a plain card, and the way back. */
+function plainHint(card: Card, position?: string): string {
+  if (card.actions.length > 1) return 'Tap: actions · Double-tap: back'
+  if (card.actions.length === 1) return 'Tap: review · Double-tap: back'
+  return position ? 'Swipe: next · Double-tap: back' : 'Double-tap: back'
+}
+
+/** A card as it appears while browsing the deck. `position` ("2/4") shows when the card has no age. */
 export function cardView(card: Card, ctx: ViewContext, position?: string): GlassView {
   const fit = ctx.fit ?? identityFit
   const freshness = ctx.connected ? freshnessOf(card.asOf, ctx.now, card.staleAfterMs) : 'offline'
-  const parts = [position, card.hint].filter(Boolean)
-  if (!card.hint && card.actions.length > 0) parts.push('tap for actions')
-  else if (!card.hint && position) parts.push('swipe for more')
+  const right = headerRight(card, ctx.now, ctx.connected)
   return {
     headerLeft: headerLeft(card, fit),
-    headerRight: headerRight(card, ctx.now, ctx.connected),
+    headerRight: right || position || '',
     body: fitLines(card.body, fit),
-    hint: fit(parts.join(` ${GLYPH.dot} `), 'hint'),
+    hint: fit(card.hint ?? plainHint(card, position), 'hint'),
     freshness,
   }
 }
 
-/** The card's preset actions with a ▶ on the selected one. */
+/** The holding's preset actions, one per line, the selected one with ▶. Tap opens a review, never sends. */
 export function actionsView(card: Card, selected: number, ctx: ViewContext): GlassView {
   const fit = ctx.fit ?? identityFit
   const start = Math.max(
@@ -129,8 +180,11 @@ export function actionsView(card: Card, selected: number, ctx: ViewContext): Gla
   )
   const windowed = card.actions.slice(start, start + VISIBLE_BODY_LINES)
   return {
-    headerLeft: headerLeft(card, fit),
-    headerRight: `${selected + 1}/${card.actions.length}`,
+    headerLeft: fit(
+      [card.subject ?? card.title, modeLabel(card.mode)].filter(Boolean).join(` ${GLYPH.dot} `),
+      'header',
+    ),
+    headerRight: ctx.connected ? `${selected + 1}/${card.actions.length}` : 'OFFLINE',
     body: windowed.map((action, i) => {
       const isSelected = start + i === selected
       return {
@@ -138,34 +192,155 @@ export function actionsView(card: Card, selected: number, ctx: ViewContext): Gla
         tone: isSelected ? 'bright' : 'dim',
       }
     }),
-    hint: fit('tap to pick · double-tap back', 'hint'),
-    freshness: 'live',
+    hint: fit('Tap: review · Double-tap: back', 'hint'),
+    freshness: ctx.connected ? 'live' : 'offline',
   }
 }
 
-/** Read-back before anything is sent. Nothing happens until the tap. */
-export function confirmView(card: Card, action: CardAction, ctx: ViewContext): GlassView {
+/** "Review NEAR · TEST", "Sending NEAR · TEST", "Result NEAR · TEST": the action's own target first. */
+function targetHeader(word: string, card: Card, fit: FitFn, action?: Pick<CardAction, 'target'>): string {
+  return fit(headerText(word, card, action), 'header')
+}
+
+function headerText(word: string, card: Card, action?: Pick<CardAction, 'target'>): string {
+  const mode = modeLabel(card.mode)
+  return [`${word} ${action?.target ?? card.target ?? card.title}`, mode]
+    .filter(Boolean)
+    .join(` ${GLYPH.dot} `)
+}
+
+/** The verbs whose tap changes a setting rather than sending an order. */
+const SETTING_VERBS = new Set(['apply', 'resume', 'unlink', 'ignore', 'open demo'])
+
+export interface ReviewState {
+  /** The terms changed when Tap was pressed: nothing went out, and these are the new ones. */
+  changed?: boolean
+  /** A changed review that hasn't been on the lens long enough to be read: Tap does nothing yet. */
+  settling?: boolean
+  /** A spoken "yes": the share of the countdown left (1 → 0) and its seconds. It sends at 0. */
+  yes?: { left: number; seconds: number }
+}
+
+/**
+ * The read-back before anything is sent. It names the target, the account and
+ * the network, says "Not sent" until the tap, and the hint names exactly what
+ * the tap does ("Tap: set stop"). Swipes change a preset value when there are
+ * several, and line 4 says which unit.
+ */
+export function confirmView(
+  card: Card,
+  action: Pick<CardAction, 'label' | 'confirm' | 'verb' | 'target'>,
+  ctx: ViewContext,
+  /** Which of the action's preset values this is, and what a swipe changes. */
+  size?: { index: number; count: number; unit?: string },
+  state: ReviewState = {},
+): GlassView {
   const fit = ctx.fit ?? identityFit
+  // Terms that can't show whole are never approved on the lens (final spec, "Display and wording").
+  if (!reviewFits(card, action, ctx)) {
+    return {
+      headerLeft: targetHeader('Review', card, fit, action),
+      headerRight: 'Not sent',
+      body: [
+        { text: 'Review this trade on the website', tone: 'bright' },
+        { text: 'Its terms are too long for the lens', tone: 'normal' },
+        { text: 'Nothing was sent', tone: 'dim' },
+      ],
+      hint: fit('Double-tap: back', 'hint'),
+      freshness: ctx.connected ? 'live' : 'offline',
+    }
+  }
+  const swipes = size && size.count > 1 && size.unit ? `Swipe up/down: ${size.unit}` : ''
+  const lines: CardLine[] = action.confirm.length
+    ? [...action.confirm]
+    : [{ text: action.label, tone: 'bright' }]
+  // The unit line only takes a free fourth line: a required term (the account) is never replaced.
+  const terms =
+    swipes && lines.length < VISIBLE_BODY_LINES ? [...lines, { text: swipes, tone: 'dim' as const }] : lines
+  // The banner takes a line only when one is free: a changed review never drops a term.
+  // With four term lines, "Changed" in the header and the settling hint say it.
+  const body =
+    state.changed && terms.length < VISIBLE_BODY_LINES
+      ? [{ text: 'Order changed · review again', tone: 'bright' as const }, ...terms]
+      : terms
+  const verb = action.verb ?? 'send'
+  // "Tap: cancel order · Double-tap: cancel" would read twice: cancelling an order backs out instead.
+  const back = verb.startsWith('cancel') ? 'Double-tap: back' : 'Double-tap: cancel'
+  const left = card.expiresAt !== undefined ? Math.max(0, Math.ceil((card.expiresAt - ctx.now) / 1000)) : null
   return {
-    headerLeft: headerLeft(card, fit),
-    headerRight: 'confirm',
-    body: fitLines(action.confirm.length ? action.confirm : [{ text: action.label, tone: 'bright' }], fit),
-    hint: fit('tap to confirm · double-tap cancel', 'hint'),
-    freshness: 'live',
+    headerLeft: targetHeader('Review', card, fit, action),
+    headerRight: !ctx.connected
+      ? 'OFFLINE'
+      : state.changed
+        ? 'Changed'
+        : left !== null
+          ? `Not sent · ${left}s`
+          : 'Not sent',
+    body: fitLines(body, fit),
+    hint: fit(
+      !ctx.connected
+        ? 'Offline · Double-tap: cancel'
+        : state.settling
+          ? 'Read changes · Double-tap: cancel'
+          : state.yes
+            ? `${bar(state.yes.left, YES_BAR_CELLS)} Sends in ${state.yes.seconds}s ${GLYPH.dot} Double-tap: stop`
+            : `Tap: ${verb} · ${back}`,
+      'hint',
+    ),
+    freshness: ctx.connected ? 'live' : 'offline',
   }
 }
 
-/** Shown the instant the user taps, before the network answers. */
-export function sendingView(card: Card, action: CardAction, ctx: ViewContext): GlassView {
+/**
+ * Every term of a review fits its line whole (characters and measured
+ * pixels), and its header keeps the network. False means the lens must not
+ * offer Send: the website reviews it.
+ */
+export function reviewFits(
+  card: Card,
+  action: Pick<CardAction, 'label' | 'confirm' | 'target'>,
+  ctx: Pick<ViewContext, 'fit'>,
+): boolean {
+  const fit = ctx.fit
+  const whole = (text: string, slot: 'header' | 'body') =>
+    lensSafe(text).length <= (slot === 'header' ? 32 : 40) && (!fit || fit(text, slot) === lensSafe(text))
+  const lines = action.confirm.length ? action.confirm : [{ text: action.label }]
+  const header = headerText('Review', card, action)
+  return (
+    lines.length <= VISIBLE_BODY_LINES && lines.every((l) => whole(l.text, 'body')) && whole(header, 'header')
+  )
+}
+
+/** Shown the instant the user taps, before the network answers. Nothing can cancel it now. */
+export function sendingView(
+  card: Card,
+  action: Pick<CardAction, 'label' | 'summary' | 'verb' | 'target'>,
+  ctx: ViewContext,
+): GlassView {
   const fit = ctx.fit ?? identityFit
+  const setting = SETTING_VERBS.has(action.verb ?? 'send')
   return {
-    headerLeft: headerLeft(card, fit),
+    headerLeft: targetHeader('Sending', card, fit, action),
     headerRight: '',
     body: [
-      { text: 'Sending…', tone: 'bright' },
-      { text: fit(action.label, 'body'), tone: 'dim' },
+      { text: setting ? 'Applying change...' : 'Sending order...', tone: 'bright' },
+      { text: fit(action.summary ?? action.label, 'body'), tone: 'normal' },
+      { text: fit(card.account ?? '', 'body'), tone: 'dim' },
+      { text: 'Wait for the result', tone: 'dim' },
     ],
-    hint: '',
+    hint: fit('Sending · wait for result', 'hint'),
+    freshness: 'live',
+  }
+}
+
+/** The Result: it stays until the wearer leaves. Its status word sits right of the header. */
+export function resultView(card: Card, ctx: ViewContext): GlassView {
+  const fit = ctx.fit ?? identityFit
+  return {
+    headerLeft: headerLeft(card, fit),
+    headerRight: card.status ?? '',
+    body: fitLines(card.body, fit),
+    hint: fit(card.record ? 'Tap: activity · Double-tap: back' : 'Double-tap: back', 'hint'),
     freshness: 'live',
   }
 }
@@ -174,7 +349,7 @@ export interface VoiceViewState {
   phase: 'listening' | 'thinking'
   /** The words heard so far. */
   text: string
-  /** Held the temple (release sends) or picked "Speak a command" from the menu (tap sends). */
+  /** Held the temple (release finishes) or picked "Ask Soba" from the menu (tap finishes). */
   how: 'hold' | 'tap'
 }
 
@@ -190,7 +365,7 @@ export function voiceView(state: VoiceViewState, ctx: ViewContext): GlassView {
   const caption = heard ? wrap(`"${heard}"`).slice(-(VISIBLE_BODY_LINES - 1)) : []
   const listening = state.phase === 'listening'
   const body: CardLine[] = [
-    { text: listening ? 'Listening…' : 'Working it out…', tone: 'bright' },
+    { text: listening ? 'Listening...' : 'Working it out...', tone: 'bright' },
     ...(caption.length
       ? caption.map((text): CardLine => ({ text, tone: listening ? 'normal' : 'dim' }))
       : listening
@@ -200,15 +375,21 @@ export function voiceView(state: VoiceViewState, ctx: ViewContext): GlassView {
           ]
         : []),
   ]
-  const send = state.how === 'hold' ? 'release to send' : 'tap to send'
+  const finish = state.how === 'hold' ? 'Release: finish' : 'Tap: finish'
   return {
-    headerLeft: fit(`${APP.name} ${GLYPH.dot} voice`, 'header'),
+    headerLeft: fit(`Ask ${APP.name}`, 'header'),
     headerRight: listening ? 'listening' : '',
     body: fitLines(body, fit),
-    hint: fit(listening ? `${send} ${GLYPH.dot} double-tap cancel` : 'double-tap cancel', 'hint'),
+    hint: fit(
+      listening ? `${finish} ${GLYPH.dot} Double-tap: cancel` : 'Working · Double-tap: cancel',
+      'hint',
+    ),
     freshness: 'live',
   }
 }
+
+/** The spoken-yes countdown's bar on the hint line: 8 cells + "Sends in 5s · Double-tap: stop" fit 40. */
+const YES_BAR_CELLS = 8
 
 /** A bar like ━━━━━━──── for "how far from liquidation" style ratios (0–1). */
 export function bar(ratio: number, cells = 10): string {
@@ -221,6 +402,42 @@ export function bar(ratio: number, cells = 10): string {
 export function signedPct(value: number, digits = 1): string {
   const arrow = value >= 0 ? GLYPH.up : GLYPH.down
   return `${arrow}${Math.abs(value).toFixed(digits)}%`
+}
+
+/**
+ * A market price the way Hyperliquid quotes it: up to five significant
+ * figures, never fewer than the whole number, at most six decimals, no
+ * padding zeros: 58,498 · 1,646.1 · 67.233 · 2.78 · 0.002375. An averaged
+ * fill (58,498.0995…) reads the same way.
+ */
+export function formatMarketPrice(value: number): string {
+  const whole = Math.floor(Math.log10(Math.abs(value) || 1)) + 1
+  const decimals = Math.min(6, Math.max(0, 5 - whole))
+  return value.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: decimals })
+}
+
+/**
+ * An executed quantity exactly as the venue reported it: 105.5 · 0.000001 ·
+ * 1,234.5678. Never rounded to a whole number or to zero (a fill is a fact,
+ * not a display preset).
+ */
+export function exactQty(value: number): string {
+  return Number(value.toPrecision(10)).toLocaleString('en-US', { maximumFractionDigits: 8 })
+}
+
+/** Two venue quantities are the same size: exact decimals, only floating-point noise apart. */
+export function sameQty(a: number, b: number): boolean {
+  return Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b))
+}
+
+/**
+ * The first wording that fits a lens line (40 characters as the lens spells
+ * them), shortest last; the last one is cut with "..." only if none fit.
+ */
+export function fitFirst(candidates: string[], max = 40): string {
+  for (const text of candidates) if (lensSafe(text).length <= max) return text
+  const last = lensSafe(candidates[candidates.length - 1] ?? '')
+  return `${last.slice(0, max - 3).trimEnd()}...`
 }
 
 /** A price with sensible precision: 96,410 · 3,061.5 · 182.4 · 0.4123. */

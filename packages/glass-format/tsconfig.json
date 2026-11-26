@@ -1,4 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
+  // The lens navigator (shared by the glasses plugin and the website) uses timers.
+  "compilerOptions": { "lib": ["ES2023", "DOM"] },
   "include": ["src"]
 }
