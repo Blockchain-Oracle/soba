@@ -1,5 +1,6 @@
 import type { Mode } from '@soba/core'
-import { type AccountSnapshot, liquidationDistancePct, type Position } from '../types'
+import { type AccountSnapshot, liquidationDistancePct, type Position, type VenueOrder } from '../types'
+import type { TriggerOrder } from './orders'
 
 /** The fields we read from Hyperliquid's clearinghouseState (REST or WebSocket). */
 export interface ClearinghouseLike {
@@ -20,15 +21,18 @@ export interface ClearinghouseLike {
   }[]
 }
 
-export interface StopOrder {
-  coin: string
-  triggerPx: number
-  oid: number
-}
-
 export function normalize(
   data: ClearinghouseLike,
-  ctx: { connectionId: string; mode: Mode; stops: StopOrder[]; asOf: number },
+  ctx: {
+    connectionId: string
+    mode: Mode
+    stops: TriggerOrder[]
+    targets: TriggerOrder[]
+    orders: VenueOrder[]
+    asOf: number
+    /** The venue's size decimals per coin, once its symbol table has loaded. */
+    sizeDecimals?: (coin: string) => number | undefined
+  },
 ): AccountSnapshot {
   const positions: Position[] = []
   for (const { position: p } of data.assetPositions) {
@@ -47,6 +51,7 @@ export function normalize(
       instrument: p.coin,
       side,
       size,
+      ...(ctx.sizeDecimals?.(p.coin) !== undefined ? { sizeDecimals: ctx.sizeDecimals(p.coin) } : {}),
       entryPrice: Number(p.entryPx),
       markPrice,
       unrealizedPnlUsd: Number(p.unrealizedPnl),
@@ -56,6 +61,7 @@ export function normalize(
       liquidationPrice,
       liquidationDistancePct: liquidationDistancePct(side, markPrice, liquidationPrice),
       stopPrice: ctx.stops.find((s) => s.coin === p.coin)?.triggerPx ?? null,
+      takeProfitPrice: ctx.targets.find((t) => t.coin === p.coin)?.triggerPx ?? null,
       asOf: ctx.asOf,
     })
   }
@@ -65,6 +71,7 @@ export function normalize(
     mode: ctx.mode,
     accountValueUsd: Number(data.marginSummary.accountValue),
     positions,
+    orders: ctx.orders,
     asOf: ctx.asOf,
   }
 }

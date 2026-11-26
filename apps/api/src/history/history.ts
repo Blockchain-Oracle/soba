@@ -35,6 +35,8 @@ function polymarketPnl(account: string, range: HistoryRange): Promise<SeriesPoin
 }
 
 async function venueSeries(conn: ConnectionRow, range: HistoryRange): Promise<VenueSeries | null> {
+  // The sandbox's paper account isn't at any venue: its history is what Sōba recorded.
+  if (conn.meta.paper !== undefined) return null
   try {
     if (conn.venue === 'hyperliquid') {
       const history = await hyperliquidHistory(conn.mode, conn.accountRef, HL_PERIOD[range])

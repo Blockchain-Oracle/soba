@@ -89,7 +89,8 @@ export interface SendOutcome {
   ref?: string
 }
 
-function explain(error: unknown, wallet: string): SendOutcome {
+/** A wallet's refusal or failure, in a line: declined, expired, short of money, or just didn't. */
+export function explain(error: unknown, wallet: string): SendOutcome {
   const message = error instanceof Error ? `${error.name} ${error.message}` : String(error)
   if (/reject|declin|cancel|denied/i.test(message)) return { ok: false, headline: `Declined in ${wallet}` }
   if (/expire|timeout|timed out|abort/i.test(message)) {
@@ -111,7 +112,7 @@ function explain(error: unknown, wallet: string): SendOutcome {
  */
 export async function runSend(
   conn: ConnectionRow,
-  contact: ContactRow,
+  contact: Pick<ContactRow, 'name' | 'address' | 'amount' | 'asset'>,
   chain: WalletChain | null,
 ): Promise<SendOutcome> {
   const wallet = VENUES[conn.venue].name

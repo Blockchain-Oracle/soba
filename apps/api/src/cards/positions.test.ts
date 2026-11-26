@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { liquidationDistancePct } from '../venues/types'
-import { decodeAction, encodeAction } from './positions'
+import { lensSafe } from '@soba/glass-format'
+import { liquidationDistancePct, type Position } from '../venues/types'
+import { decodeAction, encodeAction, venueWords } from './positions'
 
 describe('liquidation distance', () => {
   it('measures a long against a falling price', () => {
@@ -38,5 +39,73 @@ describe('action ids', () => {
   it('rejects a missing or unknown side and old four-part ids', () => {
     assert.equal(decodeAction('conn-1|close|ETH|sideways|50'), null)
     assert.equal(decodeAction('conn-1|close|ETH|50'), null)
+  })
+})
+
+/** A NEAR short: 420 at $3.00, the price now $2.90 (+$42 open), as in the spec's examples. */
+function near(over: Partial<Position> = {}): Position {
+  return {
+    connectionId: 'c1',
+    venue: 'hyperliquid',
+    mode: 'test',
+    symbol: 'NEAR',
+    instrument: 'NEAR',
+    side: 'short',
+    size: 420,
+    sizeDecimals: 1,
+    entryPrice: 3,
+    markPrice: 2.9,
+    unrealizedPnlUsd: 42,
+    returnOnMargin: 0.1,
+    leverage: 20,
+    marginMode: 'cross',
+    liquidationPrice: 3.4,
+    liquidationDistancePct: 17,
+    stopPrice: null,
+    takeProfitPrice: null,
+    asOf: 0,
+    ...over,
+  }
+}
+
+const lines = (w: { confirm: { text: string }[] }) => w.confirm.map((l) => l.text)
+
+describe('reviews answer the wearer in dollars (round 3)', () => {
+  it('a close: what, how much in dollars, the P/L it takes, where', () => {
+    const w = venueWords(near(), { kind: 'close', instrument: 'NEAR', side: 'short', percent: 25 })
+    assert.deepEqual(lines(w), [
+      'Close 25% of NEAR short',
+      '105 NEAR · ~$305 at market',
+      'Est. P/L +$10.50 before fees',
+      'Hyperliquid',
+    ])
+  })
+
+  it('a stop: where and how far, what it covers, what happens if it fires', () => {
+    const w = venueWords(near(), {
+      kind: 'stop',
+      instrument: 'NEAR',
+      side: 'short',
+      distancePct: 2,
+      price: 2.96,
+      size: 420,
+    })
+    assert.deepEqual(lines(w), [
+      'Set NEAR short stop at $2.96 (2.1% away)',
+      'All 420 NEAR · ~$1,218 · Hyperliquid',
+      'If hit: est. P/L +$16.80',
+    ])
+  })
+
+  it('moves the account to its own line when a tag makes the size line too long', () => {
+    const w = venueWords(
+      near(),
+      { kind: 'stop', instrument: 'NEAR', side: 'short', distancePct: 2, price: 2.96, size: 420 },
+      'Hyperliquid · …4f2a9c',
+    )
+    assert.equal(lines(w).length, 4)
+    assert.equal(lines(w)[2], 'Hyperliquid · …4f2a9c')
+    assert.equal(lines(w)[3], 'If hit: est. P/L +$16.80')
+    for (const line of lines(w)) assert.ok(lensSafe(line).length <= 40, line)
   })
 })

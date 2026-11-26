@@ -30,6 +30,7 @@ const PositionRowSchema = z.object({
   redeemable: z.boolean().default(false),
   title: z.string(),
   slug: z.string().default(''),
+  event_slug: z.string().nullable().optional(),
   outcome: z.string(),
   end_date: z.string().nullable().optional(),
 })
@@ -118,6 +119,7 @@ export function toPrediction(
     conditionId: row.condition_id,
     title: row.title,
     slug: row.slug,
+    eventSlug: row.event_slug || null,
     outcome: row.outcome,
     shares,
     avgPrice: row.avg_price,

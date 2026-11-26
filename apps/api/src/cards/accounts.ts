@@ -1,4 +1,4 @@
-import { type Card, GLYPH, VENUES } from '@soba/core'
+import { type Card, type CardAction, GLYPH, VENUES } from '@soba/core'
 import type { AccountSnapshot } from '../venues/types'
 import { formatUsd, signedUsd } from './numbers'
 
@@ -8,7 +8,7 @@ import { formatUsd, signedUsd } from './numbers'
  * prediction accounts (bets), spot accounts (holdings) and trading accounts
  * (equity, free margin, open positions).
  */
-export function accountCard(s: AccountSnapshot): Card | null {
+export function accountCard(s: AccountSnapshot, options: { actions?: CardAction[] } = {}): Card | null {
   if (s.accountValueUsd === null) return null
   const predictions = s.predictions ?? []
   const holdings = s.holdings ?? []
@@ -19,7 +19,9 @@ export function accountCard(s: AccountSnapshot): Card | null {
     const won = predictions.filter((p) => p.redeemable).length
     body.push({ text: `${formatUsd(s.accountValueUsd)} in bets`, tone: 'bright' })
     body.push({
-      text: predictions.length ? `${predictions.length} open ${GLYPH.dot} ${signedUsd(pnl)}` : 'No open bets',
+      text: predictions.length
+        ? `${predictions.length} bet${predictions.length === 1 ? '' : 's'} ${GLYPH.dot} P/L ${signedUsd(pnl)}`
+        : 'No open bets',
       tone: 'normal',
     })
     if (won) body.push({ text: `${won} won, ready to redeem`, tone: 'dim' })
@@ -42,9 +44,12 @@ export function accountCard(s: AccountSnapshot): Card | null {
       text:
         s.positions.length === 0
           ? 'No open positions'
-          : `${s.positions.length} open ${GLYPH.dot} ${signedUsd(pnl)}`,
+          : `${s.positions.length} position${s.positions.length === 1 ? '' : 's'} ${GLYPH.dot} P/L ${signedUsd(pnl)}`,
       tone: 'dim',
     })
+    // Orders still waiting (limits, stops, targets, TWAPs): the card offers Cancel on them.
+    const waiting = s.orders?.length ?? 0
+    if (waiting) body.push({ text: `${waiting} open order${waiting === 1 ? '' : 's'}`, tone: 'dim' })
   }
 
   return {
@@ -54,6 +59,6 @@ export function accountCard(s: AccountSnapshot): Card | null {
     mode: s.mode,
     asOf: s.asOf,
     body,
-    actions: [],
+    actions: (options.actions ?? []).slice(0, 8),
   }
 }

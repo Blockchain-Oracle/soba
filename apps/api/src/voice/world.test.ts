@@ -25,6 +25,7 @@ const position = (over: Partial<Position> = {}): Position => ({
   liquidationPrice: 2_500,
   liquidationDistancePct: 19.4,
   stopPrice: null,
+  takeProfitPrice: null,
   asOf: NOW,
   ...over,
 })
@@ -68,9 +69,19 @@ function world(
     freeUsd: 500,
     pnlUsd: 60,
     canTrade: opts.canTrade ?? true,
+    capabilities: {
+      can:
+        opts.canTrade === false
+          ? []
+          : venue === 'hyperliquid'
+            ? ['manage' as const, 'open' as const]
+            : ['bet' as const],
+      off: null,
+    },
     positions: positions.filter((p) => p.connectionId === id),
     predictions: bets.filter((b) => b.connectionId === id),
     holdings: [],
+    orders: [],
     asOf: NOW,
   })
   const portfolio: Portfolio = {
@@ -97,6 +108,7 @@ const intent = (over: Partial<Intent>): Intent => ({
   lines: [],
   priceOf: null,
   action: null,
+  rule: null,
   alert: null,
   ...over,
 })
@@ -105,7 +117,26 @@ const act = (
   verb: NonNullable<Intent['action']>['verb'],
   ref: string,
   more: Partial<NonNullable<Intent['action']>> = {},
-) => intent({ action: { verb, ref, percent: null, usd: null, stopPct: null, ...more } })
+) =>
+  intent({
+    action: {
+      verb,
+      ref,
+      percent: null,
+      usd: null,
+      stopPct: null,
+      targetPct: null,
+      leverage: null,
+      symbol: null,
+      side: null,
+      direction: null,
+      to: null,
+      network: null,
+      outcome: null,
+      market: null,
+      ...more,
+    },
+  })
 
 const prices = (symbol: string) => (symbol === 'BTC' ? 64_000 : symbol === 'SOL' ? 140 : null)
 
@@ -137,20 +168,22 @@ describe('voice: from a reading to a ticket', () => {
     const out = resolveIntent(act('close', 'p1', { percent: 50 }), world(), prices)
     assert.equal(out.kind, 'ticket')
     if (out.kind !== 'ticket') return
+    // The exact size the read-back shows is the size that runs.
     assert.deepEqual(out.ticket, {
       kind: 'venue',
       connectionId: 'hl-test',
-      action: { instrument: 'ETH', side: 'long', kind: 'close', percent: 50 },
+      action: { instrument: 'ETH', side: 'long', kind: 'close', percent: 50, size: 0.3 },
     })
-    assert.equal(out.confirm[0]?.text, 'Close 50% of ETH long 5x')
-    assert.match(out.confirm[1]?.text ?? '', /^0\.3 ETH at market/)
+    assert.equal(out.confirm[0]?.text, 'Close 50% of ETH long')
+    assert.equal(out.confirm[1]?.text, '0.3 ETH · ~$930 at market')
+    assert.equal(out.target, 'ETH')
   })
 
   it('takes any whole percent a person says, and all when none is said', () => {
     const third = resolveIntent(act('close', 'p1', { percent: 33.3 }), world(), prices)
     assert.equal(third.kind === 'ticket' && third.label, 'Close 33%')
     const all = resolveIntent(act('close', 'p1'), world(), prices)
-    assert.equal(all.kind === 'ticket' && all.label, 'Close all')
+    assert.equal(all.kind === 'ticket' && all.label, 'Close position')
     assert.equal(resolveIntent(act('close', 'p1', { percent: 150 }), world(), prices).kind, 'refuse')
   })
 
@@ -185,7 +218,8 @@ describe('voice: from a reading to a ticket', () => {
 
   it('sets a stop once, and only clears one that exists', () => {
     const set = resolveIntent(act('set_stop', 'p1', { stopPct: 3 }), world(), prices)
-    assert.ok(set.kind === 'ticket' && set.confirm[0]?.text === 'Stop ETH long 5x at 3,007')
+    assert.ok(set.kind === 'ticket' && set.confirm[0]?.text === 'Set ETH long stop at $3,007 (3% away)')
+    assert.ok(set.kind === 'ticket' && set.verb === 'set stop')
     const stopped = world({ positions: [position({ stopPrice: 2_900 })] })
     assert.equal(resolveIntent(act('set_stop', 'p1'), stopped, prices).kind, 'refuse')
     assert.equal(resolveIntent(act('clear_stop', 'p1'), world(), prices).kind, 'refuse')
@@ -195,7 +229,7 @@ describe('voice: from a reading to a ticket', () => {
   it('sells or buys more of a bet only where Polymarket trading works', () => {
     const live = world({ bets: [bet()] })
     const sell = resolveIntent(act('sell', 'b1', { percent: 50 }), live, prices)
-    assert.ok(sell.kind === 'ticket' && sell.label === 'Sell half')
+    assert.ok(sell.kind === 'ticket' && sell.label === 'Sell 50%')
     const buy = resolveIntent(act('buy_more', 'b1'), live, prices)
     assert.ok(
       buy.kind === 'ticket' && buy.label === `Buy $${DEFAULT_GLASSES_SETTINGS.presets.buyMoreUsd} more`,
@@ -269,5 +303,54 @@ describe('voice: alerts and answers', () => {
       ),
       { kind: 'refuse', lines: ['No piano account here', 'Ask about a coin'] },
     )
+  })
+})
+
+describe('voice: opening, targets, leverage and cancelling', () => {
+  it('opens a market long on the app that can open, from the presets when nothing was said', () => {
+    const out = resolveIntent(act('open', '', { symbol: 'btc', side: 'long' }), world(), prices)
+    assert.equal(out.kind, 'ticket')
+    if (out.kind !== 'ticket' || out.ticket.kind !== 'open') return
+    const { order } = out.ticket
+    const { openMarginUsd, openLeverage, stopDistancePct, targetDistancePct } =
+      DEFAULT_GLASSES_SETTINGS.presets
+    assert.equal(out.ticket.connectionId, 'hl-test')
+    assert.equal(order.sizeUsd, openMarginUsd * openLeverage)
+    assert.deepEqual(order.protectPct, { stop: stopDistancePct, target: targetDistancePct })
+    assert.ok((order.stop ?? 0) < 64_000 && (order.takeProfit ?? 0) > 64_000)
+    assert.match(out.label, /^Long BTC/)
+  })
+
+  it('refuses to open with nothing approved, an unknown coin, or too much', () => {
+    assert.equal(
+      resolveIntent(act('open', '', { symbol: 'BTC', side: 'long' }), world({ canTrade: false }), prices)
+        .kind,
+      'refuse',
+    )
+    assert.equal(
+      resolveIntent(act('open', '', { symbol: 'NOPE', side: 'short' }), world(), prices).kind,
+      'refuse',
+    )
+    assert.equal(
+      resolveIntent(act('open', '', { symbol: 'BTC', side: 'long', usd: 50_000 }), world(), prices).kind,
+      'refuse',
+    )
+  })
+
+  it('sets a target and a leverage on a position, and cancels a waiting order', () => {
+    const target = resolveIntent(act('set_target', 'p1', { targetPct: 5 }), world(), prices)
+    assert.ok(
+      target.kind === 'ticket' && target.ticket.kind === 'venue' && target.ticket.action.kind === 'target',
+    )
+    const lev = resolveIntent(act('set_leverage', 'p1', { leverage: 10 }), world(), prices)
+    assert.ok(lev.kind === 'ticket' && lev.ticket.kind === 'venue' && lev.ticket.action.kind === 'leverage')
+    assert.equal(resolveIntent(act('set_leverage', 'p1', { leverage: 500 }), world(), prices).kind, 'refuse')
+    assert.equal(resolveIntent(act('cancel_order', 'o9'), world(), prices).kind, 'refuse')
+  })
+
+  it('gives the model free-to-trade worked out, so a balance question needs no sums', () => {
+    const snap = world().snapshot as { totals: { freeUsd: number | null }; canOpen: boolean }
+    assert.equal(snap.totals.freeUsd, 1_000)
+    assert.equal(snap.canOpen, true)
   })
 })

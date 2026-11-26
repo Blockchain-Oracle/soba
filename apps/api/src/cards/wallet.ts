@@ -1,4 +1,4 @@
-import { type Card, FRESHNESS, GLYPH, VENUES } from '@soba/core'
+import { type Card, type CardAction, FRESHNESS, GLYPH, VENUES } from '@soba/core'
 import type { AccountSnapshot } from '../venues/types'
 import { formatUsd, signedUsd } from './numbers'
 
@@ -15,13 +15,15 @@ function amount(value: number): string {
 }
 
 /**
- * A wallet on the glasses: what it holds, and one send per saved contact (the
- * contact's preset). A send waiting for approval in the wallet app says so.
+ * A wallet on the glasses: what it holds, its swaps (on the network holding
+ * the most that can swap), and one send per saved contact (the contact's
+ * preset). Anything waiting for approval in the wallet app says so.
  */
 export function walletCard(
   s: AccountSnapshot,
-  input: { sends: WalletSendOption[]; pending: string | null },
+  input: { sends: WalletSendOption[]; swaps?: CardAction[]; pending: string | null },
 ): Card {
+  const swaps = input.swaps ?? []
   const holdings = s.holdings ?? []
   const body: Card['body'] = []
   // Profit and loss where Nansen knows what the coins cost (EVM mainnets).
@@ -40,7 +42,8 @@ export function walletCard(
     body.push({ text: 'Empty for now', tone: 'normal' })
   }
   if (input.pending) body.push({ text: `Waiting: ${input.pending}`, tone: 'dim' })
-  else if (input.sends.length === 0) body.push({ text: 'Add contacts on the website to send', tone: 'dim' })
+  else if (input.sends.length === 0 && swaps.length === 0)
+    body.push({ text: 'Add contacts on the website to send', tone: 'dim' })
 
   return {
     id: `wallet:${s.connectionId}`,
@@ -50,14 +53,23 @@ export function walletCard(
     asOf: s.asOf,
     staleAfterMs: FRESHNESS.polledStaleAfterMs,
     body,
-    hint: input.sends.length ? 'tap to send' : undefined,
-    actions: input.sends.slice(0, 8).map((send) => ({
-      id: send.actionId,
-      label: send.label,
-      confirm: send.readBack.map((text, i) => ({
-        text,
-        tone: i === 0 ? 'bright' : i === 1 ? 'normal' : 'dim',
+    hint: swaps.length
+      ? input.sends.length
+        ? 'tap to swap or send'
+        : 'tap to swap'
+      : input.sends.length
+        ? 'tap to send'
+        : undefined,
+    actions: [
+      ...swaps,
+      ...input.sends.map((send) => ({
+        id: send.actionId,
+        label: send.label,
+        confirm: send.readBack.map((text, i) => ({
+          text,
+          tone: i === 0 ? ('bright' as const) : i === 1 ? ('normal' as const) : ('dim' as const),
+        })),
       })),
-    })),
+    ].slice(0, 8),
   }
 }

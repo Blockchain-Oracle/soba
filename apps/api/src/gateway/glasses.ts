@@ -1,25 +1,69 @@
 import {
+  type BulkKind,
   type Card,
   type ClientMessage,
   ClientMessageSchema,
   type GlassView,
   MENU,
   type ServerMessage,
+  type ShortcutSummary,
 } from '@soba/core'
 import type { WSContext } from 'hono/ws'
 import { auth } from '../auth'
 import { clockTime } from '../cards/alerts'
-import { type DeckUser, receiptCard } from '../cards/deck'
+import { type DeckUser, type ResultStatus, receiptCard, resultCard } from '../cards/deck'
 import { DEMO_EXIT_ACTION, SETUP_DEMO_ACTION, setupCard } from '../cards/setup'
 import { DEMO_USER_ID } from '../demo/constants'
 import { env } from '../env'
+import { lensActivity } from '../glasses/activity'
 import { touchGlasses } from '../glasses/repo'
-import { type GlassesPrefs, type GlassesSink, liveFor, type UserLive } from '../live/user-live'
+import {
+  type Executed,
+  type GlassesPrefs,
+  type GlassesSink,
+  liveFor,
+  SHORTCUT_SKIP_PREFIX,
+  type UserLive,
+} from '../live/user-live'
 import { getViewMode, setViewMode } from '../settings'
+import { shortcutEvents } from '../shortcuts/events'
+import { updateShortcut } from '../shortcuts/repo'
 import { displayName } from '../users'
+import type { ActionResult } from '../venues/types'
 import { VoiceSession } from '../voice/session'
 import { hub } from './hub'
 import { type PairingCode, pollPairing, sessionFromToken, startPairing } from './pairing'
+
+/** The Result's status word for an action's outcome. A refusal before sending is Not sent; a venue's is Rejected. */
+function statusOf(result: ActionResult): ResultStatus {
+  if (result.pending) return 'Waiting'
+  if (result.outcome === 'partial') return 'Partly done'
+  if (result.ok) return result.outcome === 'accepted' ? 'Accepted' : 'Done'
+  return result.outcome === 'rejected' ? 'Rejected' : 'Not sent'
+}
+
+/** The money menu items and what each runs (final spec, "System menu"). */
+const BULK_MENU: Record<number, BulkKind> = {
+  [MENU.missingStops]: 'protect',
+  [MENU.entryStops]: 'lock',
+  [MENU.closeAll]: 'close',
+}
+/**
+ * Taps by user and request id, with their answer once there is one: the same
+ * request arriving twice (a resend after a reconnect) is answered, never run
+ * again (final spec, "Repeated transport messages must not create duplicate trades").
+ */
+const taps = new Map<string, { at: number; reply: ServerMessage | null }>()
+const TAP_MEMORY_MS = 15 * 60_000
+
+function rememberTap(key: string): void {
+  const now = Date.now()
+  for (const [k, v] of taps) if (now - v.at > TAP_MEMORY_MS) taps.delete(k)
+  taps.set(key, { at: now, reply: null })
+}
+
+/** A burst of Activity (a bulk run, several fills) becomes one update of the lens's list. */
+const NOTIFY_DEBOUNCE_MS = 600
 
 type Session = NonNullable<Awaited<ReturnType<typeof sessionFromToken>>>
 
@@ -49,6 +93,11 @@ export class GlassesConnection implements GlassesSink {
   private pairing: PairingCode | null = null
   private pollTimer: ReturnType<typeof setTimeout> | null = null
   private closed = false
+  /** On the wearer's face (the plugin reports the Even app's wearing sensor). */
+  private worn = true
+  /** Stops listening for the user's new Activity (Notifications). */
+  private stopActivity: (() => void) | null = null
+  private notifyTimer: ReturnType<typeof setTimeout> | null = null
   private deckVersion = 0
   /** Watching the public demo (not linked): the demo engine's read-only deck. */
   private demo: UserLive | null = null
@@ -58,13 +107,21 @@ export class GlassesConnection implements GlassesSink {
   private readonly voice = new VoiceSession({
     send: (message) => this.send(message),
     target: () => {
-      if (this.session && this.live) return { engine: this.live, sink: this, demo: false }
+      if (this.session && this.live)
+        return { engine: this.live, sink: this, demo: false, guest: this.web !== null }
       if (this.demo) return { engine: this.demo, sink: this, demo: true }
       return null
     },
   })
 
-  constructor(private readonly ws: WSContext) {}
+  /**
+   * @param web The sandbox's virtual glasses: the guest session read from the
+   * socket's own cookie (app.ts checks the origin). Null for real glasses.
+   */
+  constructor(
+    private readonly ws: WSContext,
+    private readonly web: Session | null = null,
+  ) {}
 
   onMessage(raw: unknown): void {
     // Binary frames are mic audio for the spoken command in progress.
@@ -93,6 +150,7 @@ export class GlassesConnection implements GlassesSink {
 
   onClose(): void {
     this.closed = true
+    if (this.notifyTimer) clearTimeout(this.notifyTimer)
     this.voice.close()
     this.stopPolling()
     this.leaveDemo()
@@ -120,20 +178,59 @@ export class GlassesConnection implements GlassesSink {
     const next = (await getViewMode(userId)) === 'live' ? 'test' : 'live'
     await setViewMode(userId, next)
     await this.live.modeChanged()
+    this.scheduleActivity(0)
   }
 
-  /** Menu → Mute alerts, or the phone page's switch: a receipt on the lens says until when. */
+  /** Protect all · Lock profits · Close all: one read-back across every app (or why there's nothing to do). */
+  private offerBulk(kind: BulkKind): void {
+    const live = this.live ?? this.demo
+    if (!live) return
+    const { card, open } = live.bulkCard(kind)
+    this.send({ t: 'interrupt', card, open })
+  }
+
+  /** The lens's Activity, newest first; re-sent (debounced) whenever Activity changes. */
+  private scheduleActivity(delayMs = NOTIFY_DEBOUNCE_MS): void {
+    if (this.notifyTimer) clearTimeout(this.notifyTimer)
+    this.notifyTimer = setTimeout(() => {
+      this.notifyTimer = null
+      void this.sendActivity()
+    }, delayMs)
+  }
+
+  /** A page of Activity: the newest, or (`cursor`) the page after the one the lens has. */
+  private async sendActivity(cursor?: string): Promise<void> {
+    const session = this.session
+    if (!session || this.closed || !this.live) return
+    try {
+      const mode = await getViewMode(session.user.id)
+      const page = await lensActivity(session.user.id, mode, this.live.activityLookups(), cursor)
+      if (this.session === session && !this.closed)
+        this.send({
+          t: 'activity',
+          items: page.items,
+          more: page.more,
+          ...(page.cursor ? { cursor: page.cursor } : {}),
+          ...(cursor ? { older: true } : {}),
+        })
+    } catch (error) {
+      console.warn(`[gateway] activity: ${String(error).slice(0, 120)}`)
+    }
+  }
+
+  /** The phone page's pause switch: a short Result on the lens says until when. */
   private async muteFromGlasses(on: boolean): Promise<void> {
     if (!this.session || !this.live) return
     const until = await this.live.mute(on)
     this.pushInterrupt(
-      receiptCard({
-        title: 'Alerts',
+      resultCard({
+        target: 'alerts',
+        mode: this.live.portfolio().mode,
+        status: 'Done',
         lines:
           until === null
-            ? ['Alerts are on', 'They show on the lens again']
-            : [`Muted till ${clockTime(until, this.timeZone)}`, 'They still land in Activity'],
-        ok: true,
+            ? ['Alerts and requests resumed', 'New notices show on the lens']
+            : [`Paused till ${clockTime(until, this.timeZone)}`, 'Notices and requests wait in Activity'],
       }),
     )
   }
@@ -148,7 +245,9 @@ export class GlassesConnection implements GlassesSink {
     switch (message.t) {
       case 'hello':
         this.timeZone = message.timeZone
-        await this.onHello(message.token, message.demo === true)
+        this.worn = message.worn !== false
+        if (message.web) await this.onWebHello()
+        else await this.onHello(message.token, message.demo === true)
         return
       case 'ping':
         this.send({ t: 'pong', at: message.at })
@@ -156,13 +255,31 @@ export class GlassesConnection implements GlassesSink {
       case 'view':
         this.onView(message.view)
         return
-      case 'act':
-        await this.onAct(message.cardId, message.actionId, message.requestId)
+      case 'act': {
+        // A repeated tap message (a resend after a reconnect) never runs twice: its first answer is sent again.
+        const key = `${this.session?.user.id ?? (this.demo ? 'demo' : 'anon')}:${message.requestId}`
+        const seen = taps.get(key)
+        if (seen) {
+          if (seen.reply) this.send(seen.reply)
+          return
+        }
+        rememberTap(key)
+        this.tapKeys.set(message.requestId, key)
+        await this.onAct(message.cardId, message.actionId, message.requestId, message.terms)
         return
+      }
       case 'menu':
-        if (message.itemId === MENU.refresh) this.sendLinkedDeck()
-        else if (message.itemId === MENU.switchMode) await this.switchMode()
-        else if (message.itemId === MENU.muteAlerts) await this.muteFromGlasses(true)
+        if (message.itemId === MENU.refresh) {
+          this.sendLinkedDeck()
+          this.scheduleActivity(0)
+        } else if (message.itemId === MENU.switchMode) await this.switchMode()
+        else {
+          const bulk = BULK_MENU[message.itemId]
+          if (bulk) this.offerBulk(bulk)
+        }
+        return
+      case 'activityOlder':
+        await this.sendActivity(message.cursor)
         return
       case 'mute':
         await this.muteFromGlasses(message.on)
@@ -174,11 +291,35 @@ export class GlassesConnection implements GlassesSink {
         if (message.on) this.voice.start()
         else await this.voice.stop()
         return
+      case 'worn':
+        this.worn = message.on
+        this.live?.setWorn(this, message.on)
+        // Back on: a fresh Activity page, so the lens can say what happened "While away".
+        if (message.on) this.scheduleActivity(0)
+        return
       case 'voiceCancel':
         this.voice.cancel()
         return
+      case 'say':
+        // Typed commands only on the sandbox's virtual glasses; real ones have a microphone.
+        if (this.web && this.session) await this.voice.typed(message.text)
+        return
       case 'mic':
         await this.live?.setMic(message.source)
+        return
+      case 'skip':
+        // Skip on a shortcut's proposal: nothing runs; Activity says Skipped.
+        if (message.actionId.startsWith(SHORTCUT_SKIP_PREFIX))
+          await this.live?.skipShortcut(message.actionId.slice(SHORTCUT_SKIP_PREFIX.length), 'lens')
+        return
+      case 'shortcut':
+        // Phone page: switch one on or off.
+        if (this.session && this.live) {
+          await updateShortcut(this.session.user.id, message.id, { on: message.on }).catch(() => null)
+          await this.live.shortcutsChanged()
+          hub.publishShortcuts(this.session.user.id)
+          shortcutEvents.emit('changed', this.session.user.id)
+        }
         return
     }
   }
@@ -200,45 +341,72 @@ export class GlassesConnection implements GlassesSink {
     await this.beginPairing()
   }
 
+  /**
+   * The sandbox's virtual glasses: the guest this browser is signed in as. No
+   * token is ever sent to the page (its cookie stays httpOnly), and no linked
+   * glasses are recorded: Settings never lists a browser tab as a pair.
+   */
+  private async onWebHello(): Promise<void> {
+    if (!this.web) {
+      this.send({ t: 'error', code: 'not_signed_in', message: 'Open the sandbox first.' })
+      return
+    }
+    await this.setSession(this.web, null)
+  }
+
   private onView(view: GlassView): void {
     // The demo is shared by everyone; one visitor's lens isn't anyone else's business.
     if (this.session) hub.publishView(this.session.user.id, view)
   }
 
-  private async onAct(cardId: string, actionId: string, requestId: string): Promise<void> {
+  private async onAct(cardId: string, actionId: string, requestId: string, terms?: string): Promise<void> {
     if (actionId === SETUP_DEMO_ACTION && !this.session) {
-      this.finish(requestId, true, 'Live demo', ['Real public accounts', 'Read-only: look around'])
+      this.finish(requestId, true, 'demo', ['Live demo opened', 'Real public accounts, read-only'])
       await this.enterDemo()
       return
     }
     if (actionId === DEMO_EXIT_ACTION && this.demo) {
       this.leaveDemo()
       this.send({ t: 'demo', on: false })
-      this.finish(requestId, true, 'Link your own', ['Getting your code…'])
+      this.finish(requestId, true, 'demo', ['Left the demo', 'Getting your code...'])
       await this.beginPairing()
       return
     }
     if (this.demo) {
-      const { result, title } = await this.demo.execute(actionId)
-      this.finish(requestId, result.ok, title, [result.headline, result.detail ?? ''].filter(Boolean))
+      this.finishResult(requestId, await this.demo.execute(actionId))
       return
     }
     if (!this.session) {
-      this.finish(requestId, false, 'Not linked', ['Link these glasses first'])
+      this.finish(requestId, false, 'glasses', ['Not sent', 'Link these glasses first'])
       return
     }
     switch (actionId) {
       case 'device.unlink':
-        await this.unlink(requestId)
+        // The sandbox's glasses are the guest itself: nothing to unlink, the hour ends on its own.
+        if (this.web)
+          this.finish(requestId, false, 'glasses', ['Not in the sandbox', 'Sign up to link real glasses'])
+        else await this.unlink(requestId)
         return
       default: {
         if (!this.live) {
-          this.finish(requestId, false, "Couldn't do that", ['That action is no longer available'])
+          this.finish(requestId, false, 'action', ['Not sent', 'That action is no longer available'])
           return
         }
-        const { result, title } = await this.live.execute(actionId, this.timeZone)
-        if (!result.ok) console.warn(`[gateway] action ${actionId} on ${cardId} failed: ${result.headline}`)
-        this.finish(requestId, result.ok, title, [result.headline, result.detail ?? ''].filter(Boolean))
+        const executed = await this.live.execute(actionId, this.timeZone, terms)
+        if (executed.changed) {
+          // Nothing went out: the terms on the lens no longer hold. A new review, read again.
+          this.send({
+            t: 'actStatus',
+            requestId,
+            status: 'changed',
+            card: executed.changed.card,
+            actionId: executed.changed.actionId,
+          })
+          return
+        }
+        if (!executed.result.ok)
+          console.warn(`[gateway] action ${actionId} on ${cardId} failed: ${executed.result.headline}`)
+        this.finishResult(requestId, executed)
       }
     }
   }
@@ -252,19 +420,50 @@ export class GlassesConnection implements GlassesSink {
       })
     }
     await this.setSession(null, null)
-    this.finish(requestId, true, 'These glasses', ['Unlinked', 'Your accounts are untouched'])
+    this.finish(requestId, true, 'glasses', ['Unlinked', 'Your accounts are untouched'])
     this.send({ t: 'unlinked' })
     setTimeout(() => {
       if (!this.closed) void this.beginPairing()
     }, UNLINK_RECEIPT_MS)
   }
 
-  private finish(requestId: string, ok: boolean, title: string, lines: string[]): void {
+  /** A Result that isn't a venue action's (the demo, unlinking): no Activity record. */
+  private finish(requestId: string, ok: boolean, target: string, lines: string[]): void {
     this.send({
       t: 'actStatus',
       requestId,
       status: ok ? 'done' : 'failed',
-      card: receiptCard({ title, lines, ok }),
+      card: resultCard({
+        target,
+        mode: this.live?.portfolio().mode,
+        status: ok ? 'Done' : 'Not sent',
+        lines,
+      }),
+    })
+  }
+
+  /** An action's Result (final spec, "Result, per outcome"): its status word, what happened, where it's saved. */
+  private finishResult(requestId: string, executed: Executed): void {
+    const { result } = executed
+    const lines = result.lines?.length
+      ? [result.headline, ...result.lines]
+      : [
+          result.headline,
+          result.detail ?? '',
+          result.outcome === 'rejected' ? 'No fill reported' : '',
+        ].filter(Boolean)
+    this.send({
+      t: 'actStatus',
+      requestId,
+      status: result.ok ? 'done' : 'failed',
+      card: resultCard({
+        target: executed.target ?? executed.title,
+        mode: executed.mode ?? this.live?.portfolio().mode,
+        status: statusOf(result),
+        lines,
+        record: executed.record,
+        unsaved: executed.unsaved,
+      }),
     })
   }
 
@@ -279,6 +478,12 @@ export class GlassesConnection implements GlassesSink {
     }
   }
 
+  /** GlassesSink: the account is gone (a sandbox guest's hour is up): end this socket. */
+  close(): void {
+    if (this.closed) return
+    this.ws.close(4001, 'Account removed')
+  }
+
   /** GlassesSink: the user's live state pushes a fresh deck here. */
   pushInterrupt(card: Card): void {
     this.send({ t: 'interrupt', card })
@@ -287,6 +492,14 @@ export class GlassesConnection implements GlassesSink {
   /** GlassesSink: alert settings and mute, for the phone page. */
   pushPrefs(prefs: GlassesPrefs): void {
     this.send({ t: 'prefs', ...prefs })
+  }
+
+  withdraw(cardId: string, reason: 'expired' | 'handled'): void {
+    this.send({ t: 'withdraw', cardId, reason })
+  }
+
+  pushShortcuts(items: ShortcutSummary[]): void {
+    this.send({ t: 'shortcuts', items })
   }
 
   pushDeck(cards: Card[]): void {
@@ -335,7 +548,8 @@ export class GlassesConnection implements GlassesSink {
   private async setSession(session: Session | null, token: string | null): Promise<void> {
     if (this.session && openGlasses.get(this.session.session.id) === this)
       openGlasses.delete(this.session.session.id)
-    if (session) {
+    // A browser tab is not a pair of glasses: nothing to list or unlink in Settings.
+    if (session && !this.web) {
       openGlasses.set(session.session.id, this)
       void touchGlasses(session.session.id, session.user.id).catch((error) =>
         console.warn(`[gateway] couldn't record glasses: ${String(error).slice(0, 100)}`),
@@ -347,6 +561,8 @@ export class GlassesConnection implements GlassesSink {
       this.live?.detach(this)
       this.live = null
       hub.glassesOffline(before)
+      this.stopActivity?.()
+      this.stopActivity = null
     }
     this.session = session
     this.token = token
@@ -359,8 +575,12 @@ export class GlassesConnection implements GlassesSink {
       const live = liveFor(session.user.id)
       this.live = live
       await live.attach(this)
+      // Connected while off the face (the phone keeps the plugin running): it counts from now on.
+      if (!this.worn) live.setWorn(this, false)
       // The glasses may have gone (or switched account) while attaching.
       if (this.live === live) this.pushPrefs(live.currentPrefs())
+      this.stopActivity = hub.onActivity(session.user.id, () => this.scheduleActivity())
+      this.scheduleActivity(0)
     }
   }
 
@@ -420,7 +640,16 @@ export class GlassesConnection implements GlassesSink {
     this.send({ t: 'deck', cards, version: this.deckVersion })
   }
 
+  /** Taps in flight here, by request id: their answer is remembered for a repeat. */
+  private readonly tapKeys = new Map<string, string>()
+
   private send(message: ServerMessage): void {
+    if (message.t === 'actStatus') {
+      const key = this.tapKeys.get(message.requestId)
+      const tap = key ? taps.get(key) : undefined
+      if (tap) tap.reply = message
+      this.tapKeys.delete(message.requestId)
+    }
     if (this.closed) return
     this.ws.send(JSON.stringify(message))
   }

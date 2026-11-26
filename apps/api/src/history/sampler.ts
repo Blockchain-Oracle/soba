@@ -23,6 +23,8 @@ export function startHistorySampler(): void {
       let sampled = 0
       for (const conn of await allLiveConnections()) {
         if (peekLive(conn.userId)?.isStreaming(conn.id)) continue
+        // The sandbox's paper accounts live an hour and have no history page.
+        if (conn.meta.paper !== undefined) continue
         const secret = conn.secretId ? await readSecret(conn.userId, conn.secretId).catch(() => null) : null
         const snapshot = await readOnce(conn, secret, HISTORY.sampleTimeoutMs)
         if (snapshot?.accountValueUsd === null || snapshot?.accountValueUsd === undefined) continue

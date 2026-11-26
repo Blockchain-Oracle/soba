@@ -25,7 +25,7 @@ const NANO = 1e9
 let queue: Promise<unknown> = Promise.resolve()
 
 /** One toncenter read, queued behind the others. */
-function toncenter<T>(mode: Mode, path: string): Promise<T> {
+export function toncenter<T>(mode: Mode, path: string): Promise<T> {
   const run = queue.then(async () => {
     const headers: Record<string, string> = { 'user-agent': USER_AGENT }
     if (env.TONCENTER_API_KEY) headers['x-api-key'] = env.TONCENTER_API_KEY

@@ -37,7 +37,7 @@ describe('nansen', () => {
       lines.map((l) => l.text),
       [
         'Sells > buys $31.5M · 8.5K traders',
-        'OI $1.02B · funding +10.9%/yr',
+        'Open interest $1.02B · funding +10.9%/yr',
         '$62.5M into exchanges · whales cut $300K',
         'price ▼1.8% in 24h',
       ],

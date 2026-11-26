@@ -16,17 +16,24 @@ import { onWalletMove } from './nansen/moves'
 import { clientIp } from './net/client-ip'
 import { activityRoutes, connections } from './routes/connections'
 import { demo } from './routes/demo'
+import { earn } from './routes/earn'
 import { glasses } from './routes/glasses'
 import { market } from './routes/market'
 import { me } from './routes/me'
 import { requireUser } from './routes/middleware'
 import { portfolio } from './routes/portfolio'
+import { sandbox } from './routes/sandbox'
+import { shortcutRoutes } from './routes/shortcuts'
 import { callRoutes, telegramRoutes } from './routes/telegram'
+import { ask, trade } from './routes/trade'
 import { contactRoutes, walletConnections } from './routes/wallets'
 import { alertSettingsRoutes, watchlistRoutes } from './routes/watchlist'
-import { getBot } from './telegram/bot'
+import { isGuest } from './sandbox/limits'
+import { getBot, TELEGRAM_WEBHOOK_PATH } from './telegram/bot'
 
-type Variables = { userId: string; visitorIp: string }
+/** A signed-in session as Better Auth returns it (a sandbox guest's, on the glasses socket). */
+type AuthSession = NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>
+type Variables = { userId: string; visitorIp: string; guest?: boolean; guestSession?: AuthSession }
 
 export const app = new Hono<{ Variables: Variables }>()
 
@@ -59,7 +66,7 @@ app.get('/api/dev/sign-in-code', (c) => {
 })
 
 // Telegram updates in production (development uses long polling). Telegram signs each with the secret.
-app.post('/api/telegram-webhook', async (c) => {
+app.post(TELEGRAM_WEBHOOK_PATH, async (c) => {
   const bot = getBot()
   if (!bot || !env.TELEGRAM_WEBHOOK_SECRET) return c.notFound()
   return webhookCallback(bot, 'hono', { secretToken: env.TELEGRAM_WEBHOOK_SECRET })(c)
@@ -91,11 +98,23 @@ for (const base of [
   '/api/glasses',
   '/api/contacts',
   '/api/watchlist',
+  '/api/shortcuts',
   '/api/telegram',
   '/api/calls',
+  '/api/trade',
+  '/api/ask',
+  '/api/earn',
 ]) {
   app.use(base, requireUser)
   app.use(`${base}/*`, requireUser)
+}
+// Sandbox guests keep their one paper account: connecting, changing or removing real ones needs a sign-up.
+for (const path of ['/api/connections', '/api/connections/*', '/api/contacts', '/api/contacts/*']) {
+  app.use(path, async (c, next) => {
+    if (c.get('guest') && c.req.method !== 'GET')
+      return c.json({ error: 'Sign up to connect your own accounts.' }, 403)
+    await next()
+  })
 }
 // Wallet pairing first: its paths sit beside the generic /:id routes.
 app.route('/api/connections', walletConnections)
@@ -105,26 +124,44 @@ app.route('/api/activity', activityRoutes)
 app.route('/api/me/alerts', alertSettingsRoutes)
 app.route('/api/me', me)
 app.route('/api/watchlist', watchlistRoutes)
+app.route('/api/shortcuts', shortcutRoutes)
 app.route('/api/telegram', telegramRoutes)
 app.route('/api/calls', callRoutes)
 app.route('/api/portfolio', portfolio)
 app.route('/api/demo', demo)
+app.route('/api/sandbox', sandbox)
 app.route('/api/market', market)
 app.route('/api/glasses', glasses)
+app.route('/api/trade', trade)
+app.route('/api/ask', ask)
+app.route('/api/earn', earn)
 
 app.get('/health', (c) => c.json({ ok: true, service: 'soba-api', at: Date.now() }))
 
-/** The glasses plugin. Auth happens inside the socket (pairing or a stored token). */
+/**
+ * The glasses plugin. Auth happens inside the socket (pairing or a stored
+ * token). The sandbox's virtual glasses (a browser tab on our own website)
+ * are the one exception: a guest's session cookie, read here at the upgrade,
+ * only from the website's origin (so no other site can open a guest's socket).
+ */
 app.get(
   SOCKET.path,
-  upgradeWebSocket(() => {
+  async (c, next) => {
+    if (c.req.header('origin') === env.WEB_ORIGIN && c.req.header('cookie')) {
+      const session = await auth.api.getSession({ headers: c.req.raw.headers }).catch(() => null)
+      if (session && isGuest(session.user)) c.set('guestSession', session)
+    }
+    await next()
+  },
+  upgradeWebSocket((c) => {
+    const guest = c.get('guestSession') ?? null
     let connection: GlassesConnection | null = null
     return {
       onOpen(_event, ws) {
-        connection = new GlassesConnection(ws)
+        connection = new GlassesConnection(ws, guest)
       },
       onMessage(event, ws) {
-        connection ??= new GlassesConnection(ws)
+        connection ??= new GlassesConnection(ws, guest)
         connection.onMessage(event.data)
       },
       onClose() {

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import type { Mode, VenueId } from '@soba/core'
-import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm'
+import type { Mode, ShortcutOutcome, VenueId } from '@soba/core'
+import { and, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { activity, connection } from '../db/schema'
 import { unwatchWalletAddress } from '../nansen/alerts'
@@ -97,6 +97,7 @@ export async function createConnection(input: {
   secretId: string | null
   meta: Record<string, unknown>
   status?: 'pending' | 'active'
+  label?: string
 }): Promise<ConnectionRow> {
   const [row] = await db
     .insert(connection)
@@ -175,19 +176,40 @@ export async function dropStalePending(userId: string): Promise<void> {
   for (const row of stale) await revokeConnection(row)
 }
 
+/** A new attempt replaces any unfinished one for the same app and mode (its unapproved key goes too). */
+export async function dropPending(userId: string, venue: VenueId, mode: Mode): Promise<void> {
+  const rows = await db
+    .select()
+    .from(connection)
+    .where(
+      and(
+        eq(connection.userId, userId),
+        eq(connection.venue, venue),
+        eq(connection.mode, mode),
+        eq(connection.status, 'pending'),
+      ),
+    )
+  for (const row of rows) await revokeConnection(row)
+}
+
 export async function logActivity(input: {
   userId: string
   connectionId?: string | null
   venue?: VenueId | null
   mode?: Mode | null
   kind: string
-  /** `muted`: an alert that fired while alerts were muted (kept here, not shown on the lens). */
-  status: 'done' | 'failed' | 'muted'
+  /**
+   * `muted`: an alert that fired while alerts were muted (kept here, not shown on the lens).
+   * Shortcuts (kind `shortcut`) record how each run ended: proposed, filled, failed, expired,
+   * skipped or notified.
+   */
+  status: 'done' | 'failed' | 'muted' | 'pending' | ShortcutOutcome
   summary: string
   detail?: Record<string, unknown>
-}): Promise<void> {
+}): Promise<string> {
+  const id = randomUUID()
   await db.insert(activity).values({
-    id: randomUUID(),
+    id,
     userId: input.userId,
     connectionId: input.connectionId ?? null,
     venue: input.venue ?? null,
@@ -197,6 +219,32 @@ export async function logActivity(input: {
     summary: input.summary,
     detail: input.detail ?? {},
   })
+  return id
+}
+
+/**
+ * One event, one record: a shortcut's proposal and how it ended (skipped,
+ * expired, done) are the same row, its status and words updated in place.
+ */
+export async function updateActivity(
+  id: string,
+  userId: string,
+  change: { status: string; summary: string; detail?: Record<string, unknown> },
+): Promise<boolean> {
+  const [row] = await db
+    .select()
+    .from(activity)
+    .where(and(eq(activity.id, id), eq(activity.userId, userId)))
+  if (!row) return false
+  await db
+    .update(activity)
+    .set({
+      status: change.status,
+      summary: change.summary,
+      detail: { ...row.detail, ...(change.detail ?? {}) },
+    })
+    .where(eq(activity.id, id))
+  return true
 }
 
 /**
@@ -223,11 +271,19 @@ export const ORDER_KINDS = [
   'margin',
   'stop',
   'clearStop',
+  'target',
+  'clearTarget',
+  'leverage',
+  'open',
+  'reduce',
+  'cancel',
   'sell',
   'buy',
   'fill',
   'send',
   'copy',
+  'swap',
+  'transfer',
 ] as const
 
 /**
@@ -240,8 +296,12 @@ export async function listActivity(
   options: {
     limit?: number
     before?: Date
-    kind?: 'orders' | 'connections' | 'alerts'
+    kind?: 'orders' | 'swaps' | 'connections' | 'alerts' | 'shortcuts'
     mode?: Mode
+    /** Only fills, or everything but fills (the lens reads them apart, so a bot's fills can't crowd out the rest). */
+    fills?: 'only' | 'none'
+    /** Rows strictly after this one in the list's order (time, then id): a stable page cursor. */
+    after?: { at: Date; id: string }
   } = {},
 ) {
   const conditions = [eq(activity.userId, userId)]
@@ -251,12 +311,23 @@ export async function listActivity(
   }
   if (options.before) conditions.push(lt(activity.createdAt, options.before))
   if (options.kind === 'orders') conditions.push(inArray(activity.kind, [...ORDER_KINDS]))
+  if (options.kind === 'swaps') conditions.push(inArray(activity.kind, ['swap', 'transfer', 'send']))
   if (options.kind === 'connections') conditions.push(inArray(activity.kind, ['connect', 'disconnect']))
   if (options.kind === 'alerts') conditions.push(inArray(activity.kind, ['alert', 'call']))
+  if (options.kind === 'shortcuts') conditions.push(eq(activity.kind, 'shortcut'))
+  if (options.after) {
+    const after = or(
+      lt(activity.createdAt, options.after.at),
+      and(eq(activity.createdAt, options.after.at), lt(activity.id, options.after.id)),
+    )
+    if (after) conditions.push(after)
+  }
+  if (options.fills === 'only') conditions.push(eq(activity.kind, 'fill'))
+  if (options.fills === 'none') conditions.push(ne(activity.kind, 'fill'))
   return db
     .select()
     .from(activity)
     .where(and(...conditions))
-    .orderBy(desc(activity.createdAt))
+    .orderBy(desc(activity.createdAt), desc(activity.id))
     .limit(options.limit ?? 50)
 }

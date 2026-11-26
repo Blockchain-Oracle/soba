@@ -165,7 +165,7 @@ export function contextLines(c: CoinContext): Card['body'] {
       tone: 'bright',
     })
     lines.push({
-      text: `OI ${compactUsd(openInterestUsd)} · funding ${fundingAnnual >= 0 ? '+' : '-'}${Math.abs(fundingAnnual * 100).toFixed(1)}%/yr`,
+      text: `Open interest ${compactUsd(openInterestUsd)} · funding ${fundingAnnual >= 0 ? '+' : '-'}${Math.abs(fundingAnnual * 100).toFixed(1)}%/yr`,
       tone: 'normal',
     })
   }
@@ -182,7 +182,7 @@ export function contextLines(c: CoinContext): Card['body'] {
   return lines
 }
 
-/** The market card shown after a position: "ETH · last 24h". */
+/** A coin's market context, last in the Watchlist: "Market context · ETH" (its lines cover the last 24 h). */
 export function contextCard(c: CoinContext, mode: Card['mode']): Card | null {
   const body = contextLines(c)
   // A card needs a line: nothing moved enough to say (no market, no flows) means no card.
@@ -190,7 +190,7 @@ export function contextCard(c: CoinContext, mode: Card['mode']): Card | null {
   return {
     id: `ctx:${c.symbol}`,
     kind: 'market',
-    title: `${c.symbol} · last 24h`,
+    title: `Market context · ${c.symbol}`,
     mode,
     asOf: c.asOf,
     // Read every 20 minutes at most; older than that it says STALE.

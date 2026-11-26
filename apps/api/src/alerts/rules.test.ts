@@ -24,6 +24,7 @@ const position = (over: Partial<Position>): Position => ({
   liquidationPrice: 2500,
   liquidationDistancePct: 40,
   stopPrice: null,
+  takeProfitPrice: null,
   asOf: 0,
   ...over,
 })

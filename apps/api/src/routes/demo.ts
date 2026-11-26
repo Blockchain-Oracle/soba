@@ -7,6 +7,7 @@ import { portfolioHistory } from '../history/history'
 import { liveFor } from '../live/user-live'
 import { readTicker } from '../market/ticker'
 import { clientIp, rateLimiter } from '../net/client-ip'
+import { AskSchema } from './trade'
 
 /**
  * The public, read-only demo: real public accounts, no sign-in. Only reads
@@ -27,7 +28,24 @@ demo.get('/portfolio', async (c) => c.json(await liveFor(DEMO_USER_ID).readPortf
 demo.get('/deck', async (c) => {
   const live = liveFor(DEMO_USER_ID)
   await live.readPortfolio()
-  return c.json({ cards: live.previewDeck(), at: Date.now() })
+  // `?try=1`: the website's try-it lens, with every action a trading account offers (it never sends).
+  return c.json({ cards: c.req.query('try') ? live.rehearsalDeck() : live.previewDeck(), at: Date.now() })
+})
+
+/**
+ * Ask the demo a question (read-only: answers only, any trade is refused).
+ * The reader costs money, so each visitor gets a few a minute and the whole
+ * demo a capped number an hour.
+ */
+const askPerVisitor = rateLimiter(4, 60_000)
+const askPerHour = rateLimiter(DEMO_LIMITS.askPerHour, 60 * 60_000)
+demo.post('/ask', async (c) => {
+  if (!askPerVisitor(clientIp(c)))
+    return c.json({ error: 'That’s a lot in a minute. Try again shortly.' }, 429)
+  const body = AskSchema.safeParse(await c.req.json().catch(() => null))
+  if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? 'Ask something.' }, 400)
+  if (!askPerHour('demo')) return c.json({ error: 'The demo is busy. Sign up to keep asking.' }, 429)
+  return c.json({ reply: await liveFor(DEMO_USER_ID).ask(body.data.text, 'there') })
 })
 
 /** Live market strip: Hyperliquid mids and one prediction market people are trading. */

@@ -8,6 +8,8 @@ import { seedDemo } from './demo/seed'
 import { env } from './env'
 import { startHistorySampler } from './history/sampler'
 import { syncWalletAlerts } from './nansen/wallet-alerts'
+import { startGuestSweeper } from './sandbox/guests'
+import { startShortcutWatcher } from './shortcuts/watcher'
 import { startTelegramBot, stopTelegramBot } from './telegram/bot'
 import { startTelegramSummaries } from './telegram/summary'
 import { warmMarkets } from './venues/cex/exchange'
@@ -31,10 +33,14 @@ await runMigrations()
 await seedDemo().catch((error) => console.warn(`[demo] seed failed: ${String(error).slice(0, 120)}`))
 warmMarkets()
 startHistorySampler()
+// Sandbox guests last an hour (plan R5-6).
+startGuestSweeper()
 void startWalletJobs().catch((error) => console.warn(`[wallets] ${String(error).slice(0, 120)}`))
 void startTelegramBot().catch((error) => console.warn(`[telegram] ${String(error).slice(0, 160)}`))
 startCallTracker()
 startTelegramSummaries()
+// Armed shortcuts keep their user's engine running with nothing open (plan §R5.5).
+startShortcutWatcher()
 void syncWalletAlerts().catch((error) => console.warn(`[nansen] ${String(error).slice(0, 120)}`))
 
 const wss = new WebSocketServer({ noServer: true })

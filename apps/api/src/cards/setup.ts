@@ -15,21 +15,22 @@ export function setupCard(input: { displayHost: string; userCode?: string }): Ca
     // Codes renew on their own when they expire, so the lens never shows a dead one.
     body.push({ text: `A new code comes every ${CODE_MINUTES} min`, tone: 'dim' })
   } else {
-    body.push({ text: 'Getting your code…', tone: 'dim' })
+    body.push({ text: 'Getting your code...', tone: 'dim' })
   }
   return {
     id: 'setup',
     kind: 'setup',
     title: APP.name,
     body,
-    hint: 'tap: try the demo · double-tap: exit',
+    hint: 'Tap: demo · Double-tap: exit',
     actions: [
       {
         id: SETUP_DEMO_ACTION,
         label: 'Try the live demo',
+        verb: 'open demo',
         confirm: [
           { text: 'Open the live demo?', tone: 'bright' },
-          { text: 'Real public accounts, read-only', tone: 'dim' },
+          { text: 'Real public accounts, read-only', tone: 'normal' },
         ],
       },
     ],

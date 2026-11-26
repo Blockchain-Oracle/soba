@@ -7,8 +7,9 @@ import { type Exchange, pro } from 'ccxt'
  *  - Binance: Demo Trading (demo-fapi.binance.com), `enableDemoTrading(true)`
  *  - Bybit:   Demo Trading (api-demo.bybit.com),    `enableDemoTrading(true)`
  *  - OKX:     Demo Trading (x-simulated-trading: 1), `setSandboxMode(true)`
- *  - Coinbase has no usable test environment, so it is Live and read-only.
- * Sōba trades USDT-margined perpetuals, so only those markets are loaded.
+ *  - Coinbase has no usable test environment, so it is Live only.
+ * Perps clients load USDT-margined perpetuals only; spot clients (swaps, spot
+ * buys and sells, deposits) load spot markets only, so each list stays small.
  */
 
 export type CexVenue = 'binance' | 'bybit' | 'okx' | 'coinbase'
@@ -40,7 +41,14 @@ export interface CexAccountFacts {
   portfolioUuid?: string
   /** OKX: which regional site the key belongs to. */
   okxRegion?: OkxRegion
+  /** The key may trade spot (swaps and spot buys). */
+  spot?: boolean
+  /** The key may move money between the user's own wallets on the exchange (spot ↔ futures, Earn). */
+  transfer?: boolean
 }
+
+/** Which markets a client loads: perpetuals (the default) or spot. */
+export type CexMarkets = 'perps' | 'spot'
 
 const BASE = { enableRateLimit: true, timeout: 12_000 } as const
 
@@ -52,12 +60,20 @@ function construct(
   mode: Mode,
   creds?: CexCredentials,
   region: OkxRegion = 'global',
+  kind: CexMarkets = 'perps',
 ): Exchange {
+  const spot = kind === 'spot'
   const auth = creds ? { apiKey: creds.apiKey, secret: creds.secret, password: creds.passphrase } : {}
   let exchange: Exchange
   switch (venue) {
     case 'binance':
-      exchange = new pro.binanceusdm({ ...BASE, ...auth })
+      exchange = spot
+        ? new pro.binance({
+            ...BASE,
+            ...auth,
+            options: { defaultType: 'spot', fetchMarkets: { types: ['spot'] } },
+          })
+        : new pro.binanceusdm({ ...BASE, ...auth })
       if (mode === 'test') exchange.enableDemoTrading(true)
       break
     case 'bybit':
@@ -65,10 +81,10 @@ function construct(
         ...BASE,
         ...auth,
         options: {
-          defaultType: 'swap',
+          defaultType: spot ? 'spot' : 'swap',
           defaultSubType: 'linear',
           defaultSettle: 'USDT',
-          fetchMarkets: { types: ['linear'] },
+          fetchMarkets: { types: [spot ? 'spot' : 'linear'] },
           // Every Bybit account is a Unified Trading Account now. Saying so up
           // front skips a probe that needs transfer permission our keys don't have.
           enableUnifiedAccount: true,
@@ -82,7 +98,7 @@ function construct(
       exchange = new Okx({
         ...BASE,
         ...auth,
-        options: { defaultType: 'swap', fetchMarkets: { types: ['swap'] } },
+        options: { defaultType: spot ? 'spot' : 'swap', fetchMarkets: { types: [spot ? 'spot' : 'swap'] } },
       })
       if (mode === 'test') exchange.setSandboxMode(true)
       break
@@ -100,19 +116,23 @@ const publicClients = new Map<
   { exchange: Exchange; loadedAt: number; loading: Promise<void> | null }
 >()
 
-export function publicClient(venue: CexVenue, mode: Mode): Exchange {
-  const key = `${venue}:${mode}`
+export function publicClient(venue: CexVenue, mode: Mode, kind: CexMarkets = 'perps'): Exchange {
+  const key = `${venue}:${mode}:${kind}`
   let entry = publicClients.get(key)
   if (!entry) {
-    entry = { exchange: construct(venue, mode), loadedAt: 0, loading: null }
+    entry = { exchange: construct(venue, mode, undefined, 'global', kind), loadedAt: 0, loading: null }
     publicClients.set(key, entry)
   }
   return entry.exchange
 }
 
-async function sharedMarkets(venue: CexVenue, mode: Mode): Promise<Exchange> {
-  const exchange = publicClient(venue, mode)
-  const entry = publicClients.get(`${venue}:${mode}`)!
+export async function sharedMarkets(
+  venue: CexVenue,
+  mode: Mode,
+  kind: CexMarkets = 'perps',
+): Promise<Exchange> {
+  const exchange = publicClient(venue, mode, kind)
+  const entry = publicClients.get(`${venue}:${mode}:${kind}`)!
   if (Date.now() - entry.loadedAt < MARKETS_TTL_MS) return exchange
   if (!entry.loading) {
     entry.loading = exchange
@@ -152,10 +172,11 @@ export async function userClient(
   mode: Mode,
   creds: CexCredentials,
   region?: OkxRegion,
+  kind: CexMarkets = 'perps',
 ): Promise<Exchange> {
-  const exchange = construct(venue, mode, creds, region)
+  const exchange = construct(venue, mode, creds, region, kind)
   if (venue !== 'coinbase') {
-    const shared = await sharedMarkets(venue, mode)
+    const shared = await sharedMarkets(venue, mode, kind)
     exchange.setMarkets(shared.markets, shared.currencies)
   }
   return exchange

@@ -7,10 +7,13 @@ import {
   type SessionSignerKnownScope,
 } from '@polymarket/client'
 import { privateKey } from '@polymarket/client/viem'
+import { BETS, type Mode } from '@soba/core'
 import { formatCents } from '@soba/glass-format'
-import { formatQty, formatUsd } from '../../cards/numbers'
+import { privateKeyToAccount } from 'viem/accounts'
+import { exactCents, formatQty, formatShares, formatUsd } from '../../cards/numbers'
 import { env } from '../../env'
-import type { ActionResult, PredictionAction, PredictionPosition } from '../types'
+import { betMarketRefs } from '../../market/bets'
+import type { ActionResult, BetOrder, PredictionAction, PredictionPosition, VenueOrder } from '../types'
 
 /**
  * Trading Polymarket from the glasses with a session key: a trade-only signer
@@ -121,9 +124,10 @@ export async function executePolymarket(input: {
   try {
     const client = await sessionClient(input.connectionId, input.account, input.sessionKey)
     if (action.kind === 'sell') {
-      const shares = floorShares(
-        action.percent === 100 ? holding.shares : holding.shares * (action.percent / 100),
-      )
+      // The reviewed shares when there are some; else worked out from the holding now.
+      const shares =
+        action.shares ??
+        floorShares(action.percent === 100 ? holding.shares : holding.shares * (action.percent / 100))
       if (shares <= 0) return { ok: false, headline: 'Nothing to sell', detail: 'The holding is too small' }
       // The worst price that still fills the whole size right now: the order may not sell below it.
       const minPrice = await client.estimateMarketPrice({
@@ -182,19 +186,191 @@ export async function executePolymarket(input: {
       venueRef: response.orderId,
     }
   } catch (error) {
-    const name = (error as InsufficientLiquidityError | Error)?.name ?? ''
-    if (/InsufficientLiquidity/i.test(name)) {
-      return {
-        ok: false,
-        headline: 'Not enough on the other side',
-        detail: 'Too few orders to fill this now',
-      }
-    }
-    forgetSessionClient(input.connectionId)
+    return failed(error, input.connectionId)
+  }
+}
+
+function failed(error: unknown, connectionId: string): ActionResult {
+  const name = (error as InsufficientLiquidityError | Error)?.name ?? ''
+  if (/InsufficientLiquidity/i.test(name)) {
     return {
       ok: false,
-      headline: 'Couldn’t reach Polymarket',
-      detail: error instanceof Error ? error.message.slice(0, 80) : 'Try again in a moment',
+      headline: 'Not enough on the other side',
+      detail: 'Too few orders to fill this now',
     }
   }
+  forgetSessionClient(connectionId)
+  return {
+    ok: false,
+    headline: 'Couldn’t reach Polymarket',
+    detail: error instanceof Error ? error.message.slice(0, 80) : 'Try again in a moment',
+  }
+}
+
+/**
+ * A new bet on any open market. A market bet spends the dollars now, at no
+ * worse than the price the read-back showed (plus a small allowance); a limit
+ * bet rests at its price for exactly the reviewed shares until it fills or is
+ * cancelled.
+ */
+export async function placePolymarketBet(input: {
+  connectionId: string
+  account: string
+  sessionKey: string
+  order: BetOrder
+}): Promise<ActionResult> {
+  const { order } = input
+  const builderCode = env.POLYMARKET_BUILDER_CODE || undefined
+  try {
+    const client = await sessionClient(input.connectionId, input.account, input.sessionKey)
+    if (order.limitPrice !== undefined && order.shares !== undefined) {
+      const response = await client.placeLimitOrder({
+        assetId: order.tokenId,
+        price: order.limitPrice,
+        size: order.shares,
+        side: OrderSide.BUY,
+        builderCode,
+      })
+      if (!response.ok) return refusal(response.message)
+      const got = Number(response.takingAmount)
+      const at = exactCents(order.limitPrice)
+      const pays = `Pays ${formatUsd(order.shares)} if ${order.outcome}`
+      if (response.status === 'matched')
+        return {
+          ok: true,
+          headline: `Bet ${formatShares(got || order.shares)} ${order.outcome} at ${at}`,
+          detail: pays,
+          venueRef: response.orderId,
+        }
+      return {
+        ok: true,
+        headline:
+          got > 0
+            ? `${formatShares(got)} ${order.outcome} filled, the rest waits at ${at}`
+            : `Bet waiting: ${formatShares(order.shares)} ${order.outcome} at ${at}`,
+        detail:
+          response.status === 'delayed' ? 'Polymarket is still matching it' : `${pays} · Cancel any time`,
+        venueRef: response.orderId,
+      }
+    }
+
+    const maxPrice = await client.estimateMarketPrice({
+      assetId: order.tokenId,
+      side: OrderSide.BUY,
+      amount: order.usd,
+      orderType: OrderType.FAK,
+    })
+    if (order.worstPrice !== undefined) {
+      const allowance = Math.max(BETS.priceMoveMin, order.worstPrice * BETS.priceMoveShare)
+      if (maxPrice > order.worstPrice + allowance)
+        return {
+          ok: false,
+          headline: 'The price moved',
+          detail: `${exactCents(order.worstPrice)} → ${exactCents(maxPrice)} · Review it again`,
+        }
+    }
+    const response = await client.placeMarketOrder({
+      assetId: order.tokenId,
+      side: OrderSide.BUY,
+      amount: order.usd,
+      maxPrice,
+      orderType: OrderType.FAK,
+      builderCode,
+    })
+    if (!response.ok) return refusal(response.message)
+    const spent = Number(response.makingAmount)
+    const shares = Number(response.takingAmount)
+    return {
+      ok: true,
+      headline:
+        response.status === 'delayed'
+          ? `Betting $${order.usd} on ${order.outcome}…`
+          : `Bet ${formatShares(shares)} ${order.outcome} at ~${formatCents(shares ? spent / shares : maxPrice)}`,
+      detail:
+        response.status === 'delayed'
+          ? 'Polymarket is still matching it'
+          : `${formatUsd(spent)} spent · Pays ${formatUsd(shares)} if ${order.outcome}`,
+      venueRef: response.orderId,
+    }
+  } catch (error) {
+    return failed(error, input.connectionId)
+  }
+}
+
+/** Cancel a bet waiting at Polymarket (only ones this session key placed: the owner's need the owner). */
+export async function cancelPolymarketOrder(input: {
+  connectionId: string
+  account: string
+  sessionKey: string
+  order: VenueOrder
+}): Promise<ActionResult> {
+  const { order } = input
+  const what = `${order.symbol} at ${order.price === null ? '' : exactCents(order.price)}`.trim()
+  try {
+    const client = await sessionClient(input.connectionId, input.account, input.sessionKey)
+    const response = await client.cancelOrder({ orderId: order.orderId })
+    if ((response.canceled as string[]).includes(order.orderId))
+      return { ok: true, headline: `Cancelled: ${what}`, detail: order.bet?.question.slice(0, 80) }
+    const why = (response.notCanceled as Record<string, string>)[order.orderId]
+    return {
+      ok: false,
+      headline: 'Polymarket kept the order',
+      detail: (why ?? 'It may have filled').slice(0, 80),
+    }
+  } catch (error) {
+    return failed(error, input.connectionId)
+  }
+}
+
+/** Most open orders read per refresh: far more than anyone keeps waiting. */
+const ORDERS_READ_MAX = 100
+
+/**
+ * Every bet waiting on this Deposit Wallet, whoever placed it (Sōba's session
+ * key or the owner on Polymarket), named by its market's question.
+ */
+export async function listPolymarketOrders(input: {
+  connectionId: string
+  account: string
+  sessionKey: string
+  mode: Mode
+}): Promise<VenueOrder[]> {
+  const client = await sessionClient(input.connectionId, input.account, input.sessionKey)
+  const ours = privateKeyToAccount(input.sessionKey as `0x${string}`).address.toLowerCase()
+  type Row = Awaited<
+    ReturnType<ReturnType<SecureClient['listWalletOpenOrders']>['firstPage']>
+  >['items'][number]
+  const rows: Row[] = []
+  for await (const page of client.listWalletOpenOrders()) {
+    rows.push(...page.items)
+    if (rows.length >= ORDERS_READ_MAX) break
+  }
+  const names = await betMarketRefs(rows.map((r) => r.conditionId)).catch(
+    () => new Map<string, { question: string; slug: string | null }>(),
+  )
+  return rows.map((r): VenueOrder => {
+    const ref = names.get(r.conditionId)
+    return {
+      connectionId: input.connectionId,
+      venue: 'polymarket',
+      mode: input.mode,
+      orderId: r.id,
+      symbol: r.outcome,
+      instrument: r.assetId,
+      side: r.side.toUpperCase() === 'SELL' ? 'sell' : 'buy',
+      kind: 'limit',
+      price: Number(r.price),
+      triggerPrice: null,
+      size: Math.max(0, Number(r.originalSize) - Number(r.sizeMatched)),
+      reduceOnly: false,
+      placedAt: Date.parse(r.createdAt) || Date.now(),
+      bet: {
+        question: ref?.question ?? r.outcome,
+        outcome: r.outcome,
+        tokenId: r.assetId,
+        slug: ref?.slug ?? null,
+      },
+      cancellable: r.signerAddress.toLowerCase() === ours,
+    }
+  })
 }

@@ -26,7 +26,7 @@ const EnvSchema = z.object({
   COOKIE_DOMAIN: optional,
   /** The Sōba Telegram bot (@soba1_bot), from @BotFather. Calls, receipts and account linking. */
   TELEGRAM_BOT_TOKEN: optional,
-  /** Production: the bot gets updates by webhook at /api/telegram/webhook with this secret. Unset: long polling (development). */
+  /** Production: the bot gets updates by webhook at /api/telegram-webhook with this secret. Unset: long polling (development). */
   TELEGRAM_WEBHOOK_SECRET: optional,
   /** OpenAI reads Telegram trading calls into tickets, and spoken commands into questions, actions and alerts. */
   OPENAI_API_KEY: optional,
@@ -76,6 +76,8 @@ const EnvSchema = z.object({
   NANSEN_WEBHOOK_ORIGIN: optional,
   /** Optional free toncenter key: lifts TON reads from 1 to 10 a second. */
   TONCENTER_API_KEY: optional,
+  /** Uniswap API (developers.uniswap.org): builds EVM wallet swaps. Free; swaps are off without it. */
+  UNISWAP_API_KEY: optional,
   /**
    * Where TON wallets read Sōba's name and icon. Defaults to the website's own
    * /tonconnect-manifest.json; a phone can't reach localhost, so local tests
@@ -103,14 +105,29 @@ const EnvSchema = z.object({
 
 export type Env = z.infer<typeof EnvSchema>
 
-export const env: Env = EnvSchema.parse(process.env)
-
+const parsed = EnvSchema.safeParse(process.env)
+if (!parsed.success) {
+  const fields = [...new Set(parsed.error.issues.map((issue) => issue.path.join('.')))]
+  throw new Error(`Check the API environment settings: ${fields.join(', ')}`)
+}
+export const env: Env = parsed.data
 export const isProduction = env.NODE_ENV === 'production'
 
-if (isProduction && env.BETTER_AUTH_SECRET.startsWith('dev-only')) {
-  throw new Error('BETTER_AUTH_SECRET must be set in production')
-}
+if (isProduction) {
+  const missing = Object.keys(EnvSchema.shape).filter((key) => !process.env[key])
+  if (missing.length) console.warn(`[config] Unset environment settings: ${missing.join(', ')}`)
 
-if (isProduction && env.VAULT_MASTER_KEY === 'ZGV2LW9ubHktdmF1bHQta2V5LWRvLW5vdC11c2UtISE=') {
-  throw new Error('VAULT_MASTER_KEY must be set in production')
+  const required = ['DATABASE_URL', 'API_ORIGIN', 'WEB_ORIGIN', 'BETTER_AUTH_SECRET', 'VAULT_MASTER_KEY']
+  const invalid = new Set(required.filter((key) => !process.env[key]))
+  if (env.BETTER_AUTH_SECRET.startsWith('dev-only')) invalid.add('BETTER_AUTH_SECRET')
+  if (
+    env.VAULT_MASTER_KEY === 'ZGV2LW9ubHktdmF1bHQta2V5LWRvLW5vdC11c2UtISE=' ||
+    Buffer.from(env.VAULT_MASTER_KEY, 'base64').length !== 32
+  )
+    invalid.add('VAULT_MASTER_KEY')
+  if (env.TELEGRAM_BOT_TOKEN && !env.TELEGRAM_WEBHOOK_SECRET) invalid.add('TELEGRAM_WEBHOOK_SECRET')
+  if (env.TELEGRAM_WEBHOOK_SECRET && !/^[A-Za-z0-9_-]{1,256}$/.test(env.TELEGRAM_WEBHOOK_SECRET)) {
+    invalid.add('TELEGRAM_WEBHOOK_SECRET')
+  }
+  if (invalid.size) throw new Error(`Set production values for: ${[...invalid].join(', ')}`)
 }

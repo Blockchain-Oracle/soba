@@ -169,6 +169,58 @@ export async function tonSend(input: {
   return boc
 }
 
+/** One message of a TON transaction: base64 BoCs, as TON Connect takes them. */
+export interface TonMessage {
+  address: string
+  /** Nanotons, as a decimal string. */
+  amount: string
+  payload?: string
+  stateInit?: string
+}
+
+/** How many messages the connected wallet can sign in one transaction (v4 wallets: 4). */
+function maxMessagesOf(connector: TonConnect): number {
+  const features = connector.wallet?.device.features ?? []
+  for (const feature of features) {
+    if (typeof feature === 'object' && feature.name === 'SendTransaction') return feature.maxMessages
+  }
+  return 4
+}
+
+/**
+ * Ask the wallet to sign one transaction of several messages (a swap built by
+ * STON.fi): every message, in order, with its state init, or nothing. A wallet
+ * that can't carry them all is refused here rather than sent a partial swap.
+ */
+export async function tonSendMessages(input: {
+  connectionId: string
+  mode: Mode
+  messages: TonMessage[]
+}): Promise<string> {
+  const connector = connectorFor(input.connectionId)
+  if (!connector.connected) await connector.restoreConnection()
+  if (!connector.connected) throw new Error('The wallet isn’t connected any more. Reconnect it in Apps.')
+  if (input.messages.length === 0) throw new Error('Nothing to send')
+  if (input.messages.length > maxMessagesOf(connector))
+    throw new Error('This wallet can’t sign the whole swap at once')
+  const { boc } = await connector.sendTransaction(
+    {
+      validUntil: Math.floor(Date.now() / 1000) + TON_SEND_WINDOW_S,
+      network: input.mode === 'test' ? CHAIN.TESTNET : CHAIN.MAINNET,
+      messages: input.messages,
+    },
+    { signal: AbortSignal.timeout((TON_SEND_WINDOW_S + 30) * 1000) },
+  )
+  return boc
+}
+
+/** The connected wallet's own address (raw `0:<hex>`), or null when it isn't connected. */
+export async function tonWalletAddress(connectionId: string): Promise<string | null> {
+  const connector = connectorFor(connectionId)
+  if (!connector.connected) await connector.restoreConnection().catch(() => {})
+  return connector.wallet?.account.address ?? null
+}
+
 export async function tonDisconnect(connectionId: string): Promise<void> {
   const connector = connectorFor(connectionId)
   if (connector.connected) await connector.disconnect().catch(() => {})

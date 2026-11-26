@@ -16,4 +16,6 @@ export const DEMO_LIMITS = {
   socketsPerIp: 4,
   /** Everyone sees the same history; one read serves all visitors this long. */
   historyCacheMs: 60_000,
+  /** Questions to the demo's Ask Sōba, across every visitor, per hour (the reader costs money). */
+  askPerHour: 200,
 } as const

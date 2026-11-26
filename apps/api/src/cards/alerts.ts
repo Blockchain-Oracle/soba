@@ -1,40 +1,46 @@
-import { type Card, type CardAction, GLYPH, type Mode, VENUES, type WatchItem } from '@soba/core'
+import { type Card, type CardAction, GLYPH, type LensIcon, type Mode, type WatchItem } from '@soba/core'
 import { formatCents, signedCents } from '@soba/glass-format'
 import type { Trigger } from '../alerts/rules'
-import { formatQty, formatUsdPrice, signedPct, signedUsd } from './numbers'
+import { formatUsdPrice, signedPct } from './numbers'
 
 /**
- * Alerts as glasses cards: the one line that matters first, then the numbers
- * behind it. An alert sits over whatever the lens shows; tap opens its actions
- * (the position's own, and mute), double-tap dismisses it.
+ * Notices as lens frames (final spec, "Alert frames"): two lines of what and
+ * why, then Done first and one way to look closer (View position, or View
+ * activity). A notice never carries trade buttons: any money action goes
+ * through its holding's own review.
  */
 
 export const MUTE_ACTION = 'alerts.mute'
 export const UNMUTE_ACTION = 'alerts.unmute'
 
+/** Pause, as voice offers it (the lens menu doesn't: the phone page has the switch). */
 export function muteAction(): CardAction {
   return {
     id: MUTE_ACTION,
-    label: 'Mute alerts 15 min',
+    label: 'Pause alerts and requests for 15 min',
+    verb: 'apply',
     confirm: [
-      { text: 'Mute alerts for 15 minutes?', tone: 'bright' },
+      { text: 'Pause alerts and requests?', tone: 'bright' },
+      { text: 'For 15 minutes, on the lens', tone: 'normal' },
       { text: 'They still land in Activity', tone: 'dim' },
     ],
   }
 }
 
+/** Home's first row while paused: "Alerts paused · resume". */
 export function unmuteAction(): CardAction {
   return {
     id: UNMUTE_ACTION,
-    label: 'Unmute alerts',
+    label: 'Alerts paused · resume',
+    verb: 'resume',
     confirm: [
-      { text: 'Turn alerts back on?', tone: 'bright' },
-      { text: 'They show on the lens again', tone: 'dim' },
+      { text: 'Resume alerts and requests?', tone: 'bright' },
+      { text: 'Show new notices and trade requests', tone: 'normal' },
     ],
   }
 }
 
-/** "14:47", for "muted till 14:47", in the wearer's time zone (the server's if unknown or invalid). */
+/** "14:47", for "paused till 14:47", in the wearer's time zone (the server's if unknown or invalid). */
 export function clockTime(at: number, timeZone?: string): string {
   const options: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' }
   try {
@@ -44,12 +50,19 @@ export function clockTime(at: number, timeZone?: string): string {
   }
 }
 
-/** What an alert says: on the lens, on the website (a toast) and in Activity (`summary`). */
+/** What a notice says: on the lens, on the website (a toast) and in Activity (`summary`). */
 export interface AlertText {
+  /** The frame's header: "Risk", "Price alert", "Fill", or a shortcut's name. */
   title: string
   lines: string[]
   summary: string
   mode?: Mode
+  /** Notices with the same key replace each other on the website (a burst of fills shows as one). */
+  replaces?: string
+  /** The lens's icon beside the first two lines. */
+  icon?: LensIcon
+  /** The holding it's about, still open: the frame offers View position. */
+  opens?: string
 }
 
 /** A line someone typed, as typed (59,928.4), not rounded like a live price. */
@@ -58,49 +71,56 @@ const exact = (value: number) => value.toLocaleString('en-US', { maximumFraction
 const sideOf = (p: { symbol: string; side: string; leverage: number }) =>
   `${p.symbol} ${p.side} ${Math.round(p.leverage)}x`
 
-export function describeTrigger(trigger: Trigger, items: Map<string, WatchItem>): AlertText {
+export function describeTrigger(
+  trigger: Trigger,
+  items: Map<string, WatchItem>,
+  /** The configured thresholds, so a risk notice says which rule it crossed. */
+  rules: { liqWithinPct?: number; movePct?: number } = {},
+): AlertText {
   switch (trigger.kind) {
     case 'liquidation': {
       const p = trigger.position
       const distance = trigger.distancePct
       return {
-        title: VENUES[p.venue].name,
+        title: 'Risk',
         mode: p.mode,
         lines: [
-          `${sideOf(p)} liq ${distance.toFixed(0)}% away`,
-          `mark ${formatUsdPrice(p.markPrice)}${
-            p.liquidationPrice !== null ? ` ${GLYPH.dot} liq ${formatUsdPrice(p.liquidationPrice)}` : ''
-          }`,
-          `${signedUsd(p.unrealizedPnlUsd)} open`,
+          `${p.symbol} ${p.side} ${GLYPH.dot} liq ${distance.toFixed(1)}% away`,
+          rules.liqWithinPct !== undefined
+            ? `Rule: liq below ${rules.liqWithinPct}%`
+            : `Mark ${formatUsdPrice(p.markPrice)}`,
         ],
         summary: `${sideOf(p)} is ${distance.toFixed(1)}% from liquidation`,
+        icon: 'warning',
       }
     }
     case 'move': {
       const p = trigger.position
       const now = p.returnOnMargin * 100
       return {
-        title: VENUES[p.venue].name,
+        title: 'Risk',
         mode: p.mode,
         lines: [
-          `${sideOf(p)} ${signedPct(trigger.change, 0)} on margin`,
-          `${signedUsd(p.unrealizedPnlUsd)} open ${GLYPH.dot} now ${signedPct(now)}`,
-          `mark ${formatUsdPrice(p.markPrice)}`,
+          `${p.symbol} ${p.side} ${GLYPH.dot} ${signedPct(now)} on margin`,
+          rules.movePct !== undefined
+            ? `Rule: moves ${rules.movePct}% on margin`
+            : `Moved ${signedPct(trigger.change, 0)} on margin`,
         ],
         summary: `${sideOf(p)} moved ${signedPct(trigger.change, 0)} on margin (now ${signedPct(now)})`,
+        icon: trigger.change >= 0 ? 'up' : 'down',
       }
     }
     case 'odds': {
       const bet = trigger.prediction
       return {
-        title: VENUES[bet.venue].name,
+        title: 'Price alert',
         mode: bet.mode,
         lines: [
-          `${bet.outcome} ${formatCents(bet.price)}  ${signedCents(trigger.change)}`,
+          `${bet.outcome} ${formatCents(bet.price)} ${GLYPH.dot} moved ${signedCents(trigger.change)}`,
           bet.title,
-          `${signedUsd(bet.pnlUsd)} on ${formatQty(bet.shares)} shares`,
         ],
         summary: `${bet.outcome} on “${bet.title}” moved ${signedCents(trigger.change)} to ${formatCents(bet.price)}`,
+        icon: trigger.change >= 0 ? 'up' : 'down',
       }
     }
     case 'price': {
@@ -109,41 +129,48 @@ export function describeTrigger(trigger: Trigger, items: Map<string, WatchItem>)
       if (!item || item.kind === 'coin') {
         const symbol = item?.kind === 'coin' ? item.symbol : 'Price'
         return {
-          title: 'Watchlist',
+          title: 'Price alert',
           lines: [
             `${symbol} ${verb} ${exact(trigger.alert.value)}`,
-            `now ${formatUsdPrice(trigger.price)}`,
-            'One-time alert: set it again on the website',
+            `Now ${formatUsdPrice(trigger.price)} ${GLYPH.dot} one-time alert`,
           ],
           summary: `${symbol} ${verb} $${exact(trigger.alert.value)} (now $${formatUsdPrice(trigger.price)})`,
+          icon: 'bell',
         }
       }
       return {
-        title: 'Polymarket',
+        title: 'Price alert',
         lines: [
-          `${item.outcome} ${verb} ${formatCents(trigger.alert.value)}`,
+          `${item.outcome} ${verb} ${formatCents(trigger.alert.value)} ${GLYPH.dot} now ${formatCents(trigger.price)}`,
           item.title,
-          `now ${formatCents(trigger.price)}`,
         ],
         summary: `${item.outcome} on “${item.title}” ${verb} ${formatCents(trigger.alert.value)} (now ${formatCents(trigger.price)})`,
+        icon: 'bell',
       }
     }
   }
 }
 
-export function alertCard(text: AlertText, actions: CardAction[], now = Date.now()): Card {
-  const last = text.lines.length - 1
+/**
+ * A notice frame. Its id says what kind it is to the lens: `fill:` ids batch
+ * together and wait for an idle moment; others show on the next passive screen.
+ */
+export function alertCard(
+  text: AlertText,
+  opts: { id?: string; subject?: string; fill?: Card['fill'] } = {},
+  now = Date.now(),
+): Card {
   return {
-    id: `alert-${now}`,
+    id: opts.id ?? `alert-${now}`,
     kind: 'alert',
     title: text.title,
     mode: text.mode,
-    // No age on the header: an alert is a moment, not a feed that can go stale.
-    body: text.lines.slice(0, 4).map((line, i) => ({
-      text: line,
-      tone: i === 0 ? 'bright' : i === last && last > 1 ? 'dim' : 'normal',
-    })),
-    hint: actions.length > 1 ? 'tap for actions · double-tap dismiss' : 'tap to mute · double-tap dismiss',
-    actions,
+    asOf: now,
+    body: text.lines.slice(0, 2).map((line, i) => ({ text: line, tone: i === 0 ? 'bright' : 'normal' })),
+    actions: [],
+    ...(text.icon ? { icon: text.icon } : {}),
+    ...(text.opens ? { opens: text.opens } : {}),
+    ...(opts.subject ? { subject: opts.subject } : {}),
+    ...(opts.fill ? { fill: opts.fill } : {}),
   }
 }

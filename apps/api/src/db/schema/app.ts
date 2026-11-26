@@ -111,6 +111,8 @@ export const userSettings = pgTable('user_settings', {
   glasses: jsonb('glasses').$type<Record<string, unknown>>().notNull().default({}),
   /** Alerts stay off the lens until then (they still land in Activity). */
   alertsMutedUntil: timestamp('alerts_muted_until'),
+  /** When the starter shortcuts were made from the alert settings (once per user). */
+  shortcutsSeededAt: timestamp('shortcuts_seeded_at'),
   updatedAt: timestamp('updated_at')
     .notNull()
     .defaultNow()
@@ -251,6 +253,34 @@ export const priceAlert = pgTable(
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (t) => [index('price_alert_item_idx').on(t.watchItemId)],
+)
+
+/**
+ * A shortcut (plan §R5.5): When ⟨condition⟩ → Do ⟨action⟩, watched on the
+ * server with nothing open. `rule` is `{ when, do, repeat, cooldownMin }`
+ * (`ShortcutRule` in @soba/core, checked on every read and write). Its history
+ * is Activity rows of kind `shortcut`.
+ */
+export const shortcut = pgTable(
+  'shortcut',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    rule: jsonb('rule').$type<Record<string, unknown>>().notNull(),
+    on: boolean('on').notNull().default(true),
+    /** starter · template · website · voice · phone */
+    source: text('source').notNull(),
+    firedAt: timestamp('fired_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at')
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index('shortcut_user_idx').on(t.userId)],
 )
 
 /**

@@ -57,6 +57,20 @@
       "when": 1795599211868,
       "tag": "0007_drop_ibkr",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795644674110,
+      "tag": "0008_shortcuts",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795680892444,
+      "tag": "0009_sandbox_guests",
+      "breakpoints": true
     }
   ]
 }

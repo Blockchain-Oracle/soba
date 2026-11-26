@@ -15,9 +15,11 @@ import {
 import { receiveCall } from '../calls/service'
 import { refreshStatus } from '../calls/status'
 import { env } from '../env'
+import { liveFor } from '../live/user-live'
 import { html, send, setBotUsername } from './api'
 import { syncBotProfile } from './profile'
 import { consumeLinkCode, linkForTelegramUser, linkForUser, linkTelegram, updateLink } from './repo'
+import { SHORTCUT_CALLBACK } from './shortcuts'
 
 /**
  * @soba1_bot: links a Telegram account to Sōba, and turns calls into glasses
@@ -29,6 +31,16 @@ import { consumeLinkCode, linkForTelegramUser, linkForUser, linkTelegram, update
 
 /** Telegram photos are JPEGs; skip anything bigger than this. */
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024
+
+export const TELEGRAM_WEBHOOK_PATH = '/api/telegram-webhook'
+const ALLOWED_UPDATES = [
+  'message',
+  'callback_query',
+  'channel_post',
+  'edited_channel_post',
+  'my_chat_member',
+  'guest_message',
+] as const
 
 const WEBSITE = () => env.WEB_ORIGIN.replace(/\/$/, '')
 
@@ -232,6 +244,30 @@ function build(b: Bot): Bot {
     await ctx.answerCallbackQuery({ text: settled ? 'Ignored' : 'It already moved on' })
   })
 
+  // A shortcut's proposal while the glasses are off. Do it runs the same proposal the lens would,
+  // re-planned and checked at confirm (cap, pause, the position read again); Skip drops it. Only
+  // the linked user's own engine holds their proposals, so another account's button finds nothing.
+  b.callbackQuery(SHORTCUT_CALLBACK, async (ctx) => {
+    const link = await linkForTelegramUser(String(ctx.from.id))
+    if (!link) {
+      await ctx.answerCallbackQuery({ text: 'Link Telegram on the Sōba website first.' })
+      return
+    }
+    const verb = ctx.match[1]
+    const id = ctx.match[2] ?? ''
+    const live = liveFor(link.userId)
+    if (verb === 'skip') {
+      const skipped = await live.skipShortcut(id, 'telegram')
+      await ctx.answerCallbackQuery({ text: skipped ? 'Skipped: nothing was sent' : 'It already ended' })
+      return
+    }
+    // Answer at once (Telegram waits ~15 s); the message itself is edited with how it ended.
+    await ctx.answerCallbackQuery({ text: 'Sending…' })
+    const { result } = await live.confirmShortcut(id, 'telegram')
+    if (!result.ok && result.headline === 'That one expired')
+      await ctx.reply('That shortcut expired before the tap: nothing was sent.')
+  })
+
   // Private chat: forwarded calls, pasted text, screenshots.
   b.on('message', async (ctx) => {
     const msg = ctx.message
@@ -407,7 +443,20 @@ function build(b: Bot): Bot {
 export async function startTelegramBot(): Promise<void> {
   const b = getBot()
   if (!b) return
+  if (env.NODE_ENV === 'production' && !env.TELEGRAM_WEBHOOK_SECRET) return
+  // grammY removes an existing webhook on start(). A local dev server using
+  // the same bot must leave the public deployment in charge of delivery.
+  if (!env.TELEGRAM_WEBHOOK_SECRET && (await b.api.getWebhookInfo()).url) {
+    console.info('[telegram] webhook is active; local polling is off')
+    return
+  }
   await b.init()
+  if (env.TELEGRAM_WEBHOOK_SECRET) {
+    await b.api.setWebhook(new URL(TELEGRAM_WEBHOOK_PATH, env.API_ORIGIN).href, {
+      secret_token: env.TELEGRAM_WEBHOOK_SECRET,
+      allowed_updates: [...ALLOWED_UPDATES],
+    })
+  }
   setBotUsername(b.botInfo.username)
   void syncBotProfile(b.api, b.botInfo)
     .then((changed) => {
@@ -417,8 +466,8 @@ export async function startTelegramBot(): Promise<void> {
       console.warn(`[telegram] couldn’t update the bot’s settings: ${String(error).slice(0, 160)}`),
     )
   if (env.TELEGRAM_WEBHOOK_SECRET) return
-  void b.start({
-    allowed_updates: ['message', 'callback_query', 'channel_post', 'my_chat_member', 'guest_message'],
+  await b.start({
+    allowed_updates: ALLOWED_UPDATES,
     onStart: (info) => console.log(`[telegram] @${info.username} is listening (long polling)`),
   })
 }

@@ -47,6 +47,7 @@ telegramRoutes.get('/', async (c) => {
 
 /** A one-time deep link that opens the bot and links this account. */
 telegramRoutes.post('/link', async (c) => {
+  if (c.get('guest')) return c.json({ error: 'Sign up to get alerts in Telegram.' }, 403)
   const bot = botUsername()
   if (!bot) return c.json({ error: 'The Telegram bot isn’t running on this server.' }, 503)
   const code = await createLinkCode(c.get('userId'))

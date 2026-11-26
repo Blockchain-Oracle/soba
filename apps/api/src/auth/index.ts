@@ -3,12 +3,14 @@ import { PAIRING } from '@soba/core'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
-import { bearer, deviceAuthorization, emailOTP, genericOAuth, siwe } from 'better-auth/plugins'
+import { anonymous, bearer, deviceAuthorization, emailOTP, genericOAuth, siwe } from 'better-auth/plugins'
 import { db } from '../db/client'
 import * as schema from '../db/schema'
 import { DEMO_EMAIL, isDemoUser } from '../demo/constants'
 import { env, isProduction } from '../env'
 import { sendSignInCode } from '../mail'
+import { guestRefused } from '../sandbox/limits'
+import { moveGuestShortcuts } from '../shortcuts/repo'
 import { telegramProvider } from './telegram'
 import { SIWE_DOMAIN, siweNonce, verifyWalletMessage, walletDisplayName } from './wallet'
 
@@ -36,6 +38,12 @@ export const auth = betterAuth({
   hooks: {
     // The public demo's owner is a system user: no code is ever sent or accepted for it.
     before: createAuthMiddleware(async (ctx) => {
+      // Sandbox guests: a few per visitor an hour, and a cap on everyone at once.
+      if (ctx.path === '/sign-in/anonymous') {
+        const forwarded = ctx.headers?.get('x-forwarded-for')?.split(',')[0]?.trim()
+        const refused = await guestRefused(forwarded || 'local')
+        if (refused) throw new APIError('TOO_MANY_REQUESTS', { message: refused })
+      }
       const email = (ctx.body as { email?: unknown } | undefined)?.email
       if (typeof email === 'string' && email.trim().toLowerCase() === DEMO_EMAIL) {
         throw new APIError('FORBIDDEN', { message: 'That account is the public demo. Use your own email.' })
@@ -103,6 +111,18 @@ export const auth = betterAuth({
     }),
     // The glasses keep a session token and send it as a Bearer token.
     bearer(),
+    // Sandbox guests (/sandbox): a real user with no sign-up, deleted after an hour (sandbox/cleanup).
+    // Signing up from the sandbox keeps the shortcuts they made; the guest itself is then deleted.
+    anonymous({
+      emailDomainName: 'guest.soba.invalid',
+      generateName: () => 'Guest',
+      onLinkAccount: async ({ anonymousUser, newUser }) => {
+        await moveGuestShortcuts(anonymousUser.user.id, newUser.user.id)
+        // The guest is deleted next (by the plugin): stop its engine. Loaded late: the engine imports a lot.
+        const { dropLive } = await import('../live/user-live')
+        dropLive(anonymousUser.user.id)
+      },
+    }),
   ],
 })
 

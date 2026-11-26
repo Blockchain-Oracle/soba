@@ -1,4 +1,12 @@
-import { ALERTS, type Card, type CardLine, GLYPH, type WatchItem, type WatchQuote } from '@soba/core'
+import {
+  ALERTS,
+  type Card,
+  type CardAction,
+  type CardLine,
+  GLYPH,
+  type WatchItem,
+  type WatchQuote,
+} from '@soba/core'
 import { formatCents, signedCents } from '@soba/glass-format'
 import { formatUsdPrice, signedPct } from './numbers'
 import { endsLabel } from './predictions'
@@ -27,7 +35,18 @@ function armed(item: WatchItem): string | null {
   return `alert ${next.direction} ${value}`
 }
 
-export function watchCards(items: WatchItem[], quotes: Map<string, WatchQuote>, now = Date.now()): Card[] {
+/** Coins on one watchlist card that get Long and Short (a card holds 8 actions). */
+const TRADED_COINS_PER_CARD = 4
+
+export function watchCards(
+  items: WatchItem[],
+  quotes: Map<string, WatchQuote>,
+  now = Date.now(),
+  /** Long and Short for a coin at this price, when an app here can open trades. */
+  openActions: (symbol: string, price: number) => CardAction[] = () => [],
+  /** Bet Yes / Bet No on a watched market, when a Polymarket account here can bet. */
+  betActions: (item: Extract<WatchItem, { kind: 'market' }>) => CardAction[] = () => [],
+): Card[] {
   const cards: Card[] = []
   const coins = items.filter((i): i is Extract<WatchItem, { kind: 'coin' }> => i.kind === 'coin')
   const perCard = ALERTS.coinsPerLine * ALERTS.linesPerCard
@@ -38,13 +57,17 @@ export function watchCards(items: WatchItem[], quotes: Map<string, WatchQuote>, 
       const pair = chunk.slice(i, i + ALERTS.coinsPerLine).map((c) => coinText(c.symbol, quotes.get(c.id)))
       lines.push({ text: pair.join('   '), tone: i === 0 ? 'bright' : 'normal' })
     }
+    const actions = chunk.slice(0, TRADED_COINS_PER_CARD).flatMap((c) => {
+      const price = quotes.get(c.id)?.price
+      return price ? openActions(c.symbol, price) : []
+    })
     cards.push({
       id: `watch:coins:${start / perCard}`,
       kind: 'watch',
       title: 'Watchlist',
       asOf: now,
       body: lines,
-      actions: [],
+      actions: actions.slice(0, 8),
     })
   }
 
@@ -70,7 +93,7 @@ export function watchCards(items: WatchItem[], quotes: Map<string, WatchQuote>, 
         { text: item.title, tone: 'normal' },
         ...(foot ? [{ text: foot, tone: 'dim' as const }] : []),
       ],
-      actions: [],
+      actions: quote?.closed === true ? [] : betActions(item),
     })
   }
   return cards

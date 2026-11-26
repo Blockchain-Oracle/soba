@@ -96,5 +96,6 @@ me.post('/wallets', async (c) => {
       accountId: `${address}:${parsed.chainId}`,
     })
   }
-  return c.json({ ok: true, address })
+  // Already this account's: nothing to add (the page says so rather than doing nothing).
+  return c.json({ ok: true, address, already: existing.length > 0 })
 })

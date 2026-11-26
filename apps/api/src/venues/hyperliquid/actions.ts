@@ -1,10 +1,12 @@
 import { HyperliquidError } from '@nktkas/hyperliquid'
 import { formatPrice, formatSize } from '@nktkas/hyperliquid/utils'
 import { type Mode, PRESETS } from '@soba/core'
+import { sameQty } from '@soba/glass-format'
 import { formatQty, formatUsdPrice } from '../../cards/numbers'
-import type { ActionResult, Position, VenueAction } from '../types'
+import type { ActionResult, Position, VenueAction, VenueOrder } from '../types'
 import { agentExchange, converter, info } from './clients'
-import type { StopOrder } from './normalize'
+import { plain } from './open'
+import { fetchOpenOrders, twapIdOf } from './orders'
 
 /**
  * Hyperliquid actions, signed with the user's approved agent key. The agent
@@ -13,11 +15,45 @@ import type { StopOrder } from './normalize'
  * docs recommend; prices and sizes go through the SDK's tick/lot formatters.
  */
 
-export async function fetchStops(mode: Mode, user: string): Promise<StopOrder[]> {
-  const orders = await info[mode].frontendOpenOrders({ user: user as `0x${string}` })
-  return orders
-    .filter((o) => o.isTrigger && o.reduceOnly && o.orderType.startsWith('Stop'))
-    .map((o) => ({ coin: o.coin, triggerPx: Number(o.triggerPx), oid: o.oid }))
+/** Hyperliquid's refusal in the same plain words as opening ("Approval expired: approve on the website"). */
+function failure(error: unknown): ActionResult {
+  const message = error instanceof HyperliquidError ? error.message : String(error)
+  return { ok: false, outcome: 'rejected', headline: 'Order rejected', detail: plain(message).slice(0, 80) }
+}
+
+/** Cancel one waiting order: a limit, a stop, a target, or a running TWAP. */
+export async function cancelHyperliquid(input: {
+  mode: Mode
+  agentKey: `0x${string}`
+  order: VenueOrder
+}): Promise<ActionResult> {
+  const { mode, order } = input
+  const conv = await converter(mode, order.instrument)
+  const asset = conv.getAssetId(order.instrument)
+  if (asset === undefined) return { ok: false, headline: `${order.symbol} isn't tradable right now` }
+  const exchange = agentExchange(mode, input.agentKey)
+  const what =
+    order.kind === 'twap'
+      ? 'TWAP'
+      : order.kind === 'stop'
+        ? 'Stop'
+        : order.kind === 'target'
+          ? 'Target'
+          : `Limit ${order.side}`
+  try {
+    const twapId = twapIdOf(order.orderId)
+    if (twapId !== null) await exchange.twapCancel({ a: asset, t: twapId })
+    else await exchange.cancel({ cancels: [{ a: asset, o: Number(order.orderId) }] })
+    const at = order.triggerPrice ?? order.price
+    return {
+      ok: true,
+      headline: `${what} cancelled`,
+      detail: `${formatQty(order.size)} ${order.symbol}${at ? ` at ${formatUsdPrice(at)}` : ''}`,
+      venueRef: order.orderId,
+    }
+  } catch (error) {
+    return failure(error)
+  }
 }
 
 export async function executeHyperliquid(input: {
@@ -36,20 +72,22 @@ export async function executeHyperliquid(input: {
   }
   const exchange = agentExchange(mode, input.agentKey)
   const closingIsBuy = position.side === 'short'
+  const worst = (px: number) =>
+    formatPrice(px * (closingIsBuy ? 1 + PRESETS.marketSlippage : 1 - PRESETS.marketSlippage), szDecimals)
 
   try {
     switch (action.kind) {
       case 'close': {
         const fraction = action.percent / 100
-        const buffer = closingIsBuy ? 1 + PRESETS.marketSlippage : 1 - PRESETS.marketSlippage
-        // A reduce-only order with size "0" closes the whole position (SDK docs).
-        const size = fraction >= 1 ? '0' : formatSize(position.size * fraction, szDecimals)
+        // A reduce-only order with size "0" closes the whole position (SDK docs); a part closes
+        // exactly the reviewed size when there is one.
+        const size = fraction >= 1 ? '0' : formatSize(action.size ?? position.size * fraction, szDecimals)
         const res = await exchange.order({
           orders: [
             {
               a: asset,
               b: closingIsBuy,
-              p: formatPrice(position.markPrice * buffer, szDecimals),
+              p: worst(position.markPrice),
               s: size,
               r: true,
               t: { limit: { tif: 'Ioc' } },
@@ -60,14 +98,25 @@ export async function executeHyperliquid(input: {
         const status = res.response.data.statuses[0]
         if (typeof status === 'object' && 'filled' in status) {
           const filled = Number(status.filled.totalSz)
+          // An immediate-or-cancel order can fill only part of what was asked: say so.
+          const asked = fraction >= 1 ? position.size : Number(size)
           return {
             ok: true,
             headline: `Closed ${formatQty(filled)} ${position.symbol}`,
             detail: `at ${formatUsdPrice(Number(status.filled.avgPx))}`,
             venueRef: String(status.filled.oid),
+            filled,
+            avgPrice: Number(status.filled.avgPx),
+            // Anything short of the asked size, at the venue's precision, is a partial fill.
+            ...(filled < asked && !sameQty(filled, asked) ? { outcome: 'partial' as const } : {}),
           }
         }
-        return { ok: false, headline: 'Not filled', detail: 'No liquidity at that price. Nothing changed.' }
+        return {
+          ok: false,
+          outcome: 'rejected',
+          headline: 'Order rejected',
+          detail: 'No fill at that price. Nothing changed.',
+        }
       }
 
       case 'margin': {
@@ -83,22 +132,29 @@ export async function executeHyperliquid(input: {
         return { ok: true, headline: `${verb} $${Math.abs(action.deltaUsd)} margin`, detail: position.symbol }
       }
 
-      case 'stop': {
+      case 'stop':
+      case 'target': {
+        // A stop sits against the position, a target in its favour; both close the whole position.
         const away = action.distancePct / 100
-        const trigger =
-          position.side === 'long' ? position.markPrice * (1 - away) : position.markPrice * (1 + away)
-        const limit = closingIsBuy
-          ? trigger * (1 + PRESETS.marketSlippage)
-          : trigger * (1 - PRESETS.marketSlippage)
+        const against = action.kind === 'stop'
+        const below = (position.side === 'long') === against
+        // The reviewed trigger when there is one; else worked out from the mark now.
+        const trigger = action.price ?? position.markPrice * (below ? 1 - away : 1 + away)
         const res = await exchange.order({
           orders: [
             {
               a: asset,
               b: closingIsBuy,
-              p: formatPrice(limit, szDecimals),
-              s: formatSize(position.size, szDecimals),
+              p: worst(trigger),
+              s: formatSize(action.size ?? position.size, szDecimals),
               r: true,
-              t: { trigger: { isMarket: true, triggerPx: formatPrice(trigger, szDecimals), tpsl: 'sl' } },
+              t: {
+                trigger: {
+                  isMarket: true,
+                  triggerPx: formatPrice(trigger, szDecimals),
+                  tpsl: against ? 'sl' : 'tp',
+                },
+              },
             },
           ],
           grouping: 'positionTpsl',
@@ -106,22 +162,47 @@ export async function executeHyperliquid(input: {
         const status = res.response.data.statuses[0]
         return {
           ok: true,
-          headline: `Stop set at ${formatUsdPrice(trigger)}`,
+          headline: `${against ? 'Stop' : 'Target'} set at ${formatUsdPrice(trigger)}`,
           detail: position.symbol,
           venueRef:
             typeof status === 'object' && 'resting' in status ? String(status.resting.oid) : undefined,
         }
       }
 
-      case 'clearStop': {
-        const stops = (await fetchStops(mode, input.user)).filter((s) => s.coin === position.instrument)
-        if (stops.length === 0) return { ok: true, headline: 'No stop to clear', detail: position.symbol }
-        await exchange.cancel({ cancels: stops.map((s) => ({ a: asset, o: s.oid })) })
-        return { ok: true, headline: 'Stop cleared', detail: position.symbol }
+      case 'clearStop':
+      case 'clearTarget': {
+        const open = await fetchOpenOrders(mode, input.user, position.connectionId)
+        const isStop = action.kind === 'clearStop'
+        const all = (isStop ? open.stops : open.targets).filter((o) => o.coin === position.instrument)
+        // Only the reviewed one (by its trigger), never whatever else sits there now.
+        const mine =
+          action.price === undefined
+            ? all
+            : all.filter((o) => Math.abs(o.triggerPx - action.price!) <= Math.abs(action.price!) * 1e-6)
+        const name = isStop ? 'stop' : 'target'
+        if (action.price !== undefined && mine.length === 0 && all.length > 0)
+          return { ok: false, headline: 'Not sent', detail: `That ${name} changed: review it again` }
+        if (mine.length === 0) return { ok: true, headline: `No ${name} to clear`, detail: position.symbol }
+        await exchange.cancel({ cancels: mine.map((o) => ({ a: asset, o: o.oid })) })
+        return { ok: true, headline: `${isStop ? 'Stop' : 'Target'} cleared`, detail: position.symbol }
+      }
+
+      case 'leverage': {
+        // Raising leverage on an open position is allowed (margining docs); the coin's cap still holds.
+        const meta = await info[mode].meta()
+        const max = meta.universe.find((u) => u.name === position.instrument)?.maxLeverage ?? action.leverage
+        const leverage = Math.min(action.leverage, max)
+        await exchange.updateLeverage({ asset, isCross: position.marginMode === 'cross', leverage })
+        return {
+          ok: true,
+          headline: `Leverage ${Math.round(position.leverage)}x to ${leverage}x`,
+          detail: `${position.symbol} ${position.side} · ${position.marginMode}${
+            leverage < action.leverage ? ` · ${max}x is the most` : ''
+          }`,
+        }
       }
     }
   } catch (error) {
-    const message = error instanceof HyperliquidError ? error.message : String(error)
-    return { ok: false, headline: 'Hyperliquid said no', detail: message.slice(0, 80) }
+    return failure(error)
   }
 }

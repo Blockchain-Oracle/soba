@@ -58,7 +58,7 @@ export function wcClient(): Promise<Client> {
       name: 'Sōba',
       description: 'Your trading session on Even G2 glasses. Every send is approved in your wallet.',
       url: env.WEB_ORIGIN,
-      icons: [`${env.WEB_ORIGIN}/icon.svg`],
+      icons: [new URL('/apple-icon', env.WEB_ORIGIN).href],
     },
     storage: new SealedStorage(),
     logger: 'error',
@@ -148,6 +148,50 @@ export async function wcSend(send: EvmSend): Promise<`0x${string}`> {
     topic: send.topic,
     chainId: caip(chain),
     request: { method: 'eth_sendTransaction', params: [buildEvmTx(send, chain)] },
+    expiry: WC_REQUEST_EXPIRY_S,
+  })
+  if (!/^0x[0-9a-fA-F]{64}$/.test(hash)) throw new Error('The wallet didn’t return a transaction')
+  return hash as `0x${string}`
+}
+
+/** A transaction built elsewhere (a swap router's calldata, an approval), passed through as is. */
+export interface EvmTx {
+  from: `0x${string}`
+  to: `0x${string}`
+  data: `0x${string}`
+  /** Wei, as a bigint. */
+  value: bigint
+  /** A gas limit the builder suggested; the wallet estimates its own when absent. */
+  gas?: bigint
+}
+
+/**
+ * Ask the wallet to sign and send a prepared transaction on one chain;
+ * resolves with its hash once the person approves. Callers check `to`
+ * against their allow-list before this.
+ */
+export async function wcSendTx(input: {
+  topic: string
+  chain: WalletChain
+  tx: EvmTx
+}): Promise<`0x${string}`> {
+  const c = await wcClient()
+  const { tx } = input
+  const hash = await c.request<string>({
+    topic: input.topic,
+    chainId: caip(input.chain),
+    request: {
+      method: 'eth_sendTransaction',
+      params: [
+        {
+          from: tx.from,
+          to: tx.to,
+          data: tx.data,
+          value: toHex(tx.value),
+          ...(tx.gas ? { gas: toHex(tx.gas) } : {}),
+        },
+      ],
+    },
     expiry: WC_REQUEST_EXPIRY_S,
   })
   if (!/^0x[0-9a-fA-F]{64}$/.test(hash)) throw new Error('The wallet didn’t return a transaction')

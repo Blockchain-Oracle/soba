@@ -79,7 +79,7 @@ walletConnections.post('/gram/start', async (c) => {
   const body = z
     .object({ mode: ModeSchema, app: z.enum(TON_WALLET_APPS).default('gramwallet') })
     .safeParse(await c.req.json().catch(() => ({})))
-  if (!body.success) return c.json({ error: 'Pick Live or Practice and a wallet.' }, 400)
+  if (!body.success) return c.json({ error: 'Pick Mainnet or Testnet and a wallet.' }, 400)
   const { mode, app } = body.data
   await dropStalePending(userId)
   const row = await createConnection({
@@ -114,7 +114,7 @@ walletConnections.post('/gram/start', async (c) => {
         mode,
         kind: 'connect',
         status: 'done',
-        summary: `Connected ${VENUES.gram.name} ${mode === 'test' ? 'Practice' : 'Live'}`,
+        summary: `Connected ${VENUES.gram.name} ${mode === 'test' ? 'Testnet' : 'Mainnet'}`,
       })
       await afterConnect(userId, mode)
     })
@@ -140,7 +140,7 @@ walletConnections.post('/trust/start', async (c) => {
   if (!walletConnectEnabled())
     return c.json({ error: 'Trust Wallet can’t be connected on this server yet.' }, 503)
   const body = z.object({ mode: ModeSchema }).safeParse(await c.req.json().catch(() => ({})))
-  if (!body.success) return c.json({ error: 'Pick Live or Practice.' }, 400)
+  if (!body.success) return c.json({ error: 'Pick Mainnet or Testnet.' }, 400)
   const { mode } = body.data
   await dropStalePending(userId)
   const row = await createConnection({
@@ -190,7 +190,7 @@ walletConnections.post('/trust/start', async (c) => {
         mode,
         kind: 'connect',
         status: 'done',
-        summary: `Connected ${VENUES.trust.name} ${mode === 'test' ? 'Practice' : 'Live'}`,
+        summary: `Connected ${VENUES.trust.name} ${mode === 'test' ? 'Testnet' : 'Mainnet'}`,
       })
       // Live wallets: Nansen tells Sōba when money moves in or out.
       const connected = await getConnection(userId, row.id)

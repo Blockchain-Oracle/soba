@@ -60,23 +60,28 @@ describe('prediction action ids', () => {
 })
 
 describe('prediction card', () => {
-  it('leads with the outcome and its odds, then the market, then the money', () => {
+  it("keeps the whole question first, then the outcome, its price and the holding's return", () => {
     const card = predictionCard(holding(), NOW)
     assert.equal(card.kind, 'prediction')
-    assert.equal(card.body[0]?.text, 'Yes 62¢  ▲6.9%')
-    assert.equal(card.body[1]?.text, 'Will the Fed cut rates in December?')
-    assert.match(card.body[2]?.text ?? '', /^\+\$1\.60 · 40 shares · \$24\.80$/)
-    assert.equal(card.body[3]?.text, 'avg 58¢ · ends 10 Dec')
+    assert.equal(card.title, 'Bet')
+    assert.equal(card.body[0]?.text, 'Will the Fed cut rates in December?')
+    assert.equal(card.body[1]?.text, 'Yes 62¢ · P/L +6.9%')
+    assert.equal(card.body[2]?.text, '40 shares · ends 10 Dec')
     assert.deepEqual(
       card.actions.map((a) => a.label),
-      ['Sell half', 'Sell all', 'Buy $10 more'],
+      ['Sell 50%', 'Sell all', 'Buy $10 more'],
     )
   })
-  it('reads back what will be sold and in which market', () => {
+  it('reads back the question, what will be sold and where', () => {
     const half = predictionCard(holding(), NOW).actions[0]
     assert.deepEqual(
       half?.confirm.map((l) => l.text),
-      ['Sell 20 Yes shares', '~62¢ each · about $12.40', 'Will the Fed cut rates in December?'],
+      [
+        'Will the Fed cut rates in December?',
+        'Sell 50%: 20 Yes shares',
+        'About 62¢ each · ~$12.40',
+        'Polymarket',
+      ],
     )
   })
   it('offers no trades without a trading key, in Test mode, or on a won market', () => {
@@ -85,6 +90,18 @@ describe('prediction card', () => {
     const won = predictionCard(holding({ redeemable: true, price: 1 }), NOW)
     assert.equal(won.actions.length, 0)
     assert.equal(won.body[3]?.text, 'Won · redeem on Polymarket')
+  })
+  it('cuts a question past two lines visibly, so the outcome, price and reason still show', () => {
+    const title =
+      'Will the Federal Reserve announce an emergency cut of at least fifty basis points before the end of December?'
+    const card = predictionCard(holding({ title }), NOW)
+    const lines = card.body.map((l) => l.text)
+    assert.equal(lines.length, 4)
+    assert.match(lines[1]!, /\.\.\.$/)
+    assert.equal(lines[2], 'Yes 62¢ · P/L +6.9%')
+    assert.equal(lines[3], 'Long question: trade on the website')
+    for (const line of lines) assert.ok(line.length <= 40, line)
+    assert.equal(card.actions.length, 0)
   })
   it('says when a market ends soon', () => {
     assert.equal(endsLabel(NOW + 5 * 60 * 60 * 1000, NOW), 'ends in 5h')

@@ -16,7 +16,8 @@ describe('demo engine', () => {
     for (const actionId of ['close:any:BTC:short:50', 'pm:any:sell:all', '', 'device.unlink']) {
       const { result } = await demo.execute(actionId)
       assert.equal(result.ok, false)
-      assert.equal(result.headline, 'The demo is read-only')
+      assert.equal(result.headline, 'Not sent')
+      assert.match(result.detail ?? '', /read-only/)
     }
   })
 })

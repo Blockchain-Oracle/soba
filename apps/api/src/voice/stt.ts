@@ -202,3 +202,40 @@ export function openTranscriber(opts: {
     abort: close,
   }
 }
+
+/** The website's mic: a whole recorded clip, at most this long and this large. */
+export const CLIP = { model: 'scribe_v2', maxBytes: 2_000_000 } as const
+
+/**
+ * A whole recorded clip (Ask Sōba's mic on the website), with ElevenLabs Scribe
+ * v2, primed with the user's own coins and apps like the glasses' live speech.
+ */
+export async function transcribeClip(
+  audio: Blob,
+  keyterms: string[],
+): Promise<{ ok: true; text: string } | { ok: false; reason: string }> {
+  client ??= new ElevenLabsClient({ apiKey: env.ELEVENLABS_API_KEY })
+  try {
+    const result = await client.speechToText.convert({
+      modelId: CLIP.model,
+      file: audio,
+      tagAudioEvents: false,
+      noVerbatim: true,
+      keyterms: cleanKeyterms(keyterms),
+    })
+    const text = 'text' in result && typeof result.text === 'string' ? result.text.trim() : ''
+    return text ? { ok: true, text } : { ok: false, reason: 'Didn’t hear anything' }
+  } catch (error) {
+    const status = (error as { statusCode?: number }).statusCode
+    console.warn(`[stt] clip failed: ${String(error).slice(0, 160)}`)
+    return {
+      ok: false,
+      reason:
+        status === 401
+          ? 'The speech key was refused'
+          : status === 429
+            ? 'Speech is busy right now'
+            : 'Speech didn’t work this time',
+    }
+  }
+}

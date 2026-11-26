@@ -31,12 +31,18 @@ export async function executeCex(input: {
   const { venue, exchange, action, native, position } = input
   const symbol = native.ccxtSymbol
   const closingSide = native.side === 'long' ? 'sell' : 'buy'
-  if (venue === 'coinbase') return { ok: false, headline: 'Coinbase is read-only in Sōba' }
+  if (venue === 'coinbase') return { ok: false, headline: 'Coinbase trades spot only in Sōba' }
 
   try {
     switch (action.kind) {
       case 'close': {
-        const raw = action.percent >= 100 ? native.contracts : (native.contracts * action.percent) / 100
+        // The reviewed size (in coins) when there is one, as contracts.
+        const raw =
+          action.percent >= 100
+            ? native.contracts
+            : action.size !== undefined
+              ? action.size / native.contractSize
+              : (native.contracts * action.percent) / 100
         let amount: number
         try {
           amount = Number(exchange.amountToPrecision(symbol, raw))
@@ -74,7 +80,9 @@ export async function executeCex(input: {
 
       case 'stop': {
         const away = action.distancePct / 100
-        const raw = native.side === 'long' ? position.markPrice * (1 - away) : position.markPrice * (1 + away)
+        const raw =
+          action.price ??
+          (native.side === 'long' ? position.markPrice * (1 - away) : position.markPrice * (1 + away))
         const trigger = Number(exchange.priceToPrecision(symbol, raw))
         if (venue === 'bybit') {
           // Bybit keeps the stop on the position ("trading stop"), as its own app does.
@@ -102,6 +110,30 @@ export async function executeCex(input: {
         }
         return { ok: true, headline: 'Stop cleared', detail: `${position.symbol} ${position.side}` }
       }
+
+      case 'leverage': {
+        try {
+          await exchange.setLeverage(
+            action.leverage,
+            symbol,
+            venue === 'okx' ? { marginMode: native.marginMode } : {},
+          )
+        } catch (error) {
+          // Bybit refuses to "change" leverage to the value it already has.
+          if (!/not modified|110043/i.test(String(error))) throw error
+        }
+        return {
+          ok: true,
+          headline: `Leverage ${Math.round(position.leverage)}x to ${action.leverage}x`,
+          detail: `${position.symbol} ${position.side} · ${native.marginMode}`,
+        }
+      }
+
+      // Exchange take-profits need their orders read back first (the exchange ticket's stage);
+      // the cards don't offer them here, so this only answers a stale or hand-made id.
+      case 'target':
+      case 'clearTarget':
+        return { ok: false, headline: `Targets aren’t set from Sōba on ${VENUES[venue].name}` }
     }
   } catch (error) {
     return friendlyFailure(error, VENUES[venue].name)

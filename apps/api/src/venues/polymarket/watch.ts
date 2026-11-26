@@ -1,5 +1,5 @@
 import type { Mode } from '@soba/core'
-import type { VenueWatch, WatchEvents } from '../types'
+import type { VenueOrder, VenueWatch, WatchEvents } from '../types'
 import { fetchOpenPositions, fetchRecentTrades, type PositionRow, toPrediction } from './data'
 import { odds } from './odds'
 
@@ -15,12 +15,15 @@ const RETRY_MS = [5_000, 15_000, 30_000]
 export function watchPolymarket(
   conn: { id: string; mode: Mode; account: string; canTrade?: boolean },
   events: WatchEvents,
+  /** Trading connections: the bets waiting on the wallet (read with each refresh). */
+  readOrders?: () => Promise<VenueOrder[]>,
 ): VenueWatch {
   const { onSnapshot, onError } = events
   /** Trades before the stream started are history, not news. */
   let tradesSince = Math.floor(Date.now() / 1000)
   const seenTrades = new Set<string>()
   let rows: PositionRow[] = []
+  let orders: VenueOrder[] = []
   const live = new Map<string, number>()
   let unsubscribe: () => void = () => {}
   let subscribedKey = ''
@@ -42,6 +45,7 @@ export function watchPolymarket(
       accountValueUsd: predictions.reduce((sum, p) => sum + p.valueUsd, 0),
       positions: [],
       predictions,
+      ...(readOrders ? { orders } : {}),
       asOf: Date.now(),
     })
   }
@@ -93,8 +97,18 @@ export function watchPolymarket(
   let retryTimer: ReturnType<typeof setTimeout> | null = null
   let failures = 0
 
+  const readOrdersNow = async () => {
+    if (!readOrders) return
+    try {
+      orders = await readOrders()
+    } catch {
+      // A failed read keeps the last list: waiting bets don't vanish on a blip.
+    }
+  }
+
   const refresh = async () => {
     void checkTrades()
+    const ordersRead = readOrdersNow()
     try {
       rows = await fetchOpenPositions(conn.account)
       failures = 0
@@ -113,6 +127,7 @@ export function watchPolymarket(
     if (stopped) return
     // Won markets have settled at $1; there is nothing left to stream for them.
     follow(rows.filter((row) => !row.redeemable).map((row) => row.token_id))
+    await ordersRead
     emit()
   }
 

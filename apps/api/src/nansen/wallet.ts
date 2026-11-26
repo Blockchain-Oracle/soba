@@ -39,7 +39,7 @@ function read(chain: string, address: string): void {
   void nansenRead(key, NANSEN.pnlTtlMs, '/profiler/address/pnl', {
     address,
     chain,
-    date: { from: HISTORY_FROM, to: new Date().toISOString().slice(0, 19) + 'Z' },
+    date: { from: HISTORY_FROM, to: `${new Date().toISOString().slice(0, 19)}Z` },
     filters: { show_realized: false },
     order_by: [{ field: 'holding_usd', direction: 'DESC' }],
     pagination: { page: 1, per_page: 50 },

@@ -1,4 +1,4 @@
-import type { Mode } from '@soba/core'
+import type { Holding, Mode, VenueOrder } from '@soba/core'
 import { type Exchange, NetworkError } from 'ccxt'
 import type { Fill, VenueWatch, WatchEvents } from '../types'
 import { fetchAccountValue, fetchNativePositions, fetchStops } from './account'
@@ -7,10 +7,30 @@ import { type CexCredentials, type CexVenue, type OkxRegion, userClient } from '
 import { markFeed } from './marks'
 import { fromCcxt, type NativePosition, positionKey, type StopInfo, toPosition } from './normalize'
 import { openCex, perpSymbol } from './open'
+import { type CexOrderRef, cancelCexOrder, fetchCexOrders, toVenueOrder } from './orders'
+import {
+  CEX_QUOTE,
+  canTransfer,
+  depositAddressCex,
+  fetchSpotHoldings,
+  spotCoinsOf,
+  spotHistoryCex,
+  spotPrice,
+  swapCex,
+  transferCex,
+} from './spot'
 
 /** Full REST re-read: catches anything a stream missed and refreshes stops and equity. */
 const RECONCILE_MS = 20_000
 const MAX_BACKOFF_MS = 30_000
+/** Spot holdings change only when the user trades them; read them less often. */
+const SPOT_READ_MS = 60_000
+/**
+ * Waiting orders, read across every market at once (Binance weighs that 40×
+ * one market's read), so less often than positions, and right after any order
+ * Sōba places or cancels.
+ */
+const ORDERS_READ_MS = 60_000
 
 /**
  * Streams one exchange account. Order of events:
@@ -20,7 +40,17 @@ const MAX_BACKOFF_MS = 30_000
  *  4. A REST reconcile every 20 s, and right after every action.
  */
 export function watchCex(
-  conn: { id: string; venue: CexVenue; mode: Mode; okxRegion?: OkxRegion; hedgeMode?: boolean },
+  conn: {
+    id: string
+    venue: CexVenue
+    mode: Mode
+    okxRegion?: OkxRegion
+    hedgeMode?: boolean
+    /** The key may trade spot (swaps, spot holdings). */
+    spot?: boolean
+    /** The key may move money between the account's own wallets. */
+    transfer?: boolean
+  },
   creds: CexCredentials,
   events: WatchEvents,
 ): VenueWatch {
@@ -29,6 +59,14 @@ export function watchCex(
   let stops: StopInfo[] = []
   let account: { valueUsd: number | null; freeUsd: number | null } = { valueUsd: null, freeUsd: null }
   let exchange: Exchange | null = null
+  // Spot: a second client on spot markets, only when the key may trade spot.
+  let spotExchange: Exchange | null = null
+  let holdings: Holding[] = []
+  let spotReadAt = 0
+  let orders: VenueOrder[] = []
+  const orderRefs = new Map<string, CexOrderRef>()
+  let ordersReadAt = 0
+  let swappable: string[] | null = null
   let stopped = false
   let ready = false
   let unfollow: (() => void) | null = null
@@ -42,8 +80,10 @@ export function watchCex(
       connectionId: conn.id,
       venue: conn.venue,
       mode: conn.mode,
-      accountValueUsd: account.valueUsd,
+      accountValueUsd: totalValue(),
       freeUsd: account.freeUsd,
+      ...(spotExchange ? { holdings } : {}),
+      orders,
       positions: [...positions.values()].map((n) =>
         toPosition(n, {
           connectionId: conn.id,
@@ -56,6 +96,56 @@ export function watchCex(
       ),
       asOf,
     })
+  }
+
+  /**
+   * Binance keeps spot and futures in separate wallets, so its total adds the
+   * spot holdings; Bybit's Unified and OKX's trading balance already count them.
+   */
+  const totalValue = () => {
+    if (conn.venue !== 'binance' || !spotExchange || account.valueUsd === null) return account.valueUsd
+    return account.valueUsd + holdings.reduce((sum, h) => sum + h.valueUsd, 0)
+  }
+
+  const readSpot = async (force = false) => {
+    if (!spotExchange || stopped) return
+    if (!force && Date.now() - spotReadAt < SPOT_READ_MS) return
+    try {
+      holdings = await fetchSpotHoldings(spotExchange, conn.venue)
+      spotReadAt = Date.now()
+    } catch (error) {
+      console.warn(`[cex] ${conn.venue} ${conn.mode}: spot read failed (${describe(error)})`)
+    }
+  }
+
+  const readOrders = async (force = false) => {
+    if (!exchange || stopped) return
+    if (!force && Date.now() - ordersReadAt < ORDERS_READ_MS) return
+    const client = exchange
+    try {
+      const rows = await fetchCexOrders(client, conn.venue)
+      const next: VenueOrder[] = []
+      orderRefs.clear()
+      for (const row of rows) {
+        const mapped = toVenueOrder(row, {
+          connectionId: conn.id,
+          venue: conn.venue,
+          mode: conn.mode,
+          exchange: client,
+          markOf: (symbol) =>
+            feed.price(symbol) ??
+            [...positions.values()].find((p) => p.ccxtSymbol === symbol)?.markPrice ??
+            null,
+        })
+        if (!mapped) continue
+        next.push(mapped.order)
+        orderRefs.set(mapped.order.orderId, mapped.ref)
+      }
+      orders = next.sort((a, b) => b.placedAt - a.placedAt)
+      ordersReadAt = Date.now()
+    } catch (error) {
+      console.warn(`[cex] ${conn.venue} ${conn.mode}: orders read failed (${describe(error)})`)
+    }
   }
 
   /** Keep the mark-price subscription in step with the markets we hold. */
@@ -80,6 +170,7 @@ export function watchCex(
       ])
       stops = nextStops
       account = nextAccount
+      await Promise.all([readSpot(), readOrders()])
       ready = true
       followMarks()
       emit()
@@ -176,6 +267,15 @@ export function watchCex(
     try {
       exchange = await userClient(conn.venue, conn.mode, creds, conn.okxRegion)
       if (stopped) return
+      if (conn.spot) {
+        try {
+          spotExchange = await userClient(conn.venue, conn.mode, creds, conn.okxRegion, 'spot')
+          swappable = spotCoinsOf(spotExchange)
+        } catch (error) {
+          console.warn(`[cex] ${conn.venue} ${conn.mode}: no spot (${describe(error)})`)
+        }
+      }
+      if (stopped) return
       await reconcile()
       void streamPositions()
       if (events.onFill) void streamFills(events.onFill)
@@ -192,6 +292,7 @@ export function watchCex(
       clearInterval(timer)
       unfollow?.()
       void exchange?.close()
+      void spotExchange?.close()
     },
     refresh: reconcile,
     execute: async (action, position) => {
@@ -199,7 +300,9 @@ export function watchCex(
         return { ok: false, headline: 'Still connecting', detail: 'Try again in a moment' }
       const native = positions.get(positionKey(action.instrument, action.side))
       if (!native) return { ok: false, headline: 'Position not found', detail: 'It may have closed' }
-      return executeCex({ venue: conn.venue, exchange, action, native, position, stops })
+      const result = await executeCex({ venue: conn.venue, exchange, action, native, position, stops })
+      if (result.ok) ordersReadAt = 0
+      return result
     },
     open: async (order) => {
       if (!exchange || !ready)
@@ -210,13 +313,73 @@ export function watchCex(
         hedgeMode: conn.hedgeMode === true,
         order,
       })
-      if (result.ok) void reconcile()
+      if (result.ok) {
+        ordersReadAt = 0
+        void reconcile()
+      }
+      return result
+    },
+    cancel: async (order) => {
+      if (!exchange || !ready)
+        return { ok: false, headline: 'Still connecting', detail: 'Try again in a moment' }
+      const ref = orderRefs.get(order.orderId)
+      if (!ref) return { ok: false, headline: 'That order is gone', detail: 'It filled or was cancelled' }
+      const result = await cancelCexOrder({
+        exchange,
+        venue: conn.venue,
+        order,
+        ref,
+        hedgeMode: conn.hedgeMode === true,
+      })
+      await readOrders(true)
+      void reconcile()
       return result
     },
     lists: (symbol) => {
       if (!exchange?.markets) return undefined
       return Boolean(exchange.markets[perpSymbol(symbol)])
     },
+    ...(conn.spot
+      ? {
+          swap: async (order) => {
+            if (!spotExchange)
+              return { ok: false, headline: 'Spot isn’t ready yet', detail: 'Try again in a moment' }
+            const result = await swapCex({ venue: conn.venue, exchange: spotExchange, order })
+            if (result.ok) {
+              await readSpot(true)
+              void reconcile()
+            }
+            return result
+          },
+          swapCoins: () => swappable ?? undefined,
+          quoteCoin: CEX_QUOTE,
+          spotPrice: async (coin) => (spotExchange ? spotPrice(spotExchange, coin) : null),
+          spotHistory: async (coin, range) => (spotExchange ? spotHistoryCex(spotExchange, coin, range) : []),
+          depositAddress: async (coin, network) => {
+            if (!spotExchange) return { error: 'Spot isn’t ready yet' }
+            return depositAddressCex({ exchange: spotExchange, venue: conn.venue, coin, network })
+          },
+        }
+      : {}),
+    ...(canTransfer(conn.venue, conn.mode, conn.transfer === true)
+      ? {
+          transfer: async (order) => {
+            if (!spotExchange)
+              return { ok: false, headline: 'Spot isn’t ready yet', detail: 'Try again in a moment' }
+            const result = await transferCex({
+              venue: conn.venue,
+              mode: conn.mode,
+              exchange: spotExchange,
+              order,
+            })
+            if (result.ok) {
+              await readSpot(true)
+              void reconcile()
+            }
+            return result
+          },
+        }
+      : {}),
   }
 }
 

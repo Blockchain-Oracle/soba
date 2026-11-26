@@ -28,6 +28,8 @@ interface UserChannel {
 }
 
 const channels = new Map<string, UserChannel>()
+/** In-process listeners for new Activity (the glasses' Notifications), per user. */
+const activityListeners = new Map<string, Set<() => void>>()
 
 function channel(userId: string): UserChannel {
   let ch = channels.get(userId)
@@ -118,10 +120,25 @@ export const hub = {
     return channels.get(userId)?.mirrors.size ?? 0
   },
 
-  /** Something new in Activity: the website refetches it. */
+  /** Something new in Activity: the website refetches it, the glasses refresh their Notifications. */
   publishActivity(userId: string): void {
     const ch = channels.get(userId)
     if (ch) broadcast(ch, { t: 'activity', at: Date.now() })
+    for (const listener of activityListeners.get(userId) ?? []) listener()
+  },
+
+  /** Hear about new Activity for a user (the glasses gateway). Returns the way to stop. */
+  onActivity(userId: string, listener: () => void): () => void {
+    let set = activityListeners.get(userId)
+    if (!set) {
+      set = new Set()
+      activityListeners.set(userId, set)
+    }
+    set.add(listener)
+    return () => {
+      set.delete(listener)
+      if (set.size === 0) activityListeners.delete(userId)
+    }
   },
 
   /** An alert fired: open tabs show it as a toast (it is in Activity too). */
@@ -134,6 +151,12 @@ export const hub = {
   publishWatchlist(userId: string): void {
     const ch = channels.get(userId)
     if (ch) broadcast(ch, { t: 'watchlist', at: Date.now() })
+  },
+
+  /** Shortcuts changed off the website (phone page, voice, a once-only one switching itself off): refetch. */
+  publishShortcuts(userId: string): void {
+    const ch = channels.get(userId)
+    if (ch) broadcast(ch, { t: 'shortcuts', at: Date.now() })
   },
 
   /** Alerts were muted or unmuted somewhere: the website's mute control follows. */

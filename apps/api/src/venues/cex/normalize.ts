@@ -114,6 +114,8 @@ export function toPosition(
     liquidationPrice: n.liquidationPrice,
     liquidationDistancePct: liquidationDistancePct(n.side, mark, n.liquidationPrice),
     stopPrice: n.positionStop ?? orderStop?.triggerPrice ?? null,
+    // Exchange take-profits arrive with R4-3's order reading; until then, none shown.
+    takeProfitPrice: null,
     asOf: ctx.asOf,
   }
 }

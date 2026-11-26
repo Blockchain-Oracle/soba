@@ -4,24 +4,28 @@ import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { z } from 'zod'
 import {
   createConnection,
+  dropPending,
   dropStalePending,
   getConnection,
   listActivity,
   listConnections,
   liveConnections,
   logActivity,
+  mergeConnectionMeta,
   revokeConnection,
   setConnectionSecret,
   setConnectionStatus,
   vacateSlot,
 } from '../connections/repo'
 import { liveFor } from '../live/user-live'
+import { rateLimiter } from '../net/client-ip'
 import { egressIps } from '../net/egress'
 import { getViewMode, setViewMode } from '../settings'
 import { readSecret, storeSecret } from '../vault'
 import type { CexCredentials, CexVenue } from '../venues/cex/exchange'
 import { checkKey } from '../venues/cex/keys'
 import { info } from '../venues/hyperliquid/clients'
+import { polymarketDeposit } from '../venues/polymarket/bridge'
 import { fetchOpenPositions, findAccount, toPrediction } from '../venues/polymarket/data'
 import { tradingAvailability } from '../venues/polymarket/region'
 import {
@@ -31,6 +35,8 @@ import {
   isBuilderSignable,
   sessionKeyStatus,
 } from '../venues/polymarket/trading'
+import { caip, walletChains } from '../wallets/evm/chains'
+import { walletHistory } from '../wallets/history'
 import type { AuthedEnv } from './middleware'
 
 /** Hyperliquid agent names are at most 16 characters; the expiry suffix is separate. */
@@ -46,6 +52,54 @@ const ExchangeKeySchema = z.object({
   secret: z.string().trim().min(8).max(4000),
   passphrase: z.string().trim().max(200).optional(),
 })
+
+const HL_FAUCET = 'https://app.hyperliquid-testnet.xyz/drip'
+const HL_DEPOSIT = 'https://app.hyperliquid.xyz/trade'
+
+/**
+ * Why this wallet can't approve Sōba on Hyperliquid yet, in plain words with
+ * the one place that fixes it, or null when it can. Hyperliquid's `userRole`
+ * says "missing" for an address it has never seen. Practice money comes from
+ * the Testnet faucet, which pays only wallets that have deposited on mainnet
+ * (or a tester can send some).
+ */
+async function hyperliquidBlocker(
+  user: `0x${string}`,
+  mode: 'live' | 'test',
+): Promise<{ error: string; code: string; help: { label: string; url: string } } | null> {
+  const roleOn = async (m: 'live' | 'test') =>
+    (await info[m].userRole({ user }).catch(() => ({ role: 'unknown' }))).role
+  const here = await roleOn(mode)
+  if (here === 'agent' || here === 'vault') {
+    return {
+      code: 'hl_not_main_wallet',
+      error: `This address is a Hyperliquid ${here}, not a wallet. Connect the wallet you trade with.`,
+      help: { label: 'Open Hyperliquid', url: mode === 'test' ? HL_FAUCET : HL_DEPOSIT },
+    }
+  }
+  if (here !== 'missing') return null
+  if (mode === 'live') {
+    return {
+      code: 'hl_no_account',
+      error:
+        'This wallet hasn’t used Hyperliquid yet. Deposit USDC on Hyperliquid from it first (5 USDC minimum), then connect.',
+      help: { label: 'Deposit on Hyperliquid', url: HL_DEPOSIT },
+    }
+  }
+  if ((await roleOn('live')) === 'missing') {
+    return {
+      code: 'hl_no_mainnet',
+      error:
+        'This wallet has no Hyperliquid Testnet account yet. Testnet money comes from Hyperliquid’s faucet, which only pays wallets that have made one real deposit on Hyperliquid (5 USDC is enough). Deposit once, claim the faucet, then connect.',
+      help: { label: 'Deposit on Hyperliquid', url: HL_DEPOSIT },
+    }
+  }
+  return {
+    code: 'hl_no_testnet_funds',
+    error: 'Claim your Testnet USDC from Hyperliquid’s faucet first, then connect.',
+    help: { label: 'Open the faucet', url: HL_FAUCET },
+  }
+}
 
 export const connections = new Hono<AuthedEnv>()
 
@@ -78,6 +132,12 @@ connections.post('/hyperliquid/prepare', async (c) => {
   const body = z.object({ mode: ModeSchema, address: AddressSchema }).safeParse(await c.req.json())
   if (!body.success) return c.json({ error: 'Send a mode and a wallet address.' }, 400)
 
+  // Hyperliquid refuses an approval from a wallet it has never seen, so check
+  // first: no key is made and no signature asked for a wallet that can't finish.
+  const blocker = await hyperliquidBlocker(body.data.address as `0x${string}`, body.data.mode)
+  if (blocker) return c.json(blocker, 409)
+
+  await dropPending(userId, 'hyperliquid', body.data.mode)
   const privateKey = generatePrivateKey()
   const agentAddress = privateKeyToAccount(privateKey).address
   const secretId = await storeSecret(userId, privateKey)
@@ -118,7 +178,7 @@ connections.post('/:id/hyperliquid/activate', async (c) => {
     mode: row.mode,
     kind: 'connect',
     status: 'done',
-    summary: `Connected ${VENUES.hyperliquid.name} ${row.mode === 'test' ? 'Practice' : 'Live'}`,
+    summary: `Connected ${VENUES.hyperliquid.name} ${row.mode === 'test' ? 'Testnet' : 'Mainnet'}`,
   })
   await connected(userId, row.mode)
   return c.json({ ok: true })
@@ -188,7 +248,7 @@ connections.post('/polymarket', async (c) => {
     mode,
     kind: 'connect',
     status: 'done',
-    summary: `Connected ${VENUES.polymarket.name} ${mode === 'test' ? 'Practice' : 'Live'}`,
+    summary: `Connected ${VENUES.polymarket.name} ${mode === 'test' ? 'Testnet' : 'Mainnet'}`,
   })
   await connected(userId, mode)
   return c.json({ ok: true, connectionId: row.id })
@@ -341,7 +401,7 @@ connections.post('/exchange', async (c) => {
     mode,
     kind: 'connect',
     status: 'done',
-    summary: `Connected ${VENUES[venue].name} ${mode === 'test' ? 'Practice' : 'Live'}`,
+    summary: `Connected ${VENUES[venue].name} ${mode === 'test' ? 'Testnet' : 'Mainnet'}`,
   })
   await connected(userId, mode)
   return c.json({
@@ -366,10 +426,91 @@ connections.delete('/:id', async (c) => {
     mode: row.mode,
     kind: 'disconnect',
     status: 'done',
-    summary: `Disconnected ${VENUES[row.venue].name} ${row.mode === 'test' ? 'Practice' : 'Live'}`,
+    summary: `Disconnected ${VENUES[row.venue].name} ${row.mode === 'test' ? 'Testnet' : 'Mainnet'}`,
   })
   await liveFor(userId).connectionsChanged()
   return c.json({ ok: true })
+})
+
+/**
+ * Pause or resume trading on one login. Paused, it still shows its numbers but
+ * offers no actions anywhere (lens, voice, website), and any order is refused.
+ */
+connections.put('/:id/trading', async (c) => {
+  const userId = c.get('userId')
+  const body = z.object({ on: z.boolean() }).safeParse(await c.req.json().catch(() => null))
+  if (!body.success) return c.json({ error: 'Send on: true or false.' }, 400)
+  const row = await getConnection(userId, c.req.param('id'))
+  if (!row || row.status === 'revoked' || row.status === 'pending')
+    return c.json({ error: 'Connection not found.' }, 404)
+  await mergeConnectionMeta(row.id, { tradingPaused: !body.data.on })
+  await logActivity({
+    userId,
+    connectionId: row.id,
+    venue: row.venue,
+    mode: row.mode,
+    kind: 'trading',
+    status: 'done',
+    summary: `${body.data.on ? 'Resumed' : 'Paused'} trading on ${VENUES[row.venue].name}`,
+  })
+  await liveFor(userId).connectionsChanged()
+  return c.json({ ok: true, tradingPaused: !body.data.on })
+})
+
+/** Networks a deposit address can be asked for (CCXT's shared names). */
+export const DEPOSIT_NETWORKS = ['TRC20', 'ERC20', 'ARB', 'SOL', 'BEP20'] as const
+const DepositQuery = z.object({
+  coin: z.string().regex(/^[A-Z0-9]{2,10}$/, 'Unknown coin'),
+  network: z.enum(DEPOSIT_NETWORKS).optional(),
+})
+const depositReads = rateLimiter(20, 60_000)
+
+/** The exchange's deposit address for this account (read with the trade-only key; nothing moves). */
+connections.get('/:id/deposit', async (c) => {
+  const userId = c.get('userId')
+  if (!depositReads(userId)) return c.json({ error: 'Too many in a minute. Try again shortly.' }, 429)
+  const query = DepositQuery.safeParse({
+    coin: c.req.query('coin') ?? 'USDT',
+    network: c.req.query('network'),
+  })
+  if (!query.success) return c.json({ error: query.error.issues[0]?.message ?? 'Check the coin.' }, 400)
+  const row = await getConnection(userId, c.req.param('id'))
+  if (!row || row.status === 'revoked' || row.status === 'pending')
+    return c.json({ error: 'Connection not found.' }, 404)
+  const found = await liveFor(userId).depositAddress(row.id, query.data.coin, query.data.network)
+  return 'error' in found ? c.json(found, 422) : c.json(found)
+})
+
+const refreshes = rateLimiter(30, 60_000)
+
+/** Read one login again now (the website just claimed or moved something there). */
+connections.post('/:id/refresh', async (c) => {
+  const userId = c.get('userId')
+  if (!refreshes(userId)) return c.json({ error: 'Too many in a minute. Try again shortly.' }, 429)
+  const row = await getConnection(userId, c.req.param('id'))
+  if (!row || row.status === 'revoked') return c.json({ error: 'Connection not found.' }, 404)
+  return c.json({ ok: await liveFor(userId).refreshConnection(row.id) })
+})
+
+/**
+ * Where to send money to fund a Polymarket wallet: its own Bridge addresses
+ * (Polymarket swaps what arrives to pUSD). Live only; nothing moves from here.
+ */
+connections.get('/:id/polymarket/deposit', async (c) => {
+  const userId = c.get('userId')
+  if (!depositReads(userId)) return c.json({ error: 'Too many in a minute. Try again shortly.' }, 429)
+  const row = await getConnection(userId, c.req.param('id'))
+  if (row?.venue !== 'polymarket' || row.status === 'revoked')
+    return c.json({ error: 'Connection not found.' }, 404)
+  if (row.mode !== 'live') return c.json({ error: 'Polymarket has no Testnet money.' }, 422)
+  try {
+    return c.json(await polymarketDeposit(row.accountRef))
+  } catch (error) {
+    return c.json(
+      { error: error instanceof Error ? error.message : 'Polymarket’s bridge isn’t answering.' },
+      502,
+    )
+  }
 })
 
 export const activityRoutes = new Hono<AuthedEnv>()
@@ -377,11 +518,40 @@ export const activityRoutes = new Hono<AuthedEnv>()
 const ACTIVITY_PAGE = 30
 
 /** Activity a page at a time (`before` = the last item's time), optionally only trades or connections. */
+const walletReads = rateLimiter(30, 60_000)
+
+/**
+ * The user's wallets' on-chain transactions in one mode (plan R4-5), newest
+ * first, for Activity to show beside Sōba's own records. Each wallet's read
+ * is cached on the server; a wallet whose source fails is left out.
+ */
+activityRoutes.get('/wallets', async (c) => {
+  const userId = c.get('userId')
+  if (!walletReads(userId)) return c.json({ error: 'Too many in a minute. Try again shortly.' }, 429)
+  const mode = ModeSchema.safeParse(c.req.query('mode') ?? (await getViewMode(userId)))
+  if (!mode.success) return c.json({ error: 'Pick Mainnet or Testnet.' }, 400)
+  const wallets = (await liveConnections(userId)).filter(
+    (w) => VENUES[w.venue].kind === 'wallet' && w.mode === mode.data && w.status !== 'revoked',
+  )
+  const lists = await Promise.all(
+    wallets.map((w) => {
+      const allowed = Array.isArray(w.meta.chains) ? (w.meta.chains as string[]) : null
+      const testnets = walletChains('test')
+        .filter((chain) => !allowed || allowed.includes(caip(chain)))
+        .map((chain) => chain.key)
+      return walletHistory({ id: w.id, venue: w.venue, mode: w.mode, address: w.accountRef }, testnets).catch(
+        () => [],
+      )
+    }),
+  )
+  return c.json({ txs: lists.flat().sort((a, b) => b.at - a.at) })
+})
+
 activityRoutes.get('/', async (c) => {
   const query = z
     .object({
       before: z.iso.datetime().optional(),
-      kind: z.enum(['orders', 'connections', 'alerts']).optional(),
+      kind: z.enum(['orders', 'swaps', 'connections', 'alerts', 'shortcuts']).optional(),
       mode: ModeSchema.optional(),
       limit: z.coerce.number().int().min(1).max(100).optional(),
     })
@@ -425,6 +595,7 @@ function publicMeta(meta: Record<string, unknown>): Record<string, unknown> {
     'signer',
     'sessionAddress',
     'sessionStatus',
+    'tradingPaused',
     // Wallets: the address as people know it, the networks allowed, which app.
     'address',
     'chains',

@@ -5,6 +5,7 @@ import { coins } from '../market/coins'
 import { intentAvailable, readIntent } from './intent'
 import { openTranscriber, speechAvailable, type Transcriber } from './stt'
 import { resolveIntent, type VoiceOutcome, type VoiceWorld, voiceCard } from './world'
+import { isSpokenYes } from './yes'
 
 /**
  * One pair of glasses' spoken commands, one at a time: listen (the words show
@@ -16,6 +17,8 @@ import { resolveIntent, type VoiceOutcome, type VoiceWorld, voiceCard } from './
 /** Spoken commands on the public demo, across everyone, per hour (each costs speech and reading time). */
 const DEMO_PER_HOUR = 200
 const demoRecent: number[] = []
+/** The sandbox's typed commands, across every guest (the reader costs money). */
+const guestRecent: number[] = []
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -40,6 +43,8 @@ export interface VoiceTarget {
   engine: UserLive
   sink: GlassesSink
   demo: boolean
+  /** A sandbox guest: typed commands, from a shared hourly budget. */
+  guest?: boolean
 }
 
 export class VoiceSession {
@@ -92,15 +97,37 @@ export class VoiceSession {
   }
 
   /** Why a command can't start now, in two lines for the lens, or null when it can. */
-  private refusal(target: VoiceTarget | null): string[] | null {
+  private refusal(target: VoiceTarget | null, typed = false): string[] | null {
     if (!target) return ['Link your glasses first', 'Then hold the temple to talk']
-    if (!speechAvailable() || !intentAvailable())
+    if ((!typed && !speechAvailable()) || !intentAvailable())
       return ['Voice isn’t set up yet', 'Its keys go on the server']
     if (!allow(this.recent, VOICE.perMinute, MINUTE)) return ['That’s a lot in a minute', 'Try again shortly']
     if (target.demo && !allow(demoRecent, DEMO_PER_HOUR, HOUR)) {
       return ['The demo is busy', 'Link your own to keep talking']
     }
+    if (target.guest && !allow(guestRecent, VOICE.guestsPerHour, HOUR)) {
+      return ['The sandbox is busy', 'Try again in a few minutes']
+    }
     return null
+  }
+
+  /**
+   * Typed words, read exactly as if they were heard (the sandbox's virtual
+   * glasses have no microphone): the same reader, checks and read-back.
+   */
+  async typed(text: string): Promise<void> {
+    if (this.phase !== 'idle') this.reset()
+    const run = ++this.run
+    const target = this.deps.target()
+    const refused = this.refusal(target, true)
+    if (refused || !target) {
+      this.leave(refused ?? [])
+      return
+    }
+    const heard = text.trim().slice(0, VOICE.typedMaxChars)
+    this.phase = 'thinking'
+    this.deps.send({ t: 'voice', state: 'thinking', text: tail(heard) })
+    await this.understand(heard, run)
   }
 
   /** One frame of mic audio (16 kHz mono 16-bit PCM). */
@@ -127,7 +154,18 @@ export class VoiceSession {
       return
     }
     this.deps.send({ t: 'voice', state: 'thinking', text: tail(heard) })
+    await this.understand(heard, run)
+  }
 
+  /** What was said (or typed): read it, check it, and leave the answer or the read-back on the lens. */
+  private async understand(heard: string, run: number): Promise<void> {
+    // "Yes" answers the read-back on the lens: the lens sends it after its bar (no reader, no new order).
+    if (isSpokenYes(heard)) {
+      this.phase = 'idle'
+      this.deps.send({ t: 'voice', state: 'off' })
+      this.deps.send({ t: 'voiceYes' })
+      return
+    }
     // Fresh numbers for the reading: prices move while someone talks.
     const target = this.deps.target()
     const world = target ? target.engine.voiceWorld(target.sink) : this.world
@@ -136,16 +174,25 @@ export class VoiceSession {
       this.leave(['Link your glasses first'], heard)
       return
     }
+    // A phrase one of their shortcuts listens for ("protect all") answers at once, without the model.
+    const phrase = target.engine.phraseOutcome(heard)
+    if (phrase) {
+      this.phase = 'idle'
+      this.show(phrase, heard, target)
+      return
+    }
     const [read] = await Promise.all([readIntent(heard, world.snapshot), coins.ready().catch(() => {})])
     if (run !== this.run) return
     this.phase = 'idle'
-    if (read.ok)
-      this.show(
-        resolveIntent(read.intent, world, (symbol) => coins.quote(symbol).price),
-        heard,
-        target,
-      )
-    else this.leave([read.reason], heard)
+    if (!read.ok) {
+      this.leave([read.reason], heard)
+      return
+    }
+    const outcome = await target.engine.refineVoice(
+      resolveIntent(read.intent, world, (symbol) => coins.quote(symbol).price),
+    )
+    if (run !== this.run) return
+    this.show(outcome, heard, target)
   }
 
   /** Double-tap while listening or thinking: nothing is sent, nothing is left on the lens. */
@@ -168,6 +215,10 @@ export class VoiceSession {
       case 'refuse':
         this.leave(outcome.lines, heard)
         return
+      // Found and priced in refineVoice; one that reaches here wasn't.
+      case 'findBet':
+        this.leave(['Couldn’t find that bet', 'Say a few words from its title'], heard)
+        return
       case 'price': {
         const { price, change24h } = coins.quote(outcome.symbol)
         if (price === null) {
@@ -181,17 +232,25 @@ export class VoiceSession {
       case 'ticket': {
         const actionId = target.engine.holdVoiceTicket(outcome.ticket, heard)
         // The read-back says what was heard too, so a misheard word is caught before the tap.
-        const confirm: CardLine[] = [
-          ...outcome.confirm.slice(0, 3),
-          { text: `"${clip(heard)}"`, tone: 'dim' },
-        ]
+        // What was heard takes a free fourth line only: it never replaces a term of the review.
+        const confirm: CardLine[] =
+          outcome.confirm.length < 4
+            ? [...outcome.confirm, { text: `"${clip(heard)}"`, tone: 'dim' }]
+            : outcome.confirm.slice(0, 4)
         const card = voiceCard({
           id: `voice-${Date.now()}`,
           title: outcome.title,
           mode: outcome.mode,
           lines: outcome.confirm,
           heard,
-          action: { id: actionId, label: outcome.label, confirm },
+          target: outcome.target,
+          action: {
+            id: actionId,
+            label: outcome.label,
+            confirm,
+            ...(outcome.verb ? { verb: outcome.verb } : {}),
+            ...(outcome.summary ? { summary: outcome.summary } : {}),
+          },
         })
         this.deps.send({ t: 'interrupt', card, open: actionId, voice: true })
         return
@@ -236,4 +295,5 @@ export class VoiceSession {
   }
 }
 
-const clip = (text: string, max = 44) => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
+/** What was heard, short enough that the quoted line stays inside the lens's 40 characters. */
+const clip = (text: string, max = 36) => (text.length > max ? `${text.slice(0, max - 1)}…` : text)

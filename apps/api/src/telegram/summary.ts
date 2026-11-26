@@ -31,7 +31,7 @@ function localNow(timeZone: string | null): { day: string; hour: number } {
 export async function summaryText(userId: string): Promise<string> {
   const live = liveFor(userId)
   const portfolio = await live.readPortfolio()
-  const lines = [`📊 <b>Your day</b> (${portfolio.mode === 'test' ? 'Practice' : 'Live'})`]
+  const lines = [`📊 <b>Your day</b> (${portfolio.mode === 'test' ? 'Testnet' : 'Mainnet'})`]
   if (portfolio.connections.length === 0) return `${lines[0]}\nNo apps connected in this mode.`
   if (portfolio.totals.valueUsd !== null) lines.push(`Worth ${formatUsd(portfolio.totals.valueUsd)}`)
   const day = await portfolioHistory({
