@@ -8,6 +8,7 @@ import {
   type Mode,
   PRESET_CHOICES,
   type Presets,
+  protectedBeforeLiquidation,
   RISK,
   VENUES,
 } from '@soba/core'
@@ -393,7 +394,7 @@ export function positionCard(
   const where = venueAccount(p, account)
   const liq = p.liquidationDistancePct
   const stop = p.stopPrice === null ? 'no stop' : `stop ${usd(p.stopPrice)}`
-  const urgent = liq !== null && liq < RISK.urgentLiqDistancePct
+  const urgent = liq !== null && liq < RISK.urgentLiqDistancePct && !protectedBeforeLiquidation(p)
   return {
     id: positionCardId(p),
     kind: 'position',
@@ -426,6 +427,8 @@ export function positionCard(
 
 /** Positions most at risk first (closest liquidation), then by size of the move. */
 export function byUrgency(a: Position, b: Position): number {
+  const covered = Number(protectedBeforeLiquidation(a)) - Number(protectedBeforeLiquidation(b))
+  if (covered) return covered
   const da = a.liquidationDistancePct ?? Number.POSITIVE_INFINITY
   const db = b.liquidationDistancePct ?? Number.POSITIVE_INFINITY
   if (da !== db) return da - db
@@ -455,7 +458,10 @@ export function liveSessionCard(input: {
   const timed = streamed.length ? streamed : input.snapshots
   const asOf = timed.length ? Math.min(...timed.map((s) => s.asOf)) : undefined
   const near = positions.filter(
-    (p) => p.liquidationDistancePct !== null && p.liquidationDistancePct < RISK.warnLiqDistancePct,
+    (p) =>
+      p.liquidationDistancePct !== null &&
+      p.liquidationDistancePct < RISK.warnLiqDistancePct &&
+      !protectedBeforeLiquidation(p),
   ).length
 
   const body: Card['body'] = []

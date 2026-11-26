@@ -52,8 +52,18 @@ export function ordersFrom(
       // A market trigger's limit is only its worst price; show none.
       price: o.isTrigger && o.orderType.endsWith('Market') ? null : limitPx > 0 ? limitPx : null,
       triggerPrice: o.isTrigger ? Number(o.triggerPx) : null,
+      ...(o.isTrigger
+        ? {
+            triggerExecution: o.orderType.endsWith('Market')
+              ? ('market' as const)
+              : o.orderType.endsWith('Limit')
+                ? ('limit' as const)
+                : ('unknown' as const),
+          }
+        : {}),
       // "0" on a position TP/SL means "the whole position".
       size: Number(o.sz),
+      closesPosition: o.isPositionTpsl && Number(o.sz) === 0,
       reduceOnly: o.reduceOnly,
       placedAt: o.timestamp,
     })

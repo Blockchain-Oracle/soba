@@ -16,6 +16,34 @@ const base = {
 }
 
 describe('exchange order kinds', () => {
+  it('counts remaining contracts, preserving zero and requiring explicit whole-position evidence', () => {
+    const market = { symbol: 'BTC/USDT:USDT', base: 'BTC', swap: true, linear: true, contractSize: 0.01 }
+    const exchange = { markets: { [market.symbol]: market } } as unknown as Exchange
+    const read = (patch: Partial<Order>) =>
+      toVenueOrder(
+        {
+          trigger: true,
+          order: {
+            id: 'stop',
+            symbol: market.symbol,
+            side: 'sell',
+            type: 'stop_market',
+            triggerPrice: 90,
+            amount: 100,
+            filled: 75,
+            reduceOnly: true,
+            info: {},
+            ...patch,
+          } as Order,
+        },
+        { connectionId: 'c1', venue: 'binance', mode: 'test', exchange, markOf: () => 100 },
+      )!.order
+    assert.equal(read({ remaining: 0 }).size, 0)
+    assert.equal(read({ remaining: undefined }).size, 0.25)
+    assert.equal(read({ remaining: undefined, filled: undefined }).size, 0)
+    assert.equal(read({ amount: 0, remaining: 0 }).closesPosition, false)
+    assert.equal(read({ amount: 0, remaining: 0, info: { closePosition: true } }).closesPosition, true)
+  })
   it('a resting order without a trigger is a limit, even with a stop attached (Bybit)', () => {
     assert.equal(orderKind({ ...base, trigger: false, stopLossPrice: 90 }, 100), 'limit')
   })

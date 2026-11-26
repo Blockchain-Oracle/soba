@@ -86,6 +86,25 @@ const world = (over: Partial<ShortcutWorld> & { now: number }): ShortcutWorld =>
 })
 
 describe('the rule model', () => {
+  it('rests the starter warning while protected, then fires when coverage expires; custom rules stay literal', () => {
+    const memory = newShortcutMemory()
+    const defaultRule = rule({ when: { k: 'liq', below: 5 }, do: { k: 'notify' } }, { source: 'starter' })
+    const p = position({
+      liquidationDistancePct: 3,
+      protectionBeforeLiquidation: { size: 2, triggerPrice: 2700, validUntil: 2000 },
+    })
+    const at = (now: number) => world({ now, positions: [p] })
+    assert.equal(checkShortcuts(memory, [defaultRule], at(1000)).length, 0)
+    assert.equal(checkShortcuts(memory, [defaultRule], at(2000)).length, 1)
+    assert.equal(
+      checkShortcuts(newShortcutMemory(), [{ ...defaultRule, source: 'website' }], at(1000)).length,
+      1,
+    )
+    assert.equal(
+      checkShortcuts(newShortcutMemory(), [{ ...defaultRule, do: { k: 'close', pct: 50 } }], at(1000)).length,
+      1,
+    )
+  })
   it('only offers actions that make sense for the condition', () => {
     const ok = ShortcutRuleSchema.safeParse({
       name: 'Protect',

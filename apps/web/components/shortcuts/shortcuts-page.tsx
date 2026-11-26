@@ -143,8 +143,8 @@ function ShortcutList() {
           tone: 'info',
           text:
             where === 'lens'
-              ? `“${s.name}” is on your glasses now, marked as a test. Its action sends nothing.`
-              : `Your glasses are off, so the test went to Telegram.`,
+              ? `“${s.name}” was sent to your glasses, marked as a test. Its action sends nothing.`
+              : 'The test was sent to Telegram. No trade was sent.',
         }),
       onError: (err) => setNotice({ tone: 'error', text: friendlyError(err, 'The test didn’t go out.') }),
       onSettled: () => setTesting(null),

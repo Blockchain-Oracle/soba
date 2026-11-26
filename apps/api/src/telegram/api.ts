@@ -1,19 +1,12 @@
-import { Api, GrammyError, type InlineKeyboard } from 'grammy'
-import { env } from '../env'
+import { GrammyError, InlineKeyboard } from 'grammy'
+import { telegramClient } from './client'
 
 /**
  * Sending and editing the bot's messages, for any part of the server (calls,
  * receipts, summaries) without depending on the update handlers.
  */
 
-let api: Api | null = null
 let username: string | null = null
-
-function telegramApi(): Api | null {
-  if (!env.TELEGRAM_BOT_TOKEN) return null
-  api ??= new Api(env.TELEGRAM_BOT_TOKEN)
-  return api
-}
 
 export function botUsername(): string | null {
   return username
@@ -55,8 +48,23 @@ export async function send(
   /** Show it as a reply to this message (the forwarded call). */
   replyTo?: number,
 ): Promise<{ chatId: string; messageId: number } | null> {
-  const bot = telegramApi()
-  if (!bot) return null
+  const result = await sendObserved(chatId, text, keyboard, replyTo)
+  return result.state === 'sent' ? result.message : null
+}
+
+export type NoticeDelivery = 'sent' | 'not-sent' | 'unconfirmed'
+
+/** A transport failure cannot prove whether Telegram accepted the message before the connection broke. */
+export async function sendObserved(
+  chatId: string,
+  text: string,
+  keyboard?: InlineKeyboard,
+  replyTo?: number,
+): Promise<
+  { state: 'sent'; message: { chatId: string; messageId: number } } | { state: 'not-sent' | 'unconfirmed' }
+> {
+  const bot = telegramClient()?.api
+  if (!bot) return { state: 'not-sent' }
   try {
     const message = await bot.sendMessage(chatId, text, {
       parse_mode: 'HTML',
@@ -64,21 +72,21 @@ export async function send(
       reply_markup: keyboard,
       reply_parameters: replyTo ? { message_id: replyTo, allow_sending_without_reply: true } : undefined,
     })
-    return { chatId, messageId: message.message_id }
+    return { state: 'sent', message: { chatId, messageId: message.message_id } }
   } catch (error) {
     console.warn(`[telegram] send to ${chatId} failed: ${describe(error)}`)
-    return null
+    return { state: error instanceof GrammyError && error.error_code < 500 ? 'not-sent' : 'unconfirmed' }
   }
 }
 
 /** Edit a status message in place. Unchanged text is not an error. */
 export async function edit(ref: MessageRef, text: string, keyboard?: InlineKeyboard): Promise<void> {
-  const bot = telegramApi()
+  const bot = telegramClient()?.api
   if (!bot) return
   const other = {
     parse_mode: 'HTML' as const,
     link_preview_options: { is_disabled: true },
-    reply_markup: keyboard,
+    reply_markup: keyboard ?? new InlineKeyboard([]),
   }
   try {
     if ('inlineMessageId' in ref) await bot.editMessageTextInline(ref.inlineMessageId, text, other)

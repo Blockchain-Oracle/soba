@@ -40,6 +40,12 @@ export interface Position {
   stopPrice: number | null
   /** Existing reduce-only take-profit, if any. */
   takeProfitPrice: number | null
+  /** Fresh venue evidence of enough closing stops ahead of liquidation. Never a fill guarantee. */
+  protectionBeforeLiquidation?: { triggerPrice: number; size: number; validUntil: number }
+  /** A provider-verified native stop covering this whole position (for example Bybit Full). */
+  fullPositionStop?: number
+  /** Private position observation time; public mark ticks do not advance it. */
+  positionReadAt?: number
   asOf: number
 }
 
@@ -61,6 +67,8 @@ export interface VenueOrder {
   price: number | null
   /** The price that sets a stop or target off. */
   triggerPrice: number | null
+  /** Provider evidence of how a triggered order executes; unknown cannot suppress a risk warning. */
+  triggerExecution?: 'market' | 'limit' | 'unknown'
   /** What is left to fill, in the coin. */
   size: number
   /** For a TWAP: how much has filled so far, in the coin. */
@@ -68,6 +76,8 @@ export interface VenueOrder {
   /** For a TWAP: how long it runs, in minutes. */
   minutes?: number
   reduceOnly: boolean
+  /** The provider explicitly says this trigger closes the whole position (not an unknown size). */
+  closesPosition?: boolean
   placedAt: number
   /** A bet waiting at Polymarket: what it's on (`symbol` is the outcome, `size` the shares left). */
   bet?: { question: string; outcome: string; tokenId: string; slug: string | null }

@@ -295,11 +295,17 @@ export function describeDo(action: ShortcutDo): string {
 }
 
 /** One sentence: "When ETH liq under 5% → close 50%", "When any bet moves 10¢ → notify me". */
-export function describeShortcut(rule: Pick<ShortcutRule, 'when' | 'do'>): string {
+export function describeShortcut(
+  rule: Pick<ShortcutRule, 'when' | 'do'> & { source?: Shortcut['source'] },
+): string {
   const when = describeWhen(rule.when).replace(/^(Any|An|A|You|Your) /, (w) => w.toLowerCase())
   // Every action starts with its verb ("Close", "Move", "Protect").
   const act = describeDo(rule.do)
-  return `When ${when} → ${act[0]!.toLowerCase()}${act.slice(1)}`
+  const protection =
+    rule.source === 'starter' && rule.when.k === 'liq' && rule.do.k === 'notify'
+      ? ', without a current full-position stop before liquidation'
+      : ''
+  return `When ${when}${protection} → ${act[0]!.toLowerCase()}${act.slice(1)}`
 }
 
 /** The lens icon for a fired shortcut: what kind of moment it is. */

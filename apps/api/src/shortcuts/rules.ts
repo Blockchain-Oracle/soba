@@ -1,4 +1,4 @@
-import { SHORTCUTS, type Shortcut, type ShortcutWhen } from '@soba/core'
+import { protectedBeforeLiquidation, SHORTCUTS, type Shortcut, type ShortcutWhen } from '@soba/core'
 import type { Fill, Position, PredictionPosition } from '../venues/types'
 
 /**
@@ -175,7 +175,9 @@ export function checkShortcuts(
           const key = base + positionKey(p)
           const was = memory.inside.get(key)
           const d = p.liquidationDistancePct
-          edge(s, key, was ? d < when.below + SHORTCUTS.liqRearmPct : d < when.below, {
+          const protectedDefault =
+            s.source === 'starter' && s.do.k === 'notify' && protectedBeforeLiquidation(p, now)
+          edge(s, key, !protectedDefault && (was ? d < when.below + SHORTCUTS.liqRearmPct : d < when.below), {
             k: 'position',
             position: p,
           })

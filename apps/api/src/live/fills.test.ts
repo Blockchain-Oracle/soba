@@ -58,6 +58,20 @@ describe("a close's P/L", () => {
 })
 
 describe('a stop or target that fired', () => {
+  it('matches the account, order, market and closing direction, including exchange fills without effect', () => {
+    for (const patch of [
+      { connectionId: 'c2' },
+      { orderId: '43' },
+      { market: 'BTC' },
+      { side: 'sell' as const },
+    ])
+      assert.equal(firedTrigger(fill(patch), order()), false)
+    assert.ok(firedTrigger(fill({ effect: undefined, instrument: 'NEAR' }), order()))
+    assert.equal(
+      firedTrigger(fill({ instrument: 'NEAR/USDC:USDC' }), order({ instrument: 'NEAR/USDT:USDT' })),
+      false,
+    )
+  })
   it('is a protective order the venue says closed something', () => {
     assert.ok(firedTrigger(fill(), order()))
     assert.ok(firedTrigger(fill({ effect: 'closed' }), order({ kind: 'target' })))

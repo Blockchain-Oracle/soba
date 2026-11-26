@@ -25,6 +25,7 @@ export interface NativePosition {
   liquidationPrice: number | null
   /** Position-level stop (Bybit "trading stop"), if the exchange reports one. */
   positionStop: number | null
+  positionStopFull?: boolean
   hedged: boolean
 }
 
@@ -74,6 +75,7 @@ export function fromCcxt(p: CcxtPosition, market: Market | undefined): NativePos
     marginMode: p.marginMode === 'isolated' ? 'isolated' : 'cross',
     liquidationPrice: liq && liq > 0 ? liq : null,
     positionStop: num(p.stopLossPrice) || null,
+    positionStopFull: p.info?.tpslMode === 'Full',
     hedged: p.hedged === true,
   }
 }
@@ -114,6 +116,9 @@ export function toPosition(
     liquidationPrice: n.liquidationPrice,
     liquidationDistancePct: liquidationDistancePct(n.side, mark, n.liquidationPrice),
     stopPrice: n.positionStop ?? orderStop?.triggerPrice ?? null,
+    ...(ctx.venue === 'bybit' && n.positionStopFull && n.positionStop
+      ? { fullPositionStop: n.positionStop }
+      : {}),
     // Exchange take-profits arrive with R4-3's order reading; until then, none shown.
     takeProfitPrice: null,
     asOf: ctx.asOf,

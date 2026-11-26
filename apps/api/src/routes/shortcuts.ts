@@ -82,6 +82,20 @@ shortcutRoutes.delete('/:id', async (c) => {
 shortcutRoutes.post('/:id/test', async (c) => {
   const userId = c.get('userId')
   const where = await liveFor(userId).testShortcut(c.req.param('id'))
-  if (!where) return c.json({ error: 'Open Sōba on your glasses (or link Telegram) to see the test.' }, 409)
+  if (where === 'unconfirmed')
+    return c.json(
+      {
+        error: 'Telegram hasn’t confirmed whether the test arrived. Check your bot chat. No trade was sent.',
+      },
+      503,
+    )
+  if (!where)
+    return c.json(
+      {
+        error:
+          'Nothing was sent. Open Sōba on your glasses, or check your Telegram connection and alerts, then try again.',
+      },
+      409,
+    )
   return c.json({ where })
 })

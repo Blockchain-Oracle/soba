@@ -37,6 +37,9 @@ export interface AccountSnapshot {
    * after its send.
    */
   positionsAt?: number
+  /** Last successful private order read/event and its source's freshness deadline. */
+  ordersAt?: number
+  ordersValidUntil?: number
 }
 
 /**
@@ -102,6 +105,8 @@ export interface EarnOrder {
 /** A trade that filled at the venue (by the user anywhere, or by Sōba). */
 export interface Fill {
   connectionId: string
+  /** Exact venue market identity where available; display symbols alone may collide. */
+  instrument?: string
   /** The venue's order id, when it reports one: matches a Sōba receipt's venueRef. */
   orderId: string | null
   /** Unique per fill at the venue, for de-duplication. */

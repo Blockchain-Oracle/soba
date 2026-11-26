@@ -323,6 +323,7 @@ import { parseTonAddress } from '../wallets/ton/chain'
 import { friendlyTon } from '../wallets/ton/connect'
 import { quoteFor } from '../watchlist/quotes'
 import { addPriceAlert, addWatchItem, listWatchlist, markPriceAlertFired } from '../watchlist/repo'
+import { withProtection } from './protection'
 import { plainReason } from './reason'
 
 /** A viewer with no glasses: the public demo's deck as its glasses would show it. */
@@ -354,8 +355,11 @@ interface HeldProposal {
   words: FireWords
   cardId: string
   expiresAt: number
-  timer: ReturnType<typeof setTimeout>
+  timer: ReturnType<typeof setTimeout> | undefined
   telegram: MessageRef | null
+  /** Also retained when a throttled send finishes after the proposal changed or ended. */
+  telegramOutcome?: string
+  telegramEditing?: Promise<void>
   /** Its one Activity event: proposed, then how it ended, updated in place. */
   activityId: string | null
   /** The plan's version: a changed plan gets the next one, and only a tap on it approves. */
@@ -454,8 +458,17 @@ export function fillWords(fill: Fill): [string, string] {
  * an opening stop order that fills opens a position, it closes nothing.
  */
 export function firedTrigger(fill: Fill, order: VenueOrder): boolean {
+  if (fill.connectionId !== order.connectionId || fill.orderId !== order.orderId || fill.side !== order.side)
+    return false
+  if (fill.instrument ? fill.instrument !== order.instrument : fill.market !== order.symbol) return false
+  if (fill.positionSide && fill.side !== (fill.positionSide === 'long' ? 'sell' : 'buy')) return false
   const protective = (order.kind === 'stop' || order.kind === 'target') && order.reduceOnly
-  const closing = fill.effect === 'reduced' || fill.effect === 'closed' || fill.effect === 'flipped'
+  // Some exchanges omit the position effect. The exact reduce-only order and market prove it.
+  const closing =
+    fill.effect === 'reduced' ||
+    fill.effect === 'closed' ||
+    fill.effect === 'flipped' ||
+    (fill.effect === undefined && fill.instrument !== undefined)
   return protective && closing
 }
 
@@ -565,8 +578,14 @@ export class UserLive {
   private readonly inFlight = new Map<string, Set<Promise<unknown>>>()
   /** Every stop and target seen in open orders, by order id: when one fills, it says so. */
   private readonly triggers = new Map<string, VenueOrder>()
+  private readonly protectionChangedAt = new Map<string, number>()
   /** Sōba's recent prediction trades: Polymarket's trade feed carries no order id to match. */
-  private readonly ownPredictionTrades: { tokenId: string; side: 'buy' | 'sell'; at: number }[] = []
+  private readonly ownPredictionTrades: {
+    connectionId: string
+    tokenId: string
+    side: 'buy' | 'sell'
+    at: number
+  }[] = []
   private lastStructure = ''
   private deckTimer: ReturnType<typeof setTimeout> | null = null
   private lastDeckAt = 0
@@ -607,9 +626,7 @@ export class UserLive {
   /** Each app's Earn products and positions, read at most once a minute (plan R4-6). */
   private earnCache = new Map<string, { at: number; products: Promise<EarnProduct[]> }>()
   /** The last Earn read the lens and voice show (a read older than a few minutes starts a new one). */
-  private earnSeen: EarnProduct[] = []
-  private earnSeenAt = 0
-  private earnReading = false
+  private earnView = { products: [] as EarnProduct[], at: 0, reading: false }
   private watchFeeds: (() => void)[] = []
   private marketInfoTimer: ReturnType<typeof setInterval> | null = null
   private watchKey = ''
@@ -904,6 +921,7 @@ export class UserLive {
 
   /** Call after the user switched Live / Practice. */
   async modeChanged(): Promise<void> {
+    this.resetEarn()
     if (!this.running) return
     await this.syncConnections()
     this.pushDeckNow()
@@ -1574,18 +1592,29 @@ export class UserLive {
       words,
       cardId: card.id,
       expiresAt,
-      timer: setTimeout(() => void this.expireProposal(id), proposal.ttlMs),
+      timer: undefined,
       telegram: null,
       activityId: null,
       version: 1,
     }
-    this.proposals.set(id, held)
     held.activityId = await this.logShortcut(fire, words, 'proposed', proposal.label, {
       coin: proposal.coin,
       op: proposal.op,
       label: proposal.label,
       cardId: card.id,
       expiresAt,
+    })
+    if (!this.running || Date.now() >= expiresAt) {
+      await this.settleProposal(held, 'expired', 'no answer in time', 'timer')
+      return
+    }
+    this.proposals.set(id, held)
+    held.timer = setTimeout(() => void this.expireProposal(id), expiresAt - Date.now())
+    hub.publishAlert(this.userId, {
+      title: words.title,
+      lines: [...words.lines, proposal.label],
+      summary: `${words.summary} · ${proposal.label}`,
+      at: Date.now(),
     })
     const lenses = this.looking()
     if (lenses.length > 0) {
@@ -1596,15 +1625,10 @@ export class UserLive {
         title: words.title,
         lines: words.lines,
         label: proposal.label,
-        ttlMs: proposal.ttlMs,
+        expiresAt,
       }).catch(() => null)
+      this.updateTelegramProposal(held)
     }
-    hub.publishAlert(this.userId, {
-      title: words.title,
-      lines: [...words.lines, proposal.label],
-      summary: `${words.summary} · ${proposal.label}`,
-      at: Date.now(),
-    })
   }
 
   /** The proposal, once and only while fresh. */
@@ -1613,7 +1637,11 @@ export class UserLive {
     if (!held) return null
     this.proposals.delete(id)
     clearTimeout(held.timer)
-    return held.expiresAt >= Date.now() ? held : null
+    if (held.expiresAt < Date.now()) {
+      void this.settleProposal(held, 'expired', 'no answer in time', 'timer')
+      return null
+    }
+    return held
   }
 
   /**
@@ -1638,6 +1666,7 @@ export class UserLive {
     // A tap on an older version never approves a newer plan: it gets the current one to review.
     if (version !== held.version) {
       this.restoreProposal(id, held)
+      this.invalidateTelegramProposal(held)
       if (via === 'telegram')
         return {
           title: s.name,
@@ -1684,6 +1713,7 @@ export class UserLive {
       held.proposal = { ...plan.proposal, ttlMs: reviewed.ttlMs }
       held.version += 1
       this.restoreProposal(id, held)
+      this.invalidateTelegramProposal(held)
       return {
         ...answer({ ok: false, headline: 'Order changed' }),
         changed: {
@@ -1760,6 +1790,27 @@ export class UserLive {
     await this.settleProposal(held, 'expired', 'no answer in time', 'timer')
   }
 
+  private invalidateTelegramProposal(held: HeldProposal): void {
+    held.telegramOutcome =
+      'Order changed: review it on your glasses. The old approval is no longer available.'
+    this.updateTelegramProposal(held)
+  }
+
+  private updateTelegramProposal(held: HeldProposal): void {
+    if (!held.telegram || !held.telegramOutcome) return
+    held.telegramEditing = (held.telegramEditing ?? Promise.resolve())
+      .then(async () => {
+        // Read the latest outcome when this edit reaches the queue. Earlier retries finish first.
+        if (held.telegram && held.telegramOutcome)
+          await settleTelegramProposal(
+            held.telegram,
+            { title: held.words.title, label: held.proposal.label },
+            held.telegramOutcome,
+          )
+      })
+      .catch(() => {})
+  }
+
   /**
    * How a proposal ended: its one Activity event updated in place, off the
    * lens (unless answered there: "expired", or "handled" in Telegram), and in
@@ -1774,6 +1825,16 @@ export class UserLive {
     ran?: ActionResult,
   ): Promise<void> {
     const s = held.fire.shortcut
+    held.telegramOutcome =
+      outcome === 'filled'
+        ? `✓ Done${via === 'lens' ? ' on the glasses' : ''}`
+        : outcome === 'expired'
+          ? 'Expired: nothing was sent'
+          : outcome === 'skipped'
+            ? `Skipped${via === 'lens' ? ' on the glasses' : ''}: nothing was sent`
+            : outcome === 'partial'
+              ? `Partly done: ${detail}`
+              : `Not done: ${detail}`
     if (held.activityId)
       await updateActivity(held.activityId, this.userId, {
         status: outcome,
@@ -1797,23 +1858,7 @@ export class UserLive {
     hub.publishActivity(this.userId)
     if (via !== 'lens')
       for (const sink of this.sinks) sink.withdraw(held.cardId, via === 'timer' ? 'expired' : 'handled')
-    if (held.telegram) {
-      const said =
-        outcome === 'filled'
-          ? `✓ Done${via === 'lens' ? ' on the glasses' : ''}`
-          : outcome === 'expired'
-            ? 'Expired: nothing was sent'
-            : outcome === 'skipped'
-              ? `Skipped${via === 'lens' ? ' on the glasses' : ''}: nothing was sent`
-              : outcome === 'partial'
-                ? `Partly done: ${detail}`
-                : `Not done: ${detail}`
-      void settleTelegramProposal(
-        held.telegram,
-        { title: held.words.title, label: held.proposal.label },
-        said,
-      )
-    }
+    this.updateTelegramProposal(held)
   }
 
   /** The target as it is now (at confirm), or null when it's gone. */
@@ -1899,7 +1944,7 @@ export class UserLive {
    * when one is open (so the numbers are real), marked as a test. Its action
    * sends nothing. Lands on the lens, or in Telegram when no glasses are on.
    */
-  async testShortcut(id: string): Promise<'lens' | 'telegram' | null> {
+  async testShortcut(id: string): Promise<'lens' | 'telegram' | 'unconfirmed' | null> {
     if (this.readOnly) return null
     if (!this.shortcuts.some((x) => x.id === id)) this.shortcuts = await listShortcuts(this.userId)
     const s = this.shortcuts.find((x) => x.id === id)
@@ -1947,10 +1992,8 @@ export class UserLive {
     const sent = await telegramNotice(this.userId, 'alert', {
       title: `${title} (nothing is sent)`,
       text: lines,
-    })
-      .then(() => true)
-      .catch(() => false)
-    return sent ? 'telegram' : null
+    }).catch(() => 'unconfirmed' as const)
+    return sent === 'sent' ? 'telegram' : sent === 'unconfirmed' ? 'unconfirmed' : null
   }
 
   /** Something real this shortcut could fire on now, for its test. */
@@ -2157,7 +2200,7 @@ export class UserLive {
       stop: call.stop,
       takeProfit: call.targets[0] ?? null,
     })
-    this.rememberOrder(result.venueRef)
+    this.rememberOrder(connectionId, result.venueRef)
     const { conn } = entry
     if (result.ok) {
       const settled = await settleCall(call.id, 'copied', {
@@ -2472,7 +2515,7 @@ export class UserLive {
           headline: 'Not sent',
           detail: 'Trading is off for this account',
         }
-    this.rememberOrder(result.venueRef)
+    this.rememberOrder(connectionId, result.venueRef)
     // Until the venue's next read, the cached position carries what this step is known to have
     // done, so the next step of the same plan is checked against it (a stop cleared, then set).
     if (
@@ -2482,6 +2525,8 @@ export class UserLive {
         exact.kind === 'stop' ||
         exact.kind === 'target')
     ) {
+      if (exact.kind === 'clearStop' || exact.kind === 'stop')
+        this.invalidateProtection(connectionId, exact.instrument, exact.side)
       const held = snapshot?.positions
       const at =
         held?.findIndex((p) => p.instrument === position.instrument && p.side === position.side) ?? -1
@@ -2814,14 +2859,16 @@ export class UserLive {
         watch.refresh().catch(() => {}),
         new Promise((resolve) => setTimeout(resolve, LENS.resultWaitMs)),
       ]),
-      this.ownFills(result.venueRef, result.filled, LENS.resultWaitMs),
+      this.ownFills(connectionId, result.venueRef, result.filled, LENS.resultWaitMs),
     ])
     const snapshot = this.snapshots.get(connectionId)
     // Only positions the venue reported after the send prove anything (a price tick re-stamps old ones).
-    const fresh = snapshot?.positionsAt !== undefined && snapshot.positionsAt > sentAt
-    const after = fresh
-      ? snapshot.positions.find((p) => p.instrument === before.instrument && p.side === before.side)
-      : undefined
+    const candidate = snapshot?.positions.find(
+      (p) => p.instrument === before.instrument && p.side === before.side,
+    )
+    const observedAt = candidate?.positionReadAt ?? snapshot?.positionsAt
+    const fresh = observedAt !== undefined && observedAt > sentAt
+    const after = fresh ? candidate : undefined
     const name = `${before.symbol} ${before.side}`
     const account = this.accountName(connectionId)
     const unit = (qty: number) => `${showQty(before, qty)} ${before.symbol}`
@@ -3008,9 +3055,14 @@ export class UserLive {
           headline: conn.mode === 'test' ? 'Testnet is read-only here' : 'This connection is read-only',
           detail: conn.mode === 'test' ? 'Switch to Live to trade' : 'Turn on trading on the website',
         }
-    this.rememberOrder(result.venueRef)
+    this.rememberOrder(connectionId, result.venueRef)
     if (result.ok) {
-      this.ownPredictionTrades.push({ tokenId: action.tokenId, side: action.kind, at: Date.now() })
+      this.ownPredictionTrades.push({
+        connectionId,
+        tokenId: action.tokenId,
+        side: action.kind,
+        at: Date.now(),
+      })
       if (this.ownPredictionTrades.length > OWN_ORDERS_KEPT) this.ownPredictionTrades.shift()
     }
     const record = await this.log({
@@ -3419,6 +3471,8 @@ export class UserLive {
         ...(saved ? { record: saved } : { unsaved: true }),
       })
       for (const sink of this.looking()) sink.pushInterrupt(card)
+      if (job.kind === 'earn' && outcome.ok && this.mode === conn.mode && this.watches.has(conn.id))
+        this.resetEarn()
       void this.watches.get(conn.id)?.watch?.refresh()
       this.pushDeckNow()
     })()
@@ -3913,7 +3967,7 @@ export class UserLive {
         }
     }
     const result = await this.sending(conn.id, open(order))
-    this.rememberOrder(result.venueRef)
+    this.rememberOrder(connectionId, result.venueRef)
     const record = await this.log({
       userId: this.userId,
       connectionId: conn.id,
@@ -4023,9 +4077,9 @@ export class UserLive {
     if (blocked)
       return { title, target: 'bet', result: { ok: false, headline: blocked[0] ?? '', detail: blocked[1] } }
     const result = await watch.placeBet!(order)
-    this.rememberOrder(result.venueRef)
+    this.rememberOrder(connectionId, result.venueRef)
     if (result.ok) {
-      this.ownPredictionTrades.push({ tokenId: order.tokenId, side: 'buy', at: Date.now() })
+      this.ownPredictionTrades.push({ connectionId, tokenId: order.tokenId, side: 'buy', at: Date.now() })
       if (this.ownPredictionTrades.length > OWN_ORDERS_KEPT) this.ownPredictionTrades.shift()
     }
     const record = await this.log({
@@ -4049,20 +4103,27 @@ export class UserLive {
 
   /** Earn positions for the lens and voice, from the last read; a stale one starts a new read. */
   private earnForLens(): EarnProduct[] {
-    if (Date.now() - this.earnSeenAt > LENS_EARN_MS && !this.earnReading) {
-      this.earnReading = true
-      void this.earnProducts()
+    const view = this.earnView
+    if (Date.now() - view.at > LENS_EARN_MS && !view.reading) {
+      view.reading = true
+      void this.earnProducts(this.mode)
         .then((products) => {
-          this.earnSeen = products
-          this.earnSeenAt = Date.now()
+          if (view !== this.earnView) return
+          view.products = products
+          view.at = Date.now()
           this.scheduleDeckPush()
         })
         .catch(() => {})
         .finally(() => {
-          this.earnReading = false
+          if (view === this.earnView) view.reading = false
         })
     }
-    return this.earnSeen
+    return view.products
+  }
+
+  private resetEarn(): void {
+    this.earnView = { products: [], at: 0, reading: false }
+    this.earnCache.clear()
   }
 
   /**
@@ -4070,22 +4131,28 @@ export class UserLive {
    * own venue's (Hyperliquid, exchanges) or its wallet's (Tonstakers, Aave,
    * Lido). Each app is read at most once a minute; one that fails gives none.
    */
-  async earnProducts(): Promise<EarnProduct[]> {
-    const reads = [...this.watches.values()].map(({ conn, watch }) => {
-      const hit = this.earnCache.get(conn.id)
-      if (hit && Date.now() - hit.at < EARN.readTtlMs) return hit.products
-      const snapshot = this.snapshots.get(conn.id)
-      const products = (
-        VENUES[conn.venue].kind === 'wallet'
-          ? walletEarn(conn, snapshot?.holdings ?? [])
-          : watch?.earn
-            ? watch.earn(snapshot)
-            : Promise.resolve([])
-      ).catch((): EarnProduct[] => [])
-      this.earnCache.set(conn.id, { at: Date.now(), products })
-      return products
-    })
-    return (await Promise.all(reads)).flat()
+  async earnProducts(mode: Mode = this.mode): Promise<EarnProduct[]> {
+    const view = this.earnView
+    await this.syncing
+    if (mode !== this.mode || view !== this.earnView) return []
+    const reads = [...this.watches.values()]
+      .filter(({ conn }) => conn.mode === mode)
+      .map(({ conn, watch }) => {
+        const hit = this.earnCache.get(conn.id)
+        if (hit && Date.now() - hit.at < EARN.readTtlMs) return hit.products
+        const snapshot = this.snapshots.get(conn.id)
+        const products = (
+          VENUES[conn.venue].kind === 'wallet'
+            ? walletEarn(conn, snapshot?.holdings ?? [])
+            : watch?.earn
+              ? watch.earn(snapshot)
+              : Promise.resolve([])
+        ).catch((): EarnProduct[] => [])
+        this.earnCache.set(conn.id, { at: Date.now(), products })
+        return products
+      })
+    const products = (await Promise.all(reads)).flat()
+    return mode === this.mode && view === this.earnView ? products : []
   }
 
   /** An Earn move's review: the product must still offer it, for no more than is there. */
@@ -4138,7 +4205,7 @@ export class UserLive {
       return { title, result: { ok: false, headline: 'Not sent', detail: 'That app isn’t here any more' } }
     const blocked = this.guard(connectionId, order.action === 'deposit' ? earnUsd(order) : 0)
     if (blocked) return { title, result: { ok: false, headline: blocked[0] ?? '', detail: blocked[1] } }
-    this.earnCache.delete(connectionId)
+    this.resetEarn()
     const what = earnLabel(order)
     if (order.product.signer === 'wallet')
       return this.startWalletJob(connectionId, {
@@ -4159,7 +4226,7 @@ export class UserLive {
       }
     const { conn } = entry
     const result = await entry.watch.earnMove(order)
-    this.earnCache.delete(connectionId)
+    this.resetEarn()
     const record = await this.log({
       userId: this.userId,
       connectionId: conn.id,
@@ -4195,6 +4262,8 @@ export class UserLive {
     if (blocked) return { title, result: { ok: false, headline: blocked[0] ?? '', detail: blocked[1] } }
     const { conn } = entry
     const result = await entry.watch.cancel(order)
+    if (result.ok && order.kind === 'stop')
+      this.invalidateProtection(connectionId, order.instrument, order.side === 'sell' ? 'long' : 'short')
     const record = await this.log({
       userId: this.userId,
       connectionId: conn.id,
@@ -4755,6 +4824,7 @@ export class UserLive {
    * fills covering `size`, then returns whatever arrived.
    */
   private async ownFills(
+    connectionId: string,
     orderId: string | undefined,
     size: number | undefined,
     waitMs: number,
@@ -4762,7 +4832,7 @@ export class UserLive {
     if (!orderId) return []
     const deadline = Date.now() + waitMs
     for (;;) {
-      const fills = this.recentFills.filter((f) => f.orderId === orderId)
+      const fills = this.recentFills.filter((f) => f.connectionId === connectionId && f.orderId === orderId)
       const got = fills.reduce((sum, f) => sum + f.size, 0)
       if ((size !== undefined && (got > size || sameQty(got, size))) || Date.now() >= deadline) return fills
       await new Promise((resolve) => setTimeout(resolve, FILL_POLL_MS))
@@ -4782,9 +4852,9 @@ export class UserLive {
     return order
   }
 
-  private rememberOrder(venueRef: string | undefined): void {
+  private rememberOrder(connectionId: string, venueRef: string | undefined): void {
     if (!venueRef) return
-    this.ownOrders.push(venueRef)
+    this.ownOrders.push(`${connectionId}:${venueRef}`)
     if (this.ownOrders.length > OWN_ORDERS_KEPT) this.ownOrders.shift()
   }
 
@@ -4820,6 +4890,14 @@ export class UserLive {
     this.syncWatchFeeds()
     this.syncShortcutTimer()
     const modeChanged = mode !== this.mode
+    const membershipChanged =
+      all
+        .filter((c) => c.mode === mode)
+        .some((c) => {
+          const current = this.watches.get(c.id)
+          return !current || fingerprint(current.conn) !== fingerprint(c)
+        }) || [...this.watches.keys()].some((id) => !all.some((c) => c.id === id && c.mode === mode))
+    if (modeChanged || membershipChanged) this.resetEarn()
     this.mode = mode
     this.connections = all.filter((c) => c.mode === mode)
     this.otherModeApps = all.length - this.connections.length
@@ -4882,15 +4960,31 @@ export class UserLive {
     }
   }
 
+  private invalidateProtection(connectionId: string, instrument: string, side: Position['side']): void {
+    this.protectionChangedAt.set(`${connectionId}:${instrument}:${side}`, Date.now())
+    const snapshot = this.snapshots.get(connectionId)
+    if (snapshot) {
+      snapshot.positions = snapshot.positions.map((p) =>
+        p.instrument === instrument && p.side === side ? { ...p, protectionBeforeLiquidation: undefined } : p,
+      )
+      this.scheduleDeckPush()
+    }
+  }
+
   private onSnapshot(connectionId: string, snapshot: AccountSnapshot): void {
     if (!this.watches.has(connectionId) && !this.health.has(connectionId)) return
+    if (snapshot.connectionId !== connectionId) return
+    snapshot = withProtection(
+      snapshot,
+      (p) => this.protectionChangedAt.get(`${connectionId}:${p.instrument}:${p.side}`) ?? 0,
+    )
     this.snapshots.set(connectionId, snapshot)
     // A stop or target fires as an ordinary fill: remember them while they wait, to name it then.
     for (const order of snapshot.orders ?? []) {
       // Only protective ones: an opening stop order that fills opens a position, it closes nothing.
       if ((order.kind !== 'stop' && order.kind !== 'target') || !order.reduceOnly) continue
-      this.triggers.delete(order.orderId)
-      this.triggers.set(order.orderId, order)
+      this.triggers.delete(`${connectionId}:${order.orderId}`)
+      this.triggers.set(`${connectionId}:${order.orderId}`, order)
       if (this.triggers.size > TRIGGERS_KEPT) this.triggers.delete(this.triggers.keys().next().value!)
     }
     const h = this.health.get(connectionId)
@@ -4931,6 +5025,7 @@ export class UserLive {
 
   /** Fills from anywhere (the venue's app, a bot, Sōba): Sōba's own already have a receipt. */
   private async onFill(conn: ConnectionRow, fill: Fill): Promise<void> {
+    if (fill.connectionId !== conn.id) return
     this.recentFills.push(fill)
     if (this.recentFills.length > RECENT_FILLS_KEPT) this.recentFills.shift()
     // "Order filled" rules count Sōba's own orders too (open, then set the stop).
@@ -4949,8 +5044,10 @@ export class UserLive {
         new Promise((resolve) => setTimeout(resolve, IN_FLIGHT_WAIT_MS)),
       ])
     // A stop or target firing (even one Sōba set) changed the wearer's money: its own frame.
-    const trigger = fill.orderId ? this.triggers.get(fill.orderId) : undefined
+    const trigger = fill.orderId ? this.triggers.get(`${conn.id}:${fill.orderId}`) : undefined
     if (trigger && firedTrigger(fill, trigger)) {
+      if (trigger.kind === 'stop')
+        this.invalidateProtection(conn.id, trigger.instrument, trigger.side === 'sell' ? 'long' : 'short')
       await this.triggerHit(
         conn,
         fill,
@@ -4959,10 +5056,13 @@ export class UserLive {
       )
       return
     }
-    if (fill.orderId && this.ownOrders.includes(fill.orderId)) return
+    if (fill.orderId && this.ownOrders.includes(`${conn.id}:${fill.orderId}`)) return
     const ours = this.ownPredictionTrades.some(
       (t) =>
-        t.tokenId === fill.tokenId && t.side === fill.side && Math.abs(fill.at - t.at) < OWN_TRADE_MATCH_MS,
+        t.connectionId === conn.id &&
+        t.tokenId === fill.tokenId &&
+        t.side === fill.side &&
+        Math.abs(fill.at - t.at) < OWN_TRADE_MATCH_MS,
     )
     if (ours) return
     const verb = fill.side === 'buy' ? 'Bought' : 'Sold'
@@ -5010,11 +5110,6 @@ export class UserLive {
   }
 
   /**
-   * A stop or target fired: logged with its P/L and shown as its own frame
-   * ("NEAR short stop hit at $3.04" / "420 NEAR closed · P/L -$17"), never
-   * batched with other fills, unless the user turned fill notices off.
-   */
-  /**
    * A stop or target fired, or the venue liquidated a position: the wearer's
    * money changed without a tap, so it gets its own frame at risk priority.
    */
@@ -5051,7 +5146,7 @@ export class UserLive {
       detail: { fill, trigger: kind, triggerPrice: at, side, ...(pnl !== null ? { pnlUsd: pnl } : {}) },
     }).catch(() => {})
     hub.publishActivity(this.userId)
-    if (this.prefs.settings.alerts.fills.on && !this.readOnly)
+    if (!this.readOnly && (kind !== 'target' || this.prefs.settings.alerts.fills.on))
       this.notify(
         { title, mode: conn.mode, lines, summary, icon: 'warning' },
         { telegram: true, card: { id: `hit:${conn.id}:${fill.fillId}`, subject: fill.market } },
@@ -5109,6 +5204,7 @@ export class UserLive {
 
   private stopAll(): void {
     this.running = false
+    this.resetEarn()
     this.syncShortcutTimer()
     // Nothing can run a proposal with the streams stopped: they end as expired.
     for (const id of [...this.proposals.keys()]) void this.expireProposal(id)

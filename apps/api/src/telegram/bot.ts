@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { Bot, InlineKeyboard } from 'grammy'
+import { type Bot, InlineKeyboard } from 'grammy'
 import type { Message, User } from 'grammy/types'
 import { callEvents } from '../calls/events'
 import { parsingAvailable } from '../calls/parse'
@@ -17,6 +17,7 @@ import { refreshStatus } from '../calls/status'
 import { env } from '../env'
 import { liveFor } from '../live/user-live'
 import { html, send, setBotUsername } from './api'
+import { telegramClient } from './client'
 import { syncBotProfile } from './profile'
 import { consumeLinkCode, linkForTelegramUser, linkForUser, linkTelegram, updateLink } from './repo'
 import { SHORTCUT_CALLBACK } from './shortcuts'
@@ -25,8 +26,8 @@ import { SHORTCUT_CALLBACK } from './shortcuts'
  * @soba1_bot: links a Telegram account to Sōba, and turns calls into glasses
  * cards. Calls arrive three ways: forwarded or typed in the private chat; by
  * tagging the bot under a call in any group (guest mode, Bot API 10); or posted
- * in a channel that made the bot an admin. The bot reads and reports; trades
- * only ever happen with a tap on the glasses.
+ * in a channel that made the bot an admin. Shortcut proposals can also be
+ * approved here; automatic shortcuts follow the user's saved rules.
  */
 
 /** Telegram photos are JPEGs; skip anything bigger than this. */
@@ -43,12 +44,13 @@ const ALLOWED_UPDATES = [
 ] as const
 
 const WEBSITE = () => env.WEB_ORIGIN.replace(/\/$/, '')
+const connectKeyboard = () => new InlineKeyboard().url('Connect Telegram', `${WEBSITE()}/app/telegram`)
 
 const CONSENT_TEXT = [
   '<b>Before I read your calls</b>',
   'Sōba sends the text (or picture) of each call you give me to OpenAI, to turn it into a trade ticket.',
   'Only the ticket is kept: coin, side, entry, stop, targets. Never your message.',
-  'Nothing trades unless you tap on your glasses.',
+  'Calls wait for your review before copying. Shortcuts follow the approval or automatic setting you choose.',
 ].join('\n\n')
 
 const HOW_TO = [
@@ -56,7 +58,7 @@ const HOW_TO = [
   '1. Forward a call from any channel to this chat (or paste it, or send a screenshot).',
   '2. In a group, reply to a call and tag me, @{bot}.',
   '3. Own a channel? Add me as an admin and every call posted there goes to your glasses.',
-  'Each call shows up on your glasses with a Copy button. I edit my message here as it goes: copied, first target, stop.',
+  'Calls appear on your glasses. Copy is available when a connected app can place that trade. I update the message here as it goes: copied, first target, stop.',
 ].join('\n')
 
 const consentKeyboard = () => new InlineKeyboard().text('Allow', 'consent:yes').text('Not now', 'consent:no')
@@ -66,8 +68,9 @@ const fullName = (u: User) => [u.first_name, u.last_name].filter(Boolean).join('
 let bot: Bot | null = null
 
 export function getBot(): Bot | null {
-  if (!env.TELEGRAM_BOT_TOKEN) return null
-  bot ??= build(new Bot(env.TELEGRAM_BOT_TOKEN))
+  const client = telegramClient()
+  if (!client) return null
+  bot ??= build(client)
   return bot
 }
 
@@ -180,8 +183,9 @@ function build(b: Bot): Bot {
     if (code) {
       const userId = await consumeLinkCode(code)
       if (!userId) {
-        await ctx.reply(`That link has expired. Press <b>Connect Telegram</b> on ${html(WEBSITE())} again.`, {
+        await ctx.reply('That link has expired. Connect Telegram again to get a fresh link.', {
           parse_mode: 'HTML',
+          reply_markup: connectKeyboard(),
         })
         return
       }
@@ -196,12 +200,10 @@ function build(b: Bot): Bot {
       return
     }
     const link = await linkForTelegramUser(String(ctx.from.id))
-    await ctx.reply(
-      link
-        ? howTo()
-        : `Hi, I’m Sōba’s bot. Link me to your account first: open ${html(WEBSITE())}/app/telegram and press <b>Connect Telegram</b>.`,
-      { parse_mode: 'HTML' },
-    )
+    await ctx.reply(link ? howTo() : 'Hi, I’m Sōba’s bot. Connect Telegram to your Sōba account first.', {
+      parse_mode: 'HTML',
+      ...(!link ? { reply_markup: connectKeyboard() } : {}),
+    })
   })
 
   b.command('help', (ctx) => ctx.reply(howTo(), { parse_mode: 'HTML' }))
@@ -256,16 +258,28 @@ function build(b: Bot): Bot {
     const verb = ctx.match[1]
     const id = ctx.match[2] ?? ''
     const live = liveFor(link.userId)
+    // Callbacks belong to the linked owner's private chat, including stale buttons after a restart.
+    if (ctx.chat?.type !== 'private' || String(ctx.chat.id) !== link.chatId) {
+      await ctx.answerCallbackQuery({ text: 'Open the original request in your Sōba bot chat.' })
+      return
+    }
+    const removeButtons = () =>
+      ctx.editMessageReplyMarkup({ reply_markup: { inline_keyboard: [] } }).catch(() => {})
     if (verb === 'skip') {
       const skipped = await live.skipShortcut(id, 'telegram')
+      if (!skipped) await removeButtons()
       await ctx.answerCallbackQuery({ text: skipped ? 'Skipped: nothing was sent' : 'It already ended' })
       return
     }
     // Answer at once (Telegram waits ~15 s); the message itself is edited with how it ended.
-    await ctx.answerCallbackQuery({ text: 'Sending…' })
+    await ctx.answerCallbackQuery({ text: 'Checking your request…' })
     const { result } = await live.confirmShortcut(id, 'telegram')
-    if (!result.ok && result.headline === 'That one expired')
-      await ctx.reply('That shortcut expired before the tap: nothing was sent.')
+    if (!result.ok && result.headline === 'Request expired') {
+      await removeButtons()
+      await ctx.reply(
+        'That request expired or was already handled. This tap sent nothing. Check the original message or Activity for its outcome.',
+      )
+    }
   })
 
   // Private chat: forwarded calls, pasted text, screenshots.
@@ -278,10 +292,10 @@ function build(b: Bot): Bot {
     }
     const link = await linkForTelegramUser(String(ctx.from.id))
     if (!link) {
-      await ctx.reply(
-        `Link me to your Sōba account first: open ${html(WEBSITE())}/app/telegram and press <b>Connect Telegram</b>.`,
-        { parse_mode: 'HTML' },
-      )
+      await ctx.reply('Connect Telegram to your Sōba account first.', {
+        parse_mode: 'HTML',
+        reply_markup: connectKeyboard(),
+      })
       return
     }
     if (!link.consentAt) {
@@ -324,21 +338,26 @@ function build(b: Bot): Bot {
     const gm = ctx.update.guest_message
     const caller = gm?.from
     if (!gm || !caller) return
-    const answer = (text: string) =>
+    const answer = (text: string, keyboard?: InlineKeyboard) =>
       ctx.answerGuestQuery({
         type: 'article',
         id: randomUUID(),
         title: 'Sōba',
+        reply_markup: keyboard,
         input_message_content: { message_text: text, parse_mode: 'HTML' },
       })
     const link = await linkForTelegramUser(String(caller.id))
     if (!link) {
-      await answer(`Link Telegram to Sōba first (${html(WEBSITE())}), then tag me under a call again.`)
+      await answer('Connect Telegram to Sōba first, then tag me under a call again.', connectKeyboard())
       return
     }
     if (!link.consentAt) {
-      await send(link.chatId, CONSENT_TEXT, consentKeyboard())
-      await answer('I sent you a private message first. Allow call reading there, then tag me again.')
+      const sent = await send(link.chatId, CONSENT_TEXT, consentKeyboard())
+      await answer(
+        sent
+          ? 'I sent you a private message first. Allow call reading there, then tag me again.'
+          : 'I couldn’t send the private message. Open the bot chat, allow call reading, then tag me again.',
+      )
       return
     }
     if (!parsingAvailable()) {
@@ -457,7 +476,7 @@ export async function startTelegramBot(): Promise<void> {
       allowed_updates: [...ALLOWED_UPDATES],
     })
   }
-  setBotUsername(b.botInfo.username)
+  if (b.botInfo.username) setBotUsername(b.botInfo.username)
   void syncBotProfile(b.api, b.botInfo)
     .then((changed) => {
       if (changed.length) console.log(`[telegram] @${b.botInfo.username} updated: ${changed.join(', ')}`)

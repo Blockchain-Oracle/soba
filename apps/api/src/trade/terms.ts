@@ -357,11 +357,16 @@ function stripQuotes(order: TradeOrder): unknown {
 export function afterStep(p: Position, action: VenueAction): Position {
   switch (action.kind) {
     case 'clearStop':
-      return { ...p, stopPrice: null }
+      return { ...p, stopPrice: null, fullPositionStop: undefined, protectionBeforeLiquidation: undefined }
     case 'clearTarget':
       return { ...p, takeProfitPrice: null }
     case 'stop':
-      return { ...p, stopPrice: action.price ?? p.stopPrice }
+      return {
+        ...p,
+        stopPrice: action.price ?? p.stopPrice,
+        fullPositionStop: undefined,
+        protectionBeforeLiquidation: undefined,
+      }
     case 'target':
       return { ...p, takeProfitPrice: action.price ?? p.takeProfitPrice }
     case 'close':

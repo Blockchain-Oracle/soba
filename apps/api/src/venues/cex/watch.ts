@@ -56,6 +56,9 @@ export function watchCex(
 ): VenueWatch {
   const { onSnapshot, onError } = events
   const positions = new Map<string, NativePosition>()
+  const positionTimes = new Map<string, number>()
+  let positionsAt = 0
+  let positionVersion = 0
   let stops: StopInfo[] = []
   let account: { valueUsd: number | null; freeUsd: number | null } = { valueUsd: null, freeUsd: null }
   let exchange: Exchange | null = null
@@ -66,6 +69,7 @@ export function watchCex(
   let orders: VenueOrder[] = []
   const orderRefs = new Map<string, CexOrderRef>()
   let ordersReadAt = 0
+  let orderReadVersion = 0
   let swappable: string[] | null = null
   let stopped = false
   let ready = false
@@ -84,8 +88,11 @@ export function watchCex(
       freeUsd: account.freeUsd,
       ...(spotExchange ? { holdings } : {}),
       orders,
-      positions: [...positions.values()].map((n) =>
-        toPosition(n, {
+      ordersAt: ordersReadAt,
+      ordersValidUntil: ordersReadAt + 2 * ORDERS_READ_MS,
+      positionsAt,
+      positions: [...positions.values()].map((n) => ({
+        ...toPosition(n, {
           connectionId: conn.id,
           venue: conn.venue,
           mode: conn.mode,
@@ -93,7 +100,8 @@ export function watchCex(
           stops,
           asOf,
         }),
-      ),
+        positionReadAt: positionTimes.get(positionKey(n.ccxtSymbol, n.side)) ?? 0,
+      })),
       asOf,
     })
   }
@@ -122,8 +130,11 @@ export function watchCex(
     if (!exchange || stopped) return
     if (!force && Date.now() - ordersReadAt < ORDERS_READ_MS) return
     const client = exchange
+    const version = ++orderReadVersion
+    const startedAt = Date.now()
     try {
       const rows = await fetchCexOrders(client, conn.venue)
+      if (version !== orderReadVersion || stopped) return
       const next: VenueOrder[] = []
       orderRefs.clear()
       for (const row of rows) {
@@ -142,8 +153,9 @@ export function watchCex(
         orderRefs.set(mapped.order.orderId, mapped.ref)
       }
       orders = next.sort((a, b) => b.placedAt - a.placedAt)
-      ordersReadAt = Date.now()
+      ordersReadAt = startedAt
     } catch (error) {
+      if (version === orderReadVersion) ordersReadAt = 0
       console.warn(`[cex] ${conn.venue} ${conn.mode}: orders read failed (${describe(error)})`)
     }
   }
@@ -160,10 +172,19 @@ export function watchCex(
 
   const reconcile = async () => {
     if (!exchange || stopped) return
+    const version = ++positionVersion
+    const startedAt = Date.now()
     try {
       const fresh = await fetchNativePositions(exchange, conn.venue)
+      if (version !== positionVersion || stopped) return
+      positionsAt = startedAt
       positions.clear()
-      for (const p of fresh) positions.set(positionKey(p.ccxtSymbol, p.side), p)
+      positionTimes.clear()
+      for (const p of fresh) {
+        const key = positionKey(p.ccxtSymbol, p.side)
+        positions.set(key, p)
+        positionTimes.set(key, startedAt)
+      }
       const [nextStops, nextAccount] = await Promise.all([
         fetchStops(exchange, conn.venue, fresh),
         fetchAccountValue(exchange, conn.venue),
@@ -184,6 +205,7 @@ export function watchCex(
     while (!stopped && exchange) {
       try {
         const updates = await exchange.watchPositions()
+        positionVersion++
         backoff = 1_000
         let changed = false
         for (const update of updates) {
@@ -201,12 +223,14 @@ export function watchCex(
                 (!sideOfUpdate || key.endsWith(`#${sideOfUpdate}`))
               ) {
                 positions.delete(key)
+                positionTimes.delete(key)
                 changed = true
               }
             }
             continue
           }
           positions.set(positionKey(native.ccxtSymbol, native.side), native)
+          positionTimes.set(positionKey(native.ccxtSymbol, native.side), Date.now())
           changed = true
         }
         if (changed) {
@@ -244,10 +268,11 @@ export function watchCex(
             orderId: trade.order ?? null,
             fillId: id,
             market: market?.base ?? trade.symbol,
+            instrument: trade.symbol,
             side: trade.side === 'sell' ? 'sell' : 'buy',
-            size: trade.amount,
+            size: trade.amount * (market?.contractSize ?? 1),
             price: trade.price,
-            valueUsd: trade.cost ?? trade.amount * trade.price,
+            valueUsd: trade.cost ?? trade.amount * (market?.contractSize ?? 1) * trade.price,
             at: trade.timestamp ?? Date.now(),
           })
         }

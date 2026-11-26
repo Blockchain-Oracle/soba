@@ -50,7 +50,10 @@ export function watchHyperliquid(
   let latest: ClearinghouseLike | null = null
   /** When `latest` itself arrived (other updates re-emit it with a new asOf). */
   let latestAt = 0
+  let positionVersion = 0
   let open: OpenOrders = { stops: [], targets: [], orders: [] }
+  let ordersAt = 0
+  let ordersVersion = 0
   let twaps: VenueOrder[] = []
   /** TWAPs are read only while one may be working (one placed here, or one seen running). */
   let twapWatch = false
@@ -90,6 +93,9 @@ export function watchHyperliquid(
       freeUsd: Math.max(withdrawable, freeSpotUsd ?? 0),
       holdings,
       positionsAt: latestAt,
+      ordersAt,
+      ordersValidUntil:
+        ordersAt + 2 * (subscriptions.length ? HL_TIMING.safetyOrdersMs : HL_TIMING.pollOrdersMs),
     })
   }
 
@@ -120,6 +126,7 @@ export function watchHyperliquid(
       orderId: String(f.oid),
       fillId,
       market: f.coin,
+      instrument: f.coin,
       side: f.side === 'B' ? 'buy' : 'sell',
       size,
       price,
@@ -140,9 +147,13 @@ export function watchHyperliquid(
   }
 
   const readPositions = async () => {
+    const version = ++positionVersion
+    const startedAt = Date.now()
     try {
-      latest = await info[conn.mode].clearinghouseState({ user })
-      latestAt = Date.now()
+      const next = await info[conn.mode].clearinghouseState({ user })
+      if (version !== positionVersion || stopped) return
+      latest = next
+      latestAt = startedAt
       emit()
     } catch (error) {
       events.onError(`Couldn't reach Hyperliquid: ${String(error).slice(0, 80)}`)
@@ -150,16 +161,24 @@ export function watchHyperliquid(
   }
 
   const readOrders = async () => {
+    const version = ++ordersVersion
+    const startedAt = Date.now()
     try {
       const [next, nextTwaps] = await Promise.all([
         fetchOpenOrders(conn.mode, user, conn.id),
         twapWatch ? fetchTwaps(conn.mode, user, conn.id) : Promise.resolve(twaps),
       ])
+      if (version !== ordersVersion || stopped) return
+      ordersAt = startedAt
       open = next
       twaps = nextTwaps
       if (twapWatch && twaps.length === 0) twapWatch = false
       emit()
     } catch (error) {
+      if (version === ordersVersion) {
+        ordersAt = 0
+        emit()
+      }
       events.onError(`Couldn't read open orders: ${String(error).slice(0, 80)}`)
     }
   }
@@ -227,11 +246,16 @@ export function watchHyperliquid(
       try {
         const subs = [
           await client.clearinghouseState({ user }, (event) => {
+            if (mine !== generation || stopped) return
+            positionVersion++
             latest = event.clearinghouseState
             latestAt = Date.now()
             emit()
           }),
           await client.openOrders({ user }, (event) => {
+            if (mine !== generation || stopped) return
+            ordersVersion++
+            ordersAt = Date.now()
             open = ordersFrom(event.orders, { connectionId: conn.id, mode: conn.mode })
             emit()
           }),
@@ -250,6 +274,7 @@ export function watchHyperliquid(
       } catch (error) {
         // Hyperliquid refused the stream (or the socket is down): keep the numbers coming by polling.
         if (mine !== generation) return
+        ordersAt = 0
         events.onError(`Hyperliquid stream unavailable: ${String(error).slice(0, 60)}`)
         unsubscribeAll()
         startPolling()
@@ -259,6 +284,9 @@ export function watchHyperliquid(
 
   const onRevoke = () => {
     generation++
+    ordersAt = 0
+    ordersVersion++
+    emit()
     unsubscribeAll()
     startPolling()
   }

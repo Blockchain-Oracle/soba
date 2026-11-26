@@ -14,7 +14,7 @@ export const SHORTCUT_CALLBACK = /^sc:(do|skip):([0-9a-f-]{36})$/
 
 export async function telegramProposal(
   userId: string,
-  proposal: { id: string; title: string; lines: string[]; label: string; ttlMs: number },
+  proposal: { id: string; title: string; lines: string[]; label: string; expiresAt: number },
 ): Promise<MessageRef | null> {
   const link = await linkForUser(userId).catch(() => null)
   if (!link?.alerts) return null
@@ -23,7 +23,7 @@ export async function telegramProposal(
     ...proposal.lines.map(html),
     '',
     `<b>${html(proposal.label)}</b>`,
-    `<i>Expires in ${Math.round(proposal.ttlMs / 1000)} s</i>`,
+    `<i>Expires at ${new Date(proposal.expiresAt).toISOString().slice(11, 19)} UTC</i>`,
   ].join('\n')
   const keyboard = new InlineKeyboard()
     .text('Do it', `sc:do:${proposal.id}`)

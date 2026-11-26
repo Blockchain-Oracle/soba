@@ -309,7 +309,8 @@ function HowToSend({ bot }: { bot: string | null }) {
         ))}
       </ol>
       <p className="mt-4 text-xs text-muted-ink">
-        The bot never trades. A call waits on your glasses until you tap Copy, with a read-back first.
+        Review a call on your glasses before copying it. Shortcut proposals can also be approved in Telegram;
+        automatic shortcuts follow the rules you enable.
       </p>
     </section>
   )

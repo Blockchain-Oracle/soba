@@ -1,4 +1,4 @@
-import { type CardRow, GLYPH, PREDICTION, RISK } from '@soba/core'
+import { type CardRow, GLYPH, PREDICTION, protectedBeforeLiquidation, RISK } from '@soba/core'
 import { compactUsd, formatCents } from '@soba/glass-format'
 import type { Position, PredictionPosition } from '../venues/types'
 
@@ -41,7 +41,7 @@ export function positionRow(p: Position): CardRow {
   const name = `${p.symbol} ${p.side}`
   const ret = `${rowPct(p.returnOnMargin * 100)} on margin`
   const liq = p.liquidationDistancePct
-  if (liq !== null && liq < RISK.warnLiqDistancePct) {
+  if (liq !== null && liq < RISK.warnLiqDistancePct && !protectedBeforeLiquidation(p)) {
     return {
       text: `${name} ${GLYPH.dot} liq ${liqAway(liq)}`,
       needs: true,

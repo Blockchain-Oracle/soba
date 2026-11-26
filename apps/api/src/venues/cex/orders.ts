@@ -109,8 +109,18 @@ export function toVenueOrder(
     },
     ctx.markOf(market.symbol),
   )
-  const contracts = num(order.remaining) ?? num(order.amount) ?? 0
-  const isLimitPriced = order.type === 'limit' || (!trigger && num(order.price) !== null)
+  const remaining = Number(order.remaining)
+  const amount = num(order.amount)
+  const filled = Number(order.filled)
+  const contracts =
+    order.remaining !== undefined && Number.isFinite(remaining) && remaining >= 0
+      ? remaining
+      : amount !== null && order.filled !== undefined && Number.isFinite(filled) && filled >= 0
+        ? Math.max(0, amount - filled)
+        : 0
+  const executionType = `${order.type ?? ''} ${String(info.orderType ?? '')} ${String(info.type ?? '')}`
+  const isMarket = /market/i.test(executionType)
+  const isLimitPriced = !isMarket && (/limit/i.test(executionType) || num(order.price) !== null)
   return {
     order: {
       connectionId: ctx.connectionId,
@@ -123,8 +133,17 @@ export function toVenueOrder(
       kind,
       price: isLimitPriced ? num(order.price) : null,
       triggerPrice: trigger ? (triggerPrice ?? stopLossPrice ?? takeProfitPrice) : null,
-      // 0 means "the whole position" (Binance's close-position stops), as on Hyperliquid.
+      ...(trigger
+        ? {
+            triggerExecution: isMarket
+              ? ('market' as const)
+              : isLimitPriced
+                ? ('limit' as const)
+                : ('unknown' as const),
+          }
+        : {}),
       size: contracts * (market.contractSize ?? 1),
+      closesPosition: info.closePosition === true || info.closePosition === 'true',
       reduceOnly,
       placedAt: order.timestamp ?? Date.now(),
     },

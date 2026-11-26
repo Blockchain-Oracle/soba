@@ -12,9 +12,11 @@ export const earn = new Hono<AuthedEnv>()
  * start for a moment when nobody is watching), then each one's products.
  */
 earn.get('/', async (c) => {
+  const mode = ModeSchema.optional().safeParse(c.req.query('mode'))
+  if (!mode.success) return c.json({ error: 'Pick Real or Practice.' }, 400)
   const live = liveFor(c.get('userId'))
   await live.readPortfolio()
-  return c.json({ products: await live.earnProducts() })
+  return c.json({ products: await live.earnProducts(mode.data ?? live.viewMode) })
 })
 
 /** Hyperliquid's validators that take HYPE now, the most staked first (the website's picker). */

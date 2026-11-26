@@ -1,5 +1,5 @@
 import type { Api } from 'grammy'
-import type { BotCommand, UserFromGetMe } from 'grammy/types'
+import type { BotCommand, BotFullInfo } from 'grammy/types'
 
 /**
  * How the bot presents itself in Telegram: the command menu in private chats,
@@ -18,25 +18,21 @@ const COMMANDS: BotCommand[] = [
 /** Shown in an empty chat, under "What can this bot do?" (512 characters at most). */
 const DESCRIPTION = [
   'I put trading calls on your Sōba glasses.',
-  'Forward me a call, tag me under one in a group, or add me to your channel. Each call shows up on your glasses with a Copy button, and I keep my message here up to date: copied, first target, stop.',
-  'OpenAI reads each call; only the trade details are kept. Nothing trades unless you tap on your glasses.',
+  'Forward a call, tag me under one in a group, or add me to your channel. Calls appear on your glasses; Copy is available when a connected app can place the trade. I keep the message updated: copied, first target, stop.',
+  'OpenAI reads calls; only trade details are kept. Review calls before copying. Approve shortcut proposals here or on your glasses; automatic shortcuts follow your saved rules.',
 ].join('\n\n')
 
 /** On the profile page and when the bot is shared (120 characters at most). */
-const SHORT_DESCRIPTION =
-  'Trading calls from Telegram, straight to your Sōba glasses. Nothing trades unless you tap.'
+const SHORT_DESCRIPTION = 'Calls, shortcut approvals and trade updates for your Sōba glasses.'
 
 const PRIVATE_CHATS = { type: 'all_private_chats' } as const
-
-/** setMySettings came with Bot API 10.5, after grammY 1.46; grammY's raw API sends any method. */
-type SettingsApi = { setMySettings(payload: { supports_guest_queries: boolean }): Promise<true> }
 
 const sameCommands = (a: readonly BotCommand[], b: readonly BotCommand[]) =>
   a.length === b.length &&
   a.every((c, i) => c.command === b[i]?.command && c.description === b[i]?.description)
 
 /** Bring the bot's Telegram settings in line; returns what changed. */
-export async function syncBotProfile(api: Api, me: UserFromGetMe): Promise<string[]> {
+export async function syncBotProfile(api: Api, me: BotFullInfo): Promise<string[]> {
   const [commands, { description }, { short_description }] = await Promise.all([
     api.getMyCommands({ scope: PRIVATE_CHATS }),
     api.getMyDescription(),
@@ -44,7 +40,7 @@ export async function syncBotProfile(api: Api, me: UserFromGetMe): Promise<strin
   ])
   const changed: string[] = []
   if (!me.supports_guest_queries) {
-    await (api.raw as unknown as SettingsApi).setMySettings({ supports_guest_queries: true })
+    await api.setMySettings({ supports_guest_queries: true })
     changed.push('guest mode on')
   }
   if (!sameCommands(commands, COMMANDS)) {

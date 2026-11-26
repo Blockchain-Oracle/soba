@@ -1,4 +1,4 @@
-import { ALERTS, type AlertSettings, type PriceAlert } from '@soba/core'
+import { ALERTS, type AlertSettings, type PriceAlert, protectedBeforeLiquidation } from '@soba/core'
 import type { Position, PredictionPosition } from '../venues/types'
 
 /**
@@ -76,7 +76,8 @@ export function checkPositions(
       const was = memory.inside.get(liqKey)
       const line = settings.liquidation.withinPct
       // Hysteresis: once inside, it must clear the line by a margin to count as out.
-      const inside = was ? distance < line + ALERTS.liqRearmPct : distance < line
+      const inside =
+        !protectedBeforeLiquidation(p, now) && (was ? distance < line + ALERTS.liqRearmPct : distance < line)
       memory.inside.set(liqKey, inside)
       if (inside && !was && cooled(memory, liqKey, now)) {
         fire({ kind: 'liquidation', key: liqKey, position: p, distancePct: distance })

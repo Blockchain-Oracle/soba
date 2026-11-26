@@ -165,6 +165,8 @@ export function watchPaper(conn: ConnectionRow, events: WatchEvents): PaperWatch
       orders: ordersOf(state, now),
       asOf: now.asOf,
       positionsAt: now.asOf,
+      ordersAt: now.asOf,
+      ordersValidUntil: now.asOf + 60_000,
     }
     events.onSnapshot(out)
   }

@@ -1,4 +1,4 @@
-import { html, send } from './api'
+import { html, type NoticeDelivery, sendObserved } from './api'
 import { linkForUser } from './repo'
 
 /**
@@ -10,11 +10,21 @@ export async function telegramNotice(
   userId: string,
   kind: 'receipt' | 'alert',
   lines: { title: string; text: string[] },
-): Promise<void> {
-  const link = await linkForUser(userId).catch(() => null)
-  if (!link) return
-  if (kind === 'receipt' && !link.receipts) return
-  if (kind === 'alert' && !link.alerts) return
+): Promise<NoticeDelivery> {
+  let link: Awaited<ReturnType<typeof linkForUser>>
+  try {
+    link = await linkForUser(userId)
+  } catch {
+    return 'unconfirmed'
+  }
+  if (!link) return 'not-sent'
+  if (kind === 'receipt' && !link.receipts) return 'not-sent'
+  if (kind === 'alert' && !link.alerts) return 'not-sent'
   const icon = kind === 'alert' ? '🔔' : '🧾'
-  await send(link.chatId, [`${icon} <b>${html(lines.title)}</b>`, ...lines.text.map(html)].join('\n'))
+  return (
+    await sendObserved(
+      link.chatId,
+      [`${icon} <b>${html(lines.title)}</b>`, ...lines.text.map(html)].join('\n'),
+    )
+  ).state
 }
