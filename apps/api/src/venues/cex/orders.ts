@@ -1,7 +1,7 @@
 import { type Mode, VENUES } from '@soba/core'
 import type { Exchange, Order } from 'ccxt'
 import { formatQty, formatUsdPrice } from '../../cards/numbers'
-import type { ActionResult, VenueOrder } from '../types'
+import type { ActionResult, FoundOrder, VenueOrder } from '../types'
 import { friendlyFailure } from './actions'
 import type { CexVenue } from './exchange'
 
@@ -199,5 +199,36 @@ export async function cancelCexOrder(input: {
       }
     }
     return friendlyFailure(error, VENUES[venue].name)
+  }
+}
+
+/**
+ * One of Sōba's orders by its own id, after a send got no answer: its open
+ * and recent closed orders on that market, matched by `clientOrderId` (CCXT
+ * maps it to Binance's `newClientOrderId`, Bybit's `orderLinkId` and OKX's
+ * `clOrdId`). Filled amounts come back in the coin, not in contracts.
+ */
+export async function findCexOrder(
+  exchange: Exchange,
+  clientId: string,
+  symbol: string,
+  since: number,
+): Promise<FoundOrder> {
+  const [open, closed] = await Promise.all([
+    exchange.fetchOpenOrders(symbol),
+    exchange.fetchClosedOrders(symbol, since - 60_000),
+  ])
+  const order = [...open, ...closed].find((o) => o.clientOrderId === clientId)
+  if (!order) return { status: 'missing' }
+  const filled = (order.filled ?? 0) * (exchange.market(symbol).contractSize ?? 1)
+  switch (order.status) {
+    case 'open':
+      return { status: 'open', filled }
+    case 'closed':
+      return { status: 'filled', filled }
+    case 'rejected':
+      return { status: 'rejected', filled }
+    default:
+      return { status: 'cancelled', filled }
   }
 }

@@ -1,6 +1,7 @@
 import type { Holding, Mode, VenueOrder } from '@soba/core'
 import { type Exchange, NetworkError } from 'ccxt'
 import { observePrivateUse } from '../../connections/repo'
+import { venueClientId } from '../client-id'
 import type { Fill, VenueWatch, WatchEvents } from '../types'
 import { fetchAccountValue, fetchNativePositions, fetchStops } from './account'
 import { executeCex } from './actions'
@@ -8,7 +9,7 @@ import { type CexCredentials, type CexVenue, type OkxRegion, userClient } from '
 import { markFeed } from './marks'
 import { fromCcxt, type NativePosition, positionKey, type StopInfo, toPosition } from './normalize'
 import { openCex, perpSymbol } from './open'
-import { type CexOrderRef, cancelCexOrder, fetchCexOrders, toVenueOrder } from './orders'
+import { type CexOrderRef, cancelCexOrder, fetchCexOrders, findCexOrder, toVenueOrder } from './orders'
 import {
   CEX_QUOTE,
   canTransfer,
@@ -334,12 +335,24 @@ export function watchCex(
       void spotExchange?.close()
     },
     refresh: reconcile,
-    execute: async (action, position) => {
+    findOrder: async (clientRef, symbol, since) =>
+      exchange
+        ? findCexOrder(exchange, venueClientId(conn.venue, clientRef), perpSymbol(symbol), since)
+        : null,
+    execute: async (action, position, send) => {
       if (!exchange || !ready)
         return { ok: false, headline: 'Still connecting', detail: 'Try again in a moment' }
       const native = positions.get(positionKey(action.instrument, action.side))
       if (!native) return { ok: false, headline: 'Position not found', detail: 'It may have closed' }
-      const result = await executeCex({ venue: conn.venue, exchange, action, native, position, stops })
+      const result = await executeCex({
+        venue: conn.venue,
+        exchange,
+        action,
+        native,
+        position,
+        stops,
+        clientRef: send?.clientRef,
+      })
       if (result.ok) ordersReadAt = 0
       return result
     },

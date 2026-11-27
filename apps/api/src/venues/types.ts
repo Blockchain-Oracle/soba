@@ -154,6 +154,8 @@ export interface WatchEvents {
 export interface OpenOrder {
   /** The base asset as people write it: "SOL". */
   symbol: string
+  /** Sōba's own id for this send (`venueClientId`), so it can be found after no answer. */
+  clientRef?: string
   side: 'long' | 'short'
   /** The position's value in USD (margin × leverage). */
   sizeUsd: number
@@ -228,7 +230,7 @@ export interface VenueWatch {
   /** Re-read slow-changing state now (after an action). */
   refresh: () => Promise<void>
   /** Present only when this connection can act (it holds a trading key). */
-  execute?: (action: VenueAction, position: Position) => Promise<ActionResult>
+  execute?: (action: VenueAction, position: Position, send?: { clientRef?: string }) => Promise<ActionResult>
   /** Prediction venues: present only when this connection can trade. */
   executePrediction?: (action: PredictionAction, prediction: PredictionPosition) => Promise<ActionResult>
   /** Prediction venues that can trade: a new bet on any open market (not only one already held). */
@@ -237,6 +239,8 @@ export interface VenueWatch {
   open?: (order: OpenOrder) => Promise<OpenResult>
   /** Cancel an order waiting at the venue. */
   cancel?: (order: VenueOrder) => Promise<ActionResult>
+  /** One of Sōba's orders found by its own id (after a send got no answer): where it stands. */
+  findOrder?: (clientRef: string, symbol: string, since: number) => Promise<FoundOrder | null>
   /** The most leverage a coin allows here (undefined while unknown). */
   maxLeverage?: (symbol: string) => number | undefined
   /** Whether this venue lists a perp for the symbol (undefined while unknown). */
@@ -271,6 +275,12 @@ export interface VenueWatch {
   ) => Promise<{ address: string; tag?: string; network?: string } | { error: string }>
 }
 
+/** An order found by Sōba's id: its state at the app, and how much of it filled (in the coin). */
+export interface FoundOrder {
+  status: 'filled' | 'partial' | 'open' | 'cancelled' | 'rejected' | 'missing'
+  filled?: number
+}
+
 export interface ActionResult {
   ok: boolean
   /** One short line for the receipt, e.g. "Closed 0.05 ETH at 3,061". */
@@ -284,6 +294,10 @@ export interface ActionResult {
   lines?: string[]
   /** Accepted but not finished yet (a wallet waiting for its approval): never shown as Done. */
   pending?: boolean
+  /** No answer reached Sōba (a timeout, a dropped connection): it may still have gone through. */
+  unknown?: boolean
+  /** It waits at the venue (a limit, a stop entry, a TWAP) rather than filled now. */
+  resting?: boolean
   /**
    * Finer than ok: `partial` (some of it went through), `rejected` (sent, and
    * the venue said no), `accepted` (taken, final state not read yet). The

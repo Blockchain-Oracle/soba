@@ -9,6 +9,7 @@ import { cancelHyperliquid, executeHyperliquid } from './hyperliquid/actions'
 import { converter, info } from './hyperliquid/clients'
 import { hlpTransfer, hyperliquidEarn } from './hyperliquid/earn'
 import { openHyperliquid } from './hyperliquid/open'
+import { findHyperliquidOrder } from './hyperliquid/orders'
 import {
   HL_QUOTE,
   spotCoins,
@@ -55,7 +56,11 @@ export function openWatch(
         withdrawableUsd: snapshot?.freeUsd ?? null,
         agent: Boolean(secret),
       })
-    const watch = { ...hl, earn: earnOf }
+    const watch = {
+      ...hl,
+      earn: earnOf,
+      findOrder: (clientRef: string) => findHyperliquidOrder(conn.mode, conn.accountRef, clientRef),
+    }
     if (!secret) return watch
     const agentKey = secret as `0x${string}`
     // Which coins this network lists and their leverage caps, for "can this be opened here?" (loaded once).
@@ -75,8 +80,15 @@ export function openWatch(
       .catch(() => {})
     return {
       ...watch,
-      execute: (action, position) =>
-        executeHyperliquid({ mode: conn.mode, user: conn.accountRef, agentKey, action, position }),
+      execute: (action, position, send) =>
+        executeHyperliquid({
+          mode: conn.mode,
+          user: conn.accountRef,
+          agentKey,
+          action,
+          position,
+          clientRef: send?.clientRef,
+        }),
       open: async (order) => {
         const result = await openHyperliquid({ mode: conn.mode, agentKey, order })
         if (result.ok && order.orderType === 'twap') watch.watchTwaps()

@@ -27,6 +27,7 @@ import {
   lensSwapNetwork,
   type MicSource,
   type Mode,
+  type MoneyState,
   modeLabelFor,
   NANSEN,
   networkOf,
@@ -43,6 +44,7 @@ import {
   type SpotPoint,
   type Surface,
   SWAP,
+  stateOf,
   supportsNetwork,
   type TicketView,
   type Tips,
@@ -154,6 +156,7 @@ import {
   type ConnectionRow,
   liveConnections,
   logActivity,
+  markOrderCancelled,
   mergeConnectionMeta,
   recentAlertKeys,
   setConnectionHealth,
@@ -168,6 +171,10 @@ import { coins } from '../market/coins'
 import { positionChart, predictionChart, warmBetCharts, warmPositionCharts } from '../market/lens-chart'
 import { type MarketInfo, marketInfo } from '../market/markets'
 import { perpList } from '../market/perps'
+import type { MoneyJob } from '../money/book'
+import { MoneyDesk } from '../money/desk'
+import { newClientRef } from '../money/pipeline'
+import { unsettledRows } from '../money/reconcile'
 import { cachedContext, contextCard, warmContext } from '../nansen/context'
 import { type WalletMove, walletMoveWords } from '../nansen/move'
 import { type AlertPrefs, getAlertPrefs, getViewMode, setGlassesSettings, setMuted } from '../settings'
@@ -209,6 +216,7 @@ import {
   overLimit,
   riskUsd,
   type TradeOrder,
+  venueActionLabel,
 } from '../trade/orders'
 import {
   afterStep,
@@ -243,6 +251,7 @@ import type {
   EarnOrder,
   Fill,
   OpenOrder,
+  OpenResult,
   Position,
   PredictionAction,
   SwapOrder,
@@ -273,6 +282,18 @@ const BULK_DONE: Record<BulkKind, string> = {
   close: 'Closed',
 }
 
+/** An Activity row a restart left Sending or Unknown, as `money/reconcile.ts` lists them. */
+export interface CutOffSend {
+  id: string
+  connectionId: string
+  venue: VenueId
+  mode: Mode
+  kind: string
+  summary: string
+  detail: Record<string, unknown>
+  createdAt: Date
+}
+
 /**
  * What a tap did: its Result's words, what it acted on ("NEAR", "perps"),
  * its Activity record, or (`changed`) nothing at all because the reviewed
@@ -280,6 +301,8 @@ const BULK_DONE: Record<BulkKind, string> = {
  */
 export interface Executed {
   result: ActionResult
+  /** Where the money action stands (`money.ts`): an Unknown settles later, in its Activity row. */
+  state?: MoneyState
   /** The old name for what it acted on, kept for callers that only show a title. */
   title: string
   target?: string
@@ -289,6 +312,11 @@ export interface Executed {
   unsaved?: boolean
   changed?: { card: Card; actionId: string }
 }
+/** "Opened 0.01 BTC long" said of an order that added to a long: "Added 0.01 BTC to your long". */
+function addedWords(headline: string): string {
+  return headline.replace(/^Opened (\S+) (\S+) (long|short)$/, 'Added $1 $2 to your $3')
+}
+
 /** A winner this close to its entry has nothing to lock yet. */
 const BULK_MIN_ENTRY_PCT = 0.1
 
@@ -581,6 +609,8 @@ export class UserLive {
   private readonly recentFills: Fill[] = []
   /** Sōba's own orders being sent, per account: a fill that arrives meanwhile waits for their ids. */
   private readonly inFlight = new Map<string, Set<Promise<unknown>>>()
+  /** Every money send goes through here (`money/`): one row from the start, Unknown when no answer. */
+  private readonly money: MoneyDesk
   /** Every stop and target seen in open orders, by order id: when one fills, it says so. */
   private readonly triggers = new Map<string, VenueOrder>()
   private readonly protectionChangedAt = new Map<string, number>()
@@ -645,6 +675,16 @@ export class UserLive {
 
   constructor(private readonly userId: string) {
     this.readOnly = isDemoUser(userId)
+    this.money = new MoneyDesk({
+      userId,
+      log: (row) => this.log({ userId, ...row }),
+      lenses: () => this.looking(),
+      keepRunning: () => this.hold(),
+      refreshed: (connectionId) => {
+        void this.watches.get(connectionId)?.watch?.refresh()
+        this.pushDeckNow()
+      },
+    })
   }
 
   get viewMode(): Mode {
@@ -2239,54 +2279,65 @@ export class UserLive {
     const presets = this.prefs.settings.presets
     const blocked = this.refusal(connectionId, 'copy-call', presets.copyMarginUsd)
     if (blocked) return { title, result: { ok: false, headline: blocked[0] ?? '', detail: blocked[1] } }
-    const result = await entry.watch.open({
+    const { conn } = entry
+    const open = entry.watch.open
+    const leverage = copyLeverage(call, presets)
+    const order: OpenOrder = {
       symbol: call.symbol,
       side: call.side,
-      sizeUsd: presets.copyMarginUsd * copyLeverage(call, presets),
-      leverage: copyLeverage(call, presets),
+      sizeUsd: presets.copyMarginUsd * leverage,
+      leverage,
       stop: call.stop,
       takeProfit: call.targets[0] ?? null,
-    })
-    this.rememberOrder(connectionId, result.venueRef)
-    const { conn } = entry
-    if (result.ok) {
-      const settled = await settleCall(call.id, 'copied', {
-        copyConnectionId: conn.id,
-        copyVenue: conn.venue,
-        copyMode: conn.mode,
-        copyRef: result.venueRef ?? null,
-        copyFillPrice: result.fillPrice ?? null,
-        copySize: result.size ?? null,
-      })
-      if (settled) void refreshStatus(settled)
     }
-    await this.log({
-      userId: this.userId,
-      connectionId: conn.id,
-      venue: conn.venue,
-      mode: conn.mode,
+    const clientRef = newClientRef()
+    const before = this.heldSize(conn.id, call.symbol)
+    const sent = price ? ((call.side === 'long' ? 1 : -1) * order.sizeUsd) / price : undefined
+    const copied = await this.sendMoney({
+      conn,
+      title,
+      target: call.symbol,
       kind: 'copy',
-      status: result.ok ? 'done' : 'failed',
-      summary: [result.headline, result.detail].filter(Boolean).join(' · '),
+      label: headline(ticketFromRow(call)),
+      instrument: call.symbol,
+      clientRef,
       detail: {
         callId: call.id,
         call: headline(ticketFromRow(call)),
         from: call.sourceTitle,
-        venueRef: result.venueRef ?? null,
+        before,
+        sent: sent ?? null,
       },
-    }).catch(() => {})
-    hub.publishActivity(this.userId)
-    if (!result.ok) {
+      // A copy started from Telegram answers there; only a failure gets its own message.
+      receipt: false,
+      send: () =>
+        this.sending(conn.id, open({ ...order, clientRef })).then((r) => this.remembered(connectionId, r)),
+      evidence: this.orderEvidence(conn.id, call.symbol, clientRef, before, sent),
+      after: async (result) => {
+        if (result.ok) {
+          const settled = await settleCall(call.id, 'copied', {
+            copyConnectionId: conn.id,
+            copyVenue: conn.venue,
+            copyMode: conn.mode,
+            copyRef: result.venueRef ?? null,
+            copyFillPrice: (result as OpenResult).fillPrice ?? null,
+            copySize: (result as OpenResult).size ?? null,
+          })
+          if (settled) void refreshStatus(settled)
+        }
+        return undefined
+      },
+    })
+    if (copied.state === 'failed')
       void telegramNotice(this.userId, 'receipt', {
         title: `${title}: copy failed`,
         text: [
           `${headline(ticketFromRow(call))} from ${call.sourceTitle}`,
-          [result.headline, result.detail].filter(Boolean).join(' · '),
+          [copied.result.headline, copied.result.detail].filter(Boolean).join(' · '),
         ],
       })
-    }
     await this.callsChanged()
-    return { title, result }
+    return copied
   }
 
   private async executeIgnore(callId: string): Promise<Executed> {
@@ -2565,68 +2616,75 @@ export class UserLive {
         mode: conn.mode,
         result: { ok: false, headline: 'Not sent', detail: blocked[0] },
       }
+    const execute = watch.execute
+    if (!execute)
+      return {
+        title,
+        target,
+        mode: conn.mode,
+        result: { ok: false, headline: 'Not sent', detail: 'Trading is off for this account' },
+      }
     const sentAt = Date.now()
-    const result: ActionResult = watch.execute
-      ? await this.sending(conn.id, watch.execute(exact, position))
-      : {
-          ok: false,
-          headline: 'Not sent',
-          detail: 'Trading is off for this account',
-        }
-    this.rememberOrder(connectionId, result.venueRef)
-    // Until the venue's next read, the cached position carries what this step is known to have
-    // done, so the next step of the same plan is checked against it (a stop cleared, then set).
-    if (
-      result.ok &&
-      (exact.kind === 'clearStop' ||
-        exact.kind === 'clearTarget' ||
-        exact.kind === 'stop' ||
-        exact.kind === 'target')
-    ) {
-      if (exact.kind === 'clearStop' || exact.kind === 'stop')
-        this.invalidateProtection(connectionId, exact.instrument, exact.side)
-      const held = snapshot?.positions
-      const at =
-        held?.findIndex((p) => p.instrument === position.instrument && p.side === position.side) ?? -1
-      if (held && at >= 0) held[at] = afterStep(held[at]!, exact)
-    }
-    if (result.ok && opts.result !== false)
-      await this.resultWords(result, connectionId, exact, position, watch, sentAt)
-    const record = await this.log({
-      userId: this.userId,
-      connectionId: conn.id,
-      venue: conn.venue,
-      mode: conn.mode,
+    const clientRef = newClientRef()
+    const before = this.heldSize(conn.id, position.symbol)
+    // A close is an order: it can be found by Sōba's id, and it moves the position by what it closes.
+    const closing = exact.kind === 'close' ? (exact.size ?? (position.size * exact.percent) / 100) : 0
+    const sent = closing ? (position.side === 'long' ? -closing : closing) : undefined
+    return this.sendMoney({
+      conn,
+      title,
+      target,
       kind: action.kind,
-      status: !result.ok ? 'failed' : result.outcome === 'partial' ? 'partial' : 'done',
-      summary: [result.headline, result.detail].filter(Boolean).join(' · '),
-      detail: {
-        action: exact,
-        venueRef: result.venueRef ?? null,
-        lines: result.lines ?? [],
-        // The numbers Activity says it in: what filled, at what price, for how much, and its P/L.
-        ...(result.filled !== undefined && result.avgPrice !== undefined
-          ? {
-              outcome: {
-                size: result.filled,
-                price: result.avgPrice,
-                valueUsd: result.filled * result.avgPrice,
-                ...(result.pnlUsd !== undefined
-                  ? { pnlUsd: result.pnlUsd, pnlAfterFees: result.pnlAfterFees === true }
-                  : {}),
-              },
-            }
-          : {}),
-        ...extra,
+      label: venueActionLabel(exact, position),
+      instrument: position.symbol,
+      clientRef,
+      detail: { action: exact, before, sent: sent ?? null, ...extra },
+      send: () =>
+        this.sending(conn.id, execute(exact, position, { clientRef })).then((r) =>
+          this.remembered(connectionId, r),
+        ),
+      evidence:
+        exact.kind === 'close'
+          ? this.orderEvidence(conn.id, position.symbol, clientRef, before, sent)
+          : undefined,
+      after: async (result) => {
+        // Until the venue's next read, the cached position carries what this step is known to have
+        // done, so the next step of the same plan is checked against it (a stop cleared, then set).
+        if (
+          result.ok &&
+          (exact.kind === 'clearStop' ||
+            exact.kind === 'clearTarget' ||
+            exact.kind === 'stop' ||
+            exact.kind === 'target')
+        ) {
+          if (exact.kind === 'clearStop' || exact.kind === 'stop')
+            this.invalidateProtection(connectionId, exact.instrument, exact.side)
+          const held = snapshot?.positions
+          const at =
+            held?.findIndex((p) => p.instrument === position.instrument && p.side === position.side) ?? -1
+          if (held && at >= 0) held[at] = afterStep(held[at]!, exact)
+        }
+        if (result.ok && opts.result !== false)
+          await this.resultWords(result, connectionId, exact, position, watch, sentAt)
+        void watch.refresh()
+        return {
+          lines: result.lines ?? [],
+          // The numbers Activity says it in: what filled, at what price, for how much, and its P/L.
+          ...(result.filled !== undefined && result.avgPrice !== undefined
+            ? {
+                outcome: {
+                  size: result.filled,
+                  price: result.avgPrice,
+                  valueUsd: result.filled * result.avgPrice,
+                  ...(result.pnlUsd !== undefined
+                    ? { pnlUsd: result.pnlUsd, pnlAfterFees: result.pnlAfterFees === true }
+                    : {}),
+                },
+              }
+            : {}),
+        }
       },
-    }).catch(() => undefined)
-    hub.publishActivity(this.userId)
-    void telegramNotice(this.userId, 'receipt', {
-      title: result.ok ? title : `${title}: not done`,
-      text: [[result.headline, result.detail].filter(Boolean).join(' · ')],
     })
-    void watch.refresh()
-    return { result, title, target, mode: conn.mode, ...(record ? { record } : { unsaved: true }) }
   }
 
   // ── Money menu (Lens 2.0): Protect all · Lock profits · Close all ─────────
@@ -3106,46 +3164,42 @@ export class UserLive {
         result: { ok: false, headline: blocked[0] ?? '', detail: blocked[1] },
       }
     }
-    const result: ActionResult = watch.executePrediction
-      ? await watch.executePrediction(action, holding)
-      : {
+    const trade = watch.executePrediction
+    if (!trade)
+      return {
+        title: VENUES[conn.venue].name,
+        target: 'bet',
+        mode: conn.mode,
+        result: {
           ok: false,
           headline: conn.mode === 'test' ? 'Testnet is read-only here' : 'This connection is read-only',
           detail: conn.mode === 'test' ? 'Switch to Live to trade' : 'Turn on trading on the website',
-        }
-    this.rememberOrder(connectionId, result.venueRef)
-    if (result.ok) {
-      this.ownPredictionTrades.push({
-        connectionId,
-        tokenId: action.tokenId,
-        side: action.kind,
-        at: Date.now(),
-      })
-      if (this.ownPredictionTrades.length > OWN_ORDERS_KEPT) this.ownPredictionTrades.shift()
-    }
-    const record = await this.log({
-      userId: this.userId,
-      connectionId: conn.id,
-      venue: conn.venue,
-      mode: conn.mode,
-      kind: action.kind,
-      status: result.ok ? 'done' : 'failed',
-      summary: [result.headline, result.detail].filter(Boolean).join(' · '),
-      detail: { action, market: holding.title, venueRef: result.venueRef ?? null, ...extra },
-    }).catch(() => undefined)
-    hub.publishActivity(this.userId)
-    void telegramNotice(this.userId, 'receipt', {
-      title: result.ok ? VENUES[conn.venue].name : `${VENUES[conn.venue].name}: not done`,
-      text: [[result.headline, result.detail].filter(Boolean).join(' · '), holding.title],
-    })
-    void watch.refresh()
-    return {
-      result,
+        },
+      }
+    return this.sendMoney({
+      conn,
       title: VENUES[conn.venue].name,
       target: 'bet',
-      mode: conn.mode,
-      ...(record ? { record } : { unsaved: true }),
-    }
+      kind: action.kind,
+      label: `${action.kind === 'sell' ? 'Sell' : 'Buy'} ${holding.outcome}`,
+      instrument: action.tokenId,
+      detail: { action, market: holding.title, ...extra },
+      receipt: holding.title,
+      send: () => trade(action, holding).then((r) => this.remembered(connectionId, r)),
+      after: async (result) => {
+        if (result.ok) {
+          this.ownPredictionTrades.push({
+            connectionId,
+            tokenId: action.tokenId,
+            side: action.kind,
+            at: Date.now(),
+          })
+          if (this.ownPredictionTrades.length > OWN_ORDERS_KEPT) this.ownPredictionTrades.shift()
+        }
+        void watch.refresh()
+        return undefined
+      },
+    })
   }
 
   // ── Website trades ─────────────────────────────────────────────────────
@@ -3172,8 +3226,10 @@ export class UserLive {
       const title = VENUES[entry.conn.venue].name
       const worded = await this.wordRequest(req)
       if ('refusal' in worded) return refused(title, worded.refusal)
-      const blocked = this.refusal(entry.conn.id, actionForOrder(worded.order), riskUsd(worded.order), 'web')
-      if (blocked) return refused(title, blocked)
+      const blocked =
+        this.money.busy(entry.conn.id, this.coinOf(worded.order)) ??
+        this.refusal(entry.conn.id, actionForOrder(worded.order), riskUsd(worded.order), 'web')
+      if (blocked) return refused(title, [...blocked])
       const { id, expiresAt } = this.tickets.hold(worded.order)
       return {
         ok: true,
@@ -3186,6 +3242,44 @@ export class UserLive {
           expiresAt,
         },
       }
+    } finally {
+      release()
+    }
+  }
+
+  /**
+   * Sends a restart cut off (still Sending or Unknown in Activity): once the
+   * account is read, each is checked against it as if it had just gone
+   * Unknown, and the user hears how it ended (`money/reconcile.ts`).
+   */
+  async recheckSends(rows: CutOffSend[]): Promise<void> {
+    const release = this.hold()
+    try {
+      await this.syncing
+      await this.settle(LIVE.firstReadWaitMs)
+      await Promise.all(
+        rows.map((row) => {
+          const d = row.detail
+          const clientRef = String(d.clientRef)
+          const coin = typeof d.instrument === 'string' ? d.instrument : undefined
+          const before = typeof d.before === 'number' ? d.before : undefined
+          const sent = typeof d.sent === 'number' ? d.sent : undefined
+          const job: MoneyJob = {
+            conn: { id: row.connectionId, venue: row.venue, mode: row.mode },
+            app: VENUES[row.venue].name,
+            kind: row.kind,
+            label: typeof d.label === 'string' ? d.label : row.summary,
+            instrument: coin,
+            clientRef,
+            evidence:
+              coin && before !== undefined
+                ? this.orderEvidence(row.connectionId, coin, clientRef, before, sent)
+                : undefined,
+          }
+          const sentAt = typeof d.sentAt === 'number' ? d.sentAt : row.createdAt.getTime()
+          return this.money.recheck(job, row.id, sentAt).catch(() => undefined)
+        }),
+      )
     } finally {
       release()
     }
@@ -3235,15 +3329,35 @@ export class UserLive {
     try {
       await this.syncing
       const extra = held.heard ? { via: 'ask', heard: held.heard } : { via: 'web' }
-      const { result, title } =
-        ticket.kind === 'alert'
-          ? { title: 'Alerts', result: await this.setSpokenAlert(ticket) }
-          : ticket.kind === 'shortcut'
-            ? await this.execute(ticket.actionId, timeZone)
-            : ticket.kind === 'rule' || ticket.kind === 'ruleSwitch'
-              ? await this.saveSpokenRule(ticket)
-              : await this.runOrder(ticket, extra)
-      return { ok: result.ok, title, headline: result.headline, detail: result.detail }
+      if (
+        ticket.kind === 'alert' ||
+        ticket.kind === 'shortcut' ||
+        ticket.kind === 'rule' ||
+        ticket.kind === 'ruleSwitch'
+      ) {
+        const { result, title } =
+          ticket.kind === 'alert'
+            ? { title: 'Alerts', result: await this.setSpokenAlert(ticket) }
+            : ticket.kind === 'shortcut'
+              ? await this.execute(ticket.actionId, timeZone)
+              : await this.saveSpokenRule(ticket)
+        return { ok: result.ok, title, headline: result.headline, detail: result.detail }
+      }
+      const executed = await this.runOrder(ticket, extra)
+      const { result } = executed
+      return {
+        ok: result.ok,
+        title: executed.title,
+        headline: result.headline,
+        detail: result.detail,
+        state: executed.state ?? stateOf(result),
+        ...(executed.record ? { record: executed.record } : {}),
+        about: {
+          connectionId: ticket.connectionId,
+          symbol: this.coinOf(ticket),
+          ...(result.resting && result.venueRef ? { orderId: result.venueRef } : {}),
+        },
+      }
     } finally {
       release()
     }
@@ -3399,6 +3513,7 @@ export class UserLive {
         venue: conn.venue,
         mode: conn.mode,
         account: this.accountName(conn.id),
+        held: this.heldSide(conn.id, order.symbol),
       })
       return {
         ...outcome,
@@ -3418,6 +3533,12 @@ export class UserLive {
 
   private runOrder(order: TradeOrder, extra: Record<string, unknown>): Promise<Executed> {
     const conn = this.watches.get(order.connectionId)?.conn
+    const busy = this.money.busy(order.connectionId, this.coinOf(order))
+    if (busy)
+      return Promise.resolve({
+        title: conn ? VENUES[conn.venue].name : 'Sōba',
+        result: { ok: false, headline: busy[0] ?? '', detail: busy[1] },
+      })
     const surface: Surface =
       extra.via === 'telegram'
         ? 'telegram'
@@ -3826,7 +3947,13 @@ export class UserLive {
     const id = encodeOpen(conn.id, symbol, side, marginUsd)
     return {
       id,
-      ...openWords(order, { mark, venue: conn.venue, mode: conn.mode, account: this.accountName(conn.id) }),
+      ...openWords(order, {
+        mark,
+        venue: conn.venue,
+        mode: conn.mode,
+        account: this.accountName(conn.id),
+        held: this.heldSide(conn.id, symbol),
+      }),
       terms: sealTerms(id, openTerms(order)),
     }
   }
@@ -4071,30 +4198,33 @@ export class UserLive {
           },
         }
     }
-    const result = await this.sending(conn.id, open(order))
-    this.rememberOrder(connectionId, result.venueRef)
-    const record = await this.log({
-      userId: this.userId,
-      connectionId: conn.id,
-      venue: conn.venue,
-      mode: conn.mode,
-      kind: order.reduceOnly ? 'reduce' : 'open',
-      status: result.ok ? 'done' : 'failed',
-      summary: [result.headline, result.detail].filter(Boolean).join(' · '),
-      detail: { order, venueRef: result.venueRef ?? null, ...extra },
-    }).catch(() => undefined)
-    hub.publishActivity(this.userId)
-    void telegramNotice(this.userId, 'receipt', {
-      title: result.ok ? title : `${title}: not done`,
-      text: [[result.headline, result.detail].filter(Boolean).join(' · ')],
-    })
-    return {
-      result,
+    const clientRef = newClientRef()
+    const before = this.heldSize(conn.id, order.symbol)
+    const up = order.side === 'long' ? 1 : -1
+    const mark = await this.markOf(connectionId, order.symbol)
+    const at = order.orderType === 'limit' || order.orderType === 'stop' ? (order.price ?? mark) : mark
+    const sent = at ? (up * order.sizeUsd) / at : undefined
+    // An order on the side already held adds to that position, and its receipt says so (bug 2).
+    const adds = !order.reduceOnly && before !== 0 && Math.sign(before) === up
+    return this.sendMoney({
+      conn,
       title,
       target: order.symbol,
-      mode: conn.mode,
-      ...(record ? { record } : { unsaved: true }),
-    }
+      kind: order.reduceOnly ? 'reduce' : 'open',
+      label: order.reduceOnly
+        ? `Reduce ${order.symbol}`
+        : `${up > 0 ? 'Long' : 'Short'} ${order.symbol} ${order.leverage}x · $${Math.round(order.sizeUsd).toLocaleString('en-US')}`,
+      instrument: order.symbol,
+      clientRef,
+      detail: { order, before, sent: sent ?? null, ...extra },
+      send: () =>
+        this.sending(conn.id, open({ ...order, clientRef })).then((r) => this.remembered(connectionId, r)),
+      evidence: this.orderEvidence(conn.id, order.symbol, clientRef, before, sent),
+      after: async (result) => {
+        if (adds && result.ok && !result.resting) result.headline = addedWords(result.headline)
+        return undefined
+      },
+    })
   }
 
   /** Cancel a waiting order (a limit, a stop, a target, a TWAP). */
@@ -4185,29 +4315,26 @@ export class UserLive {
     const blocked = this.refusal(conn.id, 'bet', order.usd)
     if (blocked)
       return { title, target: 'bet', result: { ok: false, headline: blocked[0] ?? '', detail: blocked[1] } }
-    const result = await watch.placeBet!(order)
-    this.rememberOrder(connectionId, result.venueRef)
-    if (result.ok) {
-      this.ownPredictionTrades.push({ connectionId, tokenId: order.tokenId, side: 'buy', at: Date.now() })
-      if (this.ownPredictionTrades.length > OWN_ORDERS_KEPT) this.ownPredictionTrades.shift()
-    }
-    const record = await this.log({
-      userId: this.userId,
-      connectionId: conn.id,
-      venue: conn.venue,
-      mode: conn.mode,
+    const place = watch.placeBet!
+    return this.sendMoney({
+      conn,
+      title,
+      target: 'bet',
       kind: 'buy',
-      status: result.ok ? 'done' : 'failed',
-      summary: [result.headline, result.detail].filter(Boolean).join(' · '),
-      detail: { bet: order, market: order.question, venueRef: result.venueRef ?? null, ...extra },
-    }).catch(() => undefined)
-    hub.publishActivity(this.userId)
-    void telegramNotice(this.userId, 'receipt', {
-      title: result.ok ? title : `${title}: not done`,
-      text: [[result.headline, result.detail].filter(Boolean).join(' · '), order.question],
+      label: `Bet $${order.usd} on ${order.outcome}`,
+      instrument: order.tokenId,
+      detail: { bet: order, market: order.question, ...extra },
+      receipt: order.question,
+      send: () => place(order).then((r) => this.remembered(connectionId, r)),
+      after: async (result) => {
+        if (result.ok) {
+          this.ownPredictionTrades.push({ connectionId, tokenId: order.tokenId, side: 'buy', at: Date.now() })
+          if (this.ownPredictionTrades.length > OWN_ORDERS_KEPT) this.ownPredictionTrades.shift()
+        }
+        void watch.refresh()
+        return undefined
+      },
     })
-    void watch.refresh()
-    return { result, title, target: 'bet', mode: conn.mode, ...(record ? { record } : { unsaved: true }) }
   }
 
   /** Earn positions for the lens and voice, from the last read; a stale one starts a new read. */
@@ -4334,24 +4461,19 @@ export class UserLive {
         result: { ok: false, headline: 'Sōba can’t move this one', detail: 'Do it on the website' },
       }
     const { conn } = entry
-    const result = await entry.watch.earnMove(order)
-    this.resetEarn()
-    const record = await this.log({
-      userId: this.userId,
-      connectionId: conn.id,
-      venue: conn.venue,
-      mode: conn.mode,
+    const move = entry.watch.earnMove
+    return this.sendMoney({
+      conn,
+      title,
       kind: 'earn',
-      status: result.ok ? 'done' : 'failed',
-      summary: [result.headline, result.detail].filter(Boolean).join(' · '),
+      label: what,
       detail: { earn: { product: order.product.key, action: order.action, amount: order.amount }, ...extra },
-    }).catch(() => undefined)
-    hub.publishActivity(this.userId)
-    void telegramNotice(this.userId, 'receipt', {
-      title: result.ok ? title : `${title}: not done`,
-      text: [[result.headline, result.detail].filter(Boolean).join(' · ')],
+      send: () => move(order),
+      after: async () => {
+        this.resetEarn()
+        return undefined
+      },
     })
-    return { result, title, mode: conn.mode, ...(record ? { record } : { unsaved: true }) }
   }
 
   private async runCancel(
@@ -4374,25 +4496,23 @@ export class UserLive {
     const blocked = this.refusal(connectionId, 'cancel')
     if (blocked) return { title, result: { ok: false, headline: blocked[0] ?? '', detail: blocked[1] } }
     const { conn } = entry
-    const result = await entry.watch.cancel(order)
-    if (result.ok && order.kind === 'stop')
-      this.invalidateProtection(connectionId, order.instrument, order.side === 'sell' ? 'long' : 'short')
-    const record = await this.log({
-      userId: this.userId,
-      connectionId: conn.id,
-      venue: conn.venue,
-      mode: conn.mode,
+    const cancel = entry.watch.cancel
+    return this.sendMoney({
+      conn,
+      title,
       kind: 'cancel',
-      status: result.ok ? 'done' : 'failed',
-      summary: [result.headline, result.detail].filter(Boolean).join(' · '),
+      label: `Cancel ${order.kind} ${order.side} ${order.symbol}`,
+      instrument: order.symbol,
       detail: { order, ...extra },
-    }).catch(() => undefined)
-    hub.publishActivity(this.userId)
-    void telegramNotice(this.userId, 'receipt', {
-      title: result.ok ? title : `${title}: not done`,
-      text: [[result.headline, result.detail].filter(Boolean).join(' · ')],
+      send: () => cancel(order),
+      after: async (result) => {
+        if (result.ok && order.kind === 'stop')
+          this.invalidateProtection(connectionId, order.instrument, order.side === 'sell' ? 'long' : 'short')
+        // The row that placed it turns Cancelled too.
+        if (result.ok) await markOrderCancelled(this.userId, connectionId, order.orderId).catch(() => {})
+        return undefined
+      },
     })
-    return { result, title, mode: conn.mode, ...(record ? { record } : { unsaved: true }) }
   }
 
   /**
@@ -4426,27 +4546,24 @@ export class UserLive {
     )
     if (blocked) return { title, result: { ok: false, headline: blocked[0] ?? '', detail: blocked[1] } }
     const { conn } = entry
-    const result =
-      move.kind === 'swap'
-        ? await (watch.swap as NonNullable<VenueWatch['swap']>)(move.order)
-        : await (watch.transfer as NonNullable<VenueWatch['transfer']>)(move.order)
-    const record = await this.log({
-      userId: this.userId,
-      connectionId: conn.id,
-      venue: conn.venue,
-      mode: conn.mode,
+    return this.sendMoney({
+      conn,
+      title,
       kind: move.kind,
-      status: result.ok ? 'done' : 'failed',
-      summary: [result.headline, result.detail].filter(Boolean).join(' · '),
+      label:
+        move.kind === 'swap'
+          ? `Swap ${move.order.sell} to ${move.order.buy}`
+          : `Move $${move.order.amountUsd} to ${move.order.to}`,
       detail: { order: move.order, ...extra },
-    }).catch(() => undefined)
-    hub.publishActivity(this.userId)
-    void telegramNotice(this.userId, 'receipt', {
-      title: result.ok ? title : `${title}: not done`,
-      text: [[result.headline, result.detail].filter(Boolean).join(' · ')],
+      send: () =>
+        move.kind === 'swap'
+          ? (watch.swap as NonNullable<VenueWatch['swap']>)(move.order)
+          : (watch.transfer as NonNullable<VenueWatch['transfer']>)(move.order),
+      after: async (result) => {
+        if (result.ok) this.pushDeckNow()
+        return undefined
+      },
     })
-    if (result.ok) this.pushDeckNow()
-    return { result, title, mode: conn.mode, ...(record ? { record } : { unsaved: true }) }
   }
 
   /** A spot coin's price on this login's network now (Hyperliquid's spot book; elsewhere the shared quote). */
@@ -4509,7 +4626,13 @@ export class UserLive {
       if (blocked) return { refusal: blocked }
       return {
         order: { kind: 'open', connectionId: conn.id, order },
-        ...openWords(order, { mark, venue: conn.venue, mode: conn.mode, account: this.accountName(conn.id) }),
+        ...openWords(order, {
+          mark,
+          venue: conn.venue,
+          mode: conn.mode,
+          account: this.accountName(conn.id),
+          held: this.heldSide(conn.id, order.symbol),
+        }),
       }
     }
     if (req.kind === 'cancel') {
@@ -4975,10 +5098,138 @@ export class UserLive {
     return order
   }
 
+  /**
+   * The order's id, kept the moment the app answers (before any late-answer
+   * handling), so its own fill is known as Sōba's and never notified twice.
+   */
+  private remembered<T extends ActionResult>(connectionId: string, result: T): T {
+    this.rememberOrder(connectionId, result.venueRef)
+    return result
+  }
+
   private rememberOrder(connectionId: string, venueRef: string | undefined): void {
     if (!venueRef) return
     this.ownOrders.push(`${connectionId}:${venueRef}`)
     if (this.ownOrders.length > OWN_ORDERS_KEPT) this.ownOrders.shift()
+  }
+
+  /**
+   * A money send through the desk (`money/`): its Activity row first, the
+   * app's answer within 10 s or Unknown, the follow-up in `after`, and the
+   * Telegram receipt when it answered in time (a late one reaches the user
+   * where they are, from the desk).
+   */
+  private async sendMoney(input: {
+    conn: { id: string; venue: VenueId; mode: Mode }
+    title: string
+    target?: string
+    kind: string
+    label: string
+    instrument?: string
+    clientRef?: string
+    detail: Record<string, unknown>
+    send: () => Promise<ActionResult>
+    after?: (result: ActionResult) => Promise<Record<string, unknown> | undefined>
+    evidence?: MoneyJob['evidence']
+    /** A second line for the Telegram receipt (the market's name); `false` sends none. */
+    receipt?: string | false
+  }): Promise<Executed> {
+    const done = await this.money.run({
+      conn: input.conn,
+      app: input.title,
+      kind: input.kind,
+      label: input.label,
+      instrument: input.instrument,
+      clientRef: input.clientRef ?? newClientRef(),
+      detail: input.detail,
+      send: input.send,
+      after: input.after,
+      evidence: input.evidence,
+    })
+    if (done.state !== 'unknown' && input.receipt !== false) {
+      const r = done.result
+      void telegramNotice(this.userId, 'receipt', {
+        title: r.ok ? input.title : `${input.title}: not done`,
+        text: [[r.headline, r.detail].filter(Boolean).join(' · '), input.receipt ?? ''].filter(Boolean),
+      })
+    }
+    return {
+      result: done.result,
+      state: done.state,
+      title: input.title,
+      target: input.target,
+      mode: input.conn.mode,
+      ...(done.record ? { record: done.record } : { unsaved: true }),
+    }
+  }
+
+  /** A coin's position on one account now, signed (long positive), in the coin. */
+  private heldSize(connectionId: string, coin: string): number {
+    const positions = this.snapshots.get(connectionId)?.positions ?? []
+    return positions
+      .filter((p) => p.symbol === coin)
+      .reduce((sum, p) => sum + (p.side === 'long' ? p.size : -p.size), 0)
+  }
+
+  /** The side held in a coin on one account, if any. */
+  private heldSide(connectionId: string, coin: string): 'long' | 'short' | undefined {
+    const held = this.heldSize(connectionId, coin)
+    return held > 0 ? 'long' : held < 0 ? 'short' : undefined
+  }
+
+  /** The coin (or market) a money action is on: an Unknown there holds new actions on it. */
+  private coinOf(order: TradeOrder): string | undefined {
+    switch (order.kind) {
+      case 'open':
+      case 'cancel':
+        return order.order.symbol
+      case 'venue':
+        return (
+          this.snapshots
+            .get(order.connectionId)
+            ?.positions.find((p) => p.instrument === order.action.instrument)?.symbol ??
+          order.action.instrument
+        )
+      case 'bet':
+        return order.order.tokenId
+      case 'prediction':
+        return order.action.tokenId
+      default:
+        return undefined
+    }
+  }
+
+  /**
+   * What the account shows about one of Sōba's sends, for an Unknown: the
+   * order by Sōba's id (when the app can look it up), and the position before
+   * and now. `sent` is signed like the position.
+   */
+  private orderEvidence(
+    connectionId: string,
+    coin: string,
+    clientRef: string,
+    before: number,
+    sent?: number,
+  ) {
+    return async (sentAt: number) => {
+      const watch = this.watches.get(connectionId)?.watch
+      if (!watch) return null
+      await watch.refresh().catch(() => {})
+      const order = await watch.findOrder?.(clientRef, coin, sentAt).catch(() => null)
+      return {
+        ...(order ? { order } : {}),
+        position: { before, now: this.heldSize(connectionId, coin) },
+        ...(sent ? { sent } : {}),
+      }
+    }
+  }
+
+  /** A Telegram receipt for an answer that came in time (the user's receipt setting decides). */
+  private receipt(title: string, result: ActionResult): void {
+    void telegramNotice(this.userId, 'receipt', {
+      title: result.ok ? title : `${title}: not done`,
+      text: [[result.headline, result.detail].filter(Boolean).join(' · ')],
+    })
   }
 
   // ── Streams ────────────────────────────────────────────────────────────
@@ -5541,6 +5792,15 @@ export function liveFor(userId: string): UserLive {
     registry.set(userId, live)
   }
   return live
+}
+
+/** Every user's sends a restart cut off, each checked by that user's engine. */
+export async function recheckCutOffSends(): Promise<void> {
+  const rows = await unsettledRows()
+  const byUser = new Map<string, typeof rows>()
+  for (const row of rows) byUser.set(row.userId, [...(byUser.get(row.userId) ?? []), row])
+  for (const [userId, list] of byUser) void liveFor(userId).recheckSends(list)
+  if (rows.length) console.log(`[money] checking ${rows.length} send(s) a restart cut off`)
 }
 
 /** The user's engine if one exists, without creating it. */

@@ -1,6 +1,7 @@
 import { entryRules, VENUES } from '@soba/core'
 import type { Exchange, Market } from 'ccxt'
 import { formatQty, formatUsdPrice } from '../../cards/numbers'
+import { venueClientId } from '../client-id'
 import type { OpenOrder, OpenResult } from '../types'
 import { friendlyFailure } from './actions'
 import type { CexVenue } from './exchange'
@@ -93,7 +94,10 @@ export async function openCex(input: {
       return { ok: false, headline: 'Too small to place', detail: `Raise the size for ${order.symbol}` }
 
     const side = order.side === 'long' ? 'buy' : 'sell'
-    const params: Params = venue === 'okx' ? { marginMode } : {}
+    const params: Params = {
+      ...(venue === 'okx' ? { marginMode } : {}),
+      ...(order.clientRef ? { clientOrderId: venueClientId(venue, order.clientRef) } : {}),
+    }
     if (input.hedgeMode) {
       if (venue === 'binance') params.positionSide = positionSide === 'long' ? 'LONG' : 'SHORT'
       if (venue === 'bybit') {

@@ -534,6 +534,20 @@ export function usePrepareTrade() {
   })
 }
 
+/**
+ * One money send's Activity row, read while it is Unknown (`41-money-flow.md`):
+ * every 2 s, and at once when the live stream says Activity changed (it sits
+ * under the `activity` key), until the account settles it.
+ */
+export function useMoneyRow(record: string | undefined, watching: boolean) {
+  return useQuery({
+    queryKey: ['activity', 'row', record ?? null],
+    queryFn: () => api<{ activity: ActivityDto }>(`/api/activity/${record}`).then((r) => r.activity),
+    enabled: Boolean(record) && watching,
+    refetchInterval: watching ? 2_000 : false,
+  })
+}
+
 /** Run a held ticket once. Activity and the portfolio refresh after. */
 export function useConfirmTicket() {
   const client = useQueryClient()

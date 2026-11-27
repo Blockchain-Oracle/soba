@@ -1,6 +1,7 @@
 import { type Card, DEMO_EXIT_ACTION, GLYPH, type Mode } from '@soba/core'
 import { charWrap, lensSafe } from '@soba/glass-format'
 import { env } from '../env'
+import type { ActionResult } from '../venues/types'
 
 /**
  * The deck a linked user sees. Index 0 is always the session card. Venue cards
@@ -105,6 +106,16 @@ export type ResultStatus =
   | 'Rejected'
   | 'Unknown'
   | 'Skipped'
+
+/** The Result's status word for an action's outcome. A refusal before sending is Not sent; a venue's is Rejected. */
+export function resultStatus(result: ActionResult): ResultStatus {
+  // No answer yet: Sōba is checking the account, and the result arrives as its own frame.
+  if (result.unknown) return 'Unknown'
+  if (result.pending || result.resting) return 'Waiting'
+  if (result.outcome === 'partial') return 'Partly done'
+  if (result.ok) return result.outcome === 'accepted' ? 'Accepted' : 'Done'
+  return result.outcome === 'rejected' ? 'Rejected' : 'Not sent'
+}
 
 /**
  * The Result after an action (final spec): "Result NEAR · TEST" with its

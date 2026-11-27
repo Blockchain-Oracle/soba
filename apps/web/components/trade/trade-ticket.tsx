@@ -20,13 +20,7 @@ import { MODE_NAME } from '@/components/app/mode-switch'
 import { AmountField, AmountInput, amountProblem, isDecimal } from '@/components/kit/amount-input'
 import { AssetIcon, VenueLogo } from '@/components/kit/asset-icon'
 import { FixLink } from '@/components/kit/fix-link'
-import {
-  MoneyResult,
-  type MoneyState,
-  RetryButton,
-  TicketCard,
-  type TicketFact,
-} from '@/components/kit/money-flow'
+import { MoneyResult, RetryButton, TicketCard, type TicketFact } from '@/components/kit/money-flow'
 import { buttonClasses } from '@/components/ui/button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Loading, Skeleton } from '@/components/ui/skeleton'
@@ -36,7 +30,7 @@ import { useConnectDialog } from '@/features/connect/connect-dialog'
 import { ApiError } from '@/lib/api'
 import { marketPrice, money } from '@/lib/format'
 import { useAlertPrefs, usePrepareTrade } from '@/lib/queries'
-import { appRoute } from '@/lib/routes'
+import { appRoute, ROUTES } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 
 /**
@@ -230,10 +224,10 @@ export function TradeTicket({
   const [tpText, setTpText] = useState('')
   const [slText, setSlText] = useState('')
   const [ticket, setTicket] = useState<TicketView | null>(null)
+  // Cancelling the order a send left resting: its own review, then the same result.
+  const [cancelling, setCancelling] = useState<TicketView | null>(null)
   // The last answer, and whether it came after a send (a failed send can be tried again).
   const [result, setResult] = useState<{ receipt: TradeReceipt; sent: boolean } | null>(null)
-  // The type that was sent: a market order fills, the others wait at the app.
-  const [sent, setSent] = useState<OrderType>('market')
   // What the picked login's venue can take (core ENTRY_RULES): the API refuses the rest.
   const rules = entryRules(selected?.venue ?? 'hyperliquid')
   const crossOnly = !rules.isolated && !onlyIsolated
@@ -353,7 +347,6 @@ export function TradeTicket({
     const req = request()
     if (!req) return
     setResult(null)
-    setSent(orderType)
     prepare.mutate(req, {
       onSuccess: (r) =>
         'ticket' in r ? setTicket(r.ticket) : setResult({ receipt: r.receipt, sent: false }),
@@ -368,8 +361,6 @@ export function TradeTicket({
         }),
     })
   }
-  // Where the answer leaves you (`41-money-flow.md` §1): filled, waiting at the app, or failed.
-  const resultState: MoneyState = !result?.receipt.ok ? 'failed' : sent === 'market' ? 'done' : 'resting'
   const verb = reduceOnly
     ? isBuy
       ? `Buy back ${symbol}`
@@ -477,6 +468,23 @@ export function TradeTicket({
     )
   }
 
+  if (cancelling)
+    return (
+      <div className={cn('flex flex-col', className)}>
+        <TicketCard
+          bare
+          ticket={cancelling}
+          tone="down"
+          confirmLabel="Cancel order"
+          onCancel={() => setCancelling(null)}
+          onDone={(r) => {
+            setCancelling(null)
+            setResult({ receipt: r, sent: true })
+          }}
+        />
+      </div>
+    )
+
   if (result?.sent) {
     const back = (label: string) => (
       <button
@@ -492,19 +500,63 @@ export function TradeTicket({
         <MoneyResult
           hero
           receipt={result.receipt}
-          state={resultState}
-          actions={
-            result.receipt.ok ? (
-              <>
-                <Link
-                  href={`${appRoute(selected.venue)}?tab=${resultState === 'done' ? 'positions' : 'orders'}`}
-                  className={buttonClasses('primary', 'md', 'w-full')}
-                >
-                  {resultState === 'done' ? 'View position' : 'View order'}
-                </Link>
-                {back('New trade')}
-              </>
-            ) : (
+          actions={(state, receipt) => {
+            const orderId = receipt.about?.orderId
+            if (state === 'resting')
+              return (
+                <>
+                  <Link
+                    href={`${appRoute(selected.venue)}?tab=orders`}
+                    className={buttonClasses('primary', 'md', 'w-full')}
+                  >
+                    View order
+                  </Link>
+                  {orderId && receipt.about ? (
+                    <button
+                      type="button"
+                      disabled={prepare.isPending}
+                      onClick={() =>
+                        prepare.mutate(
+                          { kind: 'cancel', connectionId: receipt.about!.connectionId, orderId },
+                          {
+                            onSuccess: (r) =>
+                              'ticket' in r
+                                ? setCancelling(r.ticket)
+                                : setResult({ receipt: r.receipt, sent: true }),
+                          },
+                        )
+                      }
+                      className={buttonClasses('ghost-danger', 'md', 'w-full')}
+                    >
+                      {prepare.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+                      Cancel order
+                    </button>
+                  ) : null}
+                  {back('New trade')}
+                </>
+              )
+            if (state === 'done' || state === 'partial' || state === 'approved')
+              return (
+                <>
+                  <Link
+                    href={`${appRoute(selected.venue)}?tab=positions`}
+                    className={buttonClasses('primary', 'md', 'w-full')}
+                  >
+                    View position
+                  </Link>
+                  {back('New trade')}
+                </>
+              )
+            if (state === 'unknown' || state === 'cancelled')
+              return (
+                <>
+                  <Link href={ROUTES.activity} className={buttonClasses('primary', 'md', 'w-full')}>
+                    Open Activity
+                  </Link>
+                  {back('New trade')}
+                </>
+              )
+            return (
               <>
                 {/* The graph knows the fix now (an approval gone, trading off): that, not a retry. */}
                 {blocked ? (
@@ -515,7 +567,7 @@ export function TradeTicket({
                 {back('Change it')}
               </>
             )
-          }
+          }}
         />
       </div>
     )

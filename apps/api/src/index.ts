@@ -8,6 +8,7 @@ import { seedDemo } from './demo/seed'
 import { env } from './env'
 import { startHistorySampler } from './history/sampler'
 import { startAgentChecks } from './live/agent-check'
+import { recheckCutOffSends } from './live/user-live'
 import { syncWalletAlerts } from './nansen/wallet-alerts'
 import { startGuestSweeper } from './sandbox/guests'
 import { startShortcutWatcher } from './shortcuts/watcher'
@@ -44,6 +45,8 @@ startTelegramSummaries()
 // Armed shortcuts keep their user's engine running with nothing open (plan §R5.5).
 startShortcutWatcher()
 void syncWalletAlerts().catch((error) => console.warn(`[nansen] ${String(error).slice(0, 120)}`))
+// Sends a restart cut off mid-flight are checked against their accounts, then settled (R6-5).
+void recheckCutOffSends().catch((error) => console.warn(`[money] ${String(error).slice(0, 120)}`))
 
 const wss = new WebSocketServer({ noServer: true })
 

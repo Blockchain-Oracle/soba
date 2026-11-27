@@ -3,6 +3,8 @@ import { formatPrice, formatSize } from '@nktkas/hyperliquid/utils'
 import { type Mode, PRESETS } from '@soba/core'
 import { sameQty } from '@soba/glass-format'
 import { formatQty, formatUsdPrice } from '../../cards/numbers'
+import { noAnswer } from '../../money/transport'
+import { venueClientId } from '../client-id'
 import type { ActionResult, Position, VenueAction, VenueOrder } from '../types'
 import { agentExchange, converter, info } from './clients'
 import { plain } from './open'
@@ -17,6 +19,7 @@ import { fetchOpenOrders, twapIdOf } from './orders'
 
 /** Hyperliquid's refusal in the same plain words as opening ("Approval expired: approve on the website"). */
 function failure(error: unknown): ActionResult {
+  if (noAnswer(error)) return { ok: false, unknown: true, headline: 'No answer from Hyperliquid' }
   const message = error instanceof HyperliquidError ? error.message : String(error)
   return { ok: false, outcome: 'rejected', headline: 'Order rejected', detail: plain(message).slice(0, 80) }
 }
@@ -62,8 +65,10 @@ export async function executeHyperliquid(input: {
   agentKey: `0x${string}`
   action: VenueAction
   position: Position
+  clientRef?: string
 }): Promise<ActionResult> {
   const { mode, action, position } = input
+  const cloid = input.clientRef ? (venueClientId('hyperliquid', input.clientRef) as `0x${string}`) : undefined
   const conv = await converter(mode, position.instrument)
   const asset = conv.getAssetId(position.instrument)
   const szDecimals = conv.getSzDecimals(position.instrument)
@@ -91,6 +96,7 @@ export async function executeHyperliquid(input: {
               s: size,
               r: true,
               t: { limit: { tif: 'Ioc' } },
+              ...(cloid ? { c: cloid } : {}),
             },
           ],
           grouping: 'na',

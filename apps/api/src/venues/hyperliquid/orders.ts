@@ -1,6 +1,7 @@
 import type { FrontendOpenOrdersResponse, TwapHistoryResponse } from '@nktkas/hyperliquid/api/info'
 import type { Mode } from '@soba/core'
-import type { VenueOrder } from '../types'
+import { venueClientId } from '../client-id'
+import type { FoundOrder, VenueOrder } from '../types'
 import { info } from './clients'
 
 /**
@@ -118,4 +119,23 @@ export async function fetchTwaps(mode: Mode, user: string, connectionId: string)
 export function twapIdOf(orderId: string): number | null {
   const match = /^twap:(\d+)$/.exec(orderId)
   return match ? Number(match[1]) : null
+}
+
+/**
+ * One of Sōba's orders by its own id (`cloid`), after a send got no answer:
+ * open, filled, cancelled or rejected, and how much of it filled. An id
+ * Hyperliquid has never seen is `missing`.
+ */
+export async function findHyperliquidOrder(mode: Mode, user: string, clientRef: string): Promise<FoundOrder> {
+  const res = await info[mode].orderStatus({
+    user: user as `0x${string}`,
+    oid: venueClientId('hyperliquid', clientRef) as `0x${string}`,
+  })
+  if (res.status === 'unknownOid') return { status: 'missing' }
+  const { order, status } = res.order
+  const filled = Math.max(0, Number(order.origSz) - Number(order.sz))
+  if (status === 'filled') return { status: 'filled', filled: Number(order.origSz) }
+  if (status === 'open' || status === 'triggered') return { status: 'open', filled }
+  if (status === 'rejected' || status.endsWith('Rejected')) return { status: 'rejected', filled }
+  return { status: 'cancelled', filled }
 }

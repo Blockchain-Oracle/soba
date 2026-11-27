@@ -4,6 +4,8 @@ import { ApiRequestError, type OrderParameters } from '@nktkas/hyperliquid/api/e
 import { formatPrice, formatSize } from '@nktkas/hyperliquid/utils'
 import { type Mode, PRESETS } from '@soba/core'
 import { formatQty, formatUsdPrice } from '../../cards/numbers'
+import { noAnswer } from '../../money/transport'
+import { venueClientId } from '../client-id'
 import type { OpenOrder, OpenResult } from '../types'
 import { agentExchange, converter, info } from './clients'
 
@@ -101,7 +103,9 @@ export async function openHyperliquid(input: {
 
     const buffer = (px: number, buying: boolean) =>
       formatPrice(px * (buying ? 1 + PRESETS.marketSlippage : 1 - PRESETS.marketSlippage), szDecimals)
-    const cloid = `0x${randomBytes(16).toString('hex')}` as const
+    const cloid = (
+      order.clientRef ? venueClientId('hyperliquid', order.clientRef) : `0x${randomBytes(16).toString('hex')}`
+    ) as `0x${string}`
     const entry: OrderParameters['orders'][number] =
       kind === 'limit'
         ? {
@@ -177,6 +181,7 @@ export async function openHyperliquid(input: {
       order,
     })
   } catch (error) {
+    if (noAnswer(error)) return { ok: false, unknown: true, headline: 'No answer from Hyperliquid' }
     const message = error instanceof HyperliquidError ? error.message : String(error)
     return { ok: false, headline: 'Hyperliquid said no', detail: plain(message) }
   }

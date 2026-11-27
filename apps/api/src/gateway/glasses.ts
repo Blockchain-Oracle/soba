@@ -16,7 +16,7 @@ import {
 import type { WSContext } from 'hono/ws'
 import { auth } from '../auth'
 import { clockTime } from '../cards/alerts'
-import { type DeckUser, type ResultStatus, receiptCard, resultCard } from '../cards/deck'
+import { type DeckUser, receiptCard, resultCard, resultStatus } from '../cards/deck'
 import { setupCard } from '../cards/setup'
 import { DEMO_USER_ID } from '../demo/constants'
 import { env } from '../env'
@@ -34,18 +34,9 @@ import { getViewMode, setViewMode } from '../settings'
 import { shortcutEvents } from '../shortcuts/events'
 import { updateShortcut } from '../shortcuts/repo'
 import { displayName } from '../users'
-import type { ActionResult } from '../venues/types'
 import { VoiceSession } from '../voice/session'
 import { hub } from './hub'
 import { type PairingCode, pollPairing, sessionFromToken, startPairing } from './pairing'
-
-/** The Result's status word for an action's outcome. A refusal before sending is Not sent; a venue's is Rejected. */
-function statusOf(result: ActionResult): ResultStatus {
-  if (result.pending) return 'Waiting'
-  if (result.outcome === 'partial') return 'Partly done'
-  if (result.ok) return result.outcome === 'accepted' ? 'Accepted' : 'Done'
-  return result.outcome === 'rejected' ? 'Rejected' : 'Not sent'
-}
 
 /** The money menu items and what each runs (final spec, "System menu"). */
 const BULK_MENU: Record<number, BulkKind> = {
@@ -464,7 +455,7 @@ export class GlassesConnection implements GlassesSink {
       card: resultCard({
         target: executed.target ?? executed.title,
         mode: executed.mode ?? this.live?.portfolio().mode,
-        status: statusOf(result),
+        status: resultStatus(result),
         lines,
         record: executed.record,
         unsaved: executed.unsaved,

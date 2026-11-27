@@ -9,6 +9,8 @@ import {
   PermissionDenied,
 } from 'ccxt'
 import { formatQty, formatUsdPrice } from '../../cards/numbers'
+import { noAnswer } from '../../money/transport'
+import { venueClientId } from '../client-id'
 import type { ActionResult, Position, VenueAction } from '../types'
 import type { CexVenue } from './exchange'
 import type { NativePosition, StopInfo } from './normalize'
@@ -27,8 +29,11 @@ export async function executeCex(input: {
   native: NativePosition
   position: Position
   stops: StopInfo[]
+  /** Sōba's id for a close, so it can be found after no answer. */
+  clientRef?: string
 }): Promise<ActionResult> {
   const { venue, exchange, action, native, position } = input
+  const clientOrderId = input.clientRef ? venueClientId(venue, input.clientRef) : undefined
   const symbol = native.ccxtSymbol
   const closingSide = native.side === 'long' ? 'sell' : 'buy'
   if (venue === 'coinbase') return { ok: false, headline: 'Coinbase trades spot only in Sōba' }
@@ -52,6 +57,7 @@ export async function executeCex(input: {
         if (!amount) return { ok: false, headline: 'Too small to split', detail: 'Close all instead' }
         const order = await exchange.createOrder(symbol, 'market', closingSide, amount, undefined, {
           ...sideParams(venue, native, true),
+          ...(clientOrderId ? { clientOrderId } : {}),
         })
         const base = amount * native.contractSize
         const price = order.average ?? order.price
@@ -198,12 +204,9 @@ export function friendlyFailure(error: unknown, venueName: string): ActionResult
   }
   if (error instanceof InvalidOrder)
     return { ok: false, headline: `${venueName} refused it`, detail: message }
-  if (error instanceof NetworkError) {
-    return {
-      ok: false,
-      headline: `No answer from ${venueName}`,
-      detail: 'Check the position before retrying',
-    }
+  // No answer is not a no: the money flow checks the account before it says anything.
+  if (error instanceof NetworkError && noAnswer(error)) {
+    return { ok: false, unknown: true, headline: `No answer from ${venueName}` }
   }
   if (error instanceof ExchangeError) return { ok: false, headline: `${venueName} error`, detail: message }
   return { ok: false, headline: 'Something went wrong', detail: message }

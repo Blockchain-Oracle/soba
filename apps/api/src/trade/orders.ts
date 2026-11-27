@@ -194,3 +194,27 @@ export function actionForOrder(order: TradeOrder): Action {
   if (order.kind === 'walletSend') return 'send'
   return order.kind
 }
+
+/**
+ * One line for a position action while it's on its way ("Close 50% BTC long"):
+ * the Activity row says it until the app answers, and an Unknown keeps it.
+ */
+export function venueActionLabel(action: VenueAction, position: Position): string {
+  const what = `${position.symbol} ${position.side}`
+  switch (action.kind) {
+    case 'close':
+      return action.percent >= 100 ? `Close ${what}` : `Close ${action.percent}% ${what}`
+    case 'margin':
+      return `${action.deltaUsd >= 0 ? 'Add' : 'Remove'} $${Math.abs(action.deltaUsd)} margin · ${what}`
+    case 'stop':
+      return `Stop on ${what}`
+    case 'clearStop':
+      return `Remove the stop · ${what}`
+    case 'target':
+      return `Target on ${what}`
+    case 'clearTarget':
+      return `Remove the target · ${what}`
+    case 'leverage':
+      return `Leverage ${action.leverage}x · ${what}`
+  }
+}

@@ -1,4 +1,4 @@
-import type { GlassesSettings, ShortcutOutcome, WatchItem, WatchQuote } from '@soba/core'
+import type { GlassesSettings, MoneyRowStatus, ShortcutOutcome, WatchItem, WatchQuote } from '@soba/core'
 import { API_ORIGIN } from './config'
 
 /** A failed API call: the server's plain-words message, and how to fix it when it knows. */
@@ -91,7 +91,8 @@ export interface ActivityDto {
   kind: string
   /** `muted`: an alert that fired while alerts were muted. */
   /** Shortcut runs: how each ended (proposed, filled, failed, expired, skipped, notified). */
-  status: 'done' | 'failed' | 'muted' | 'pending' | ShortcutOutcome
+  /** Money sends (`money.ts`): sending, unknown, resting, cancelled too; the fine state is `detail.state`. */
+  status: 'muted' | MoneyRowStatus | ShortcutOutcome
   summary: string
   detail: Record<string, unknown>
   createdAt: string

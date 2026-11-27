@@ -38,7 +38,14 @@ const LENS_LINE = 40
 /** "Long BTC 5x" and its read-back, from the order and the price now. */
 export function openWords(
   order: OpenOrder,
-  ctx: { mark: number; venue: VenueId; mode: Mode; account?: string },
+  ctx: {
+    mark: number
+    venue: VenueId
+    mode: Mode
+    account?: string
+    /** The side already held in this coin there: the read-back says the order adds to it or cuts it. */
+    held?: 'long' | 'short'
+  },
 ): Pick<CardAction, 'label' | 'confirm' | 'tag' | 'target'> {
   const side = order.side === 'long' ? 'Long' : 'Short'
   const kind = order.orderType ?? 'market'
@@ -48,6 +55,9 @@ export function openWords(
   const entry = kind === 'limit' || kind === 'stop' ? (order.price ?? ctx.mark) : ctx.mark
   const qty = order.sizeUsd / entry
   const reduce = order.reduceOnly === true
+  // Never a silent add (bug 2): an order on the side held adds to that position, the other side cuts it.
+  const adds = !reduce && ctx.held === order.side
+  const cuts = !reduce && ctx.held !== undefined && ctx.held !== order.side
 
   const first: string = reduce
     ? `${order.side === 'long' ? 'Buy back' : 'Sell'} ${formatQty(qty)} ${order.symbol}, reduce only`
@@ -57,7 +67,11 @@ export function openWords(
         ? `Stop ${side.toLowerCase()} ${order.symbol} ${lev} at ${formatUsdPrice(entry)}`
         : kind === 'twap'
           ? `TWAP ${side.toLowerCase()} ${order.symbol} ${lev} over ${order.twapMinutes ?? 30} min`
-          : `${side} ${order.symbol} ${lev} ${GLYPH.dot} ${marginText} margin`
+          : adds
+            ? `Add to ${order.symbol} ${order.side} ${lev} ${GLYPH.dot} ${marginText} margin`
+            : cuts
+              ? `${side} ${order.symbol} ${lev} ${GLYPH.dot} reduces your ${ctx.held}`
+              : `${side} ${order.symbol} ${lev} ${GLYPH.dot} ${marginText} margin`
 
   // At market the spend is what's reviewed; the quantity follows the price when it's sent ("~").
   const sizeLine = `${kind === 'market' || kind === 'twap' ? '~' : ''}${formatQty(qty)} ${order.symbol} ${GLYPH.dot} $${Math.round(order.sizeUsd).toLocaleString('en-US')}${
@@ -81,7 +95,11 @@ export function openWords(
     ].find((line) => lensSafe(line).length <= LENS_LINE) ?? protectLine(() => null)
 
   return {
-    label: reduce ? `Reduce ${order.symbol}` : `${side} ${order.symbol} ${lev}`,
+    label: reduce
+      ? `Reduce ${order.symbol}`
+      : adds
+        ? `Add to ${order.symbol} ${order.side}`
+        : `${side} ${order.symbol} ${lev}`,
     tag: marginText,
     target: order.symbol,
     confirm: [

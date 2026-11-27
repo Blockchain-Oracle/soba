@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { BETS } from './bets'
 import type { Mode } from './card'
+import type { MoneyState } from './money'
 
 /**
  * Trading from Sōba, on any surface (website, glasses, voice). Every trade
@@ -258,4 +259,10 @@ export interface TradeReceipt {
   title: string
   headline: string
   detail?: string
+  /** Where it stands (`money.ts`); `unknown` keeps changing in its Activity row. */
+  state?: MoneyState
+  /** Its Activity row: an Unknown is watched there until it settles. */
+  record?: string
+  /** What it acted on, so the result can offer View position, View order or Cancel order. */
+  about?: { connectionId: string; symbol?: string; orderId?: string }
 }

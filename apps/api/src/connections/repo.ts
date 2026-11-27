@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Mode, ShortcutOutcome, VenueId } from '@soba/core'
+import type { Mode, MoneyRowStatus, ShortcutOutcome, VenueId } from '@soba/core'
 import { PROVIDER, VENUE_IDS } from '@soba/core'
 import { and, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm'
 import { db } from '../db/client'
@@ -253,7 +253,7 @@ export async function logActivity(input: {
    * Shortcuts (kind `shortcut`) record how each run ended: proposed, filled, failed, expired,
    * skipped or notified.
    */
-  status: 'done' | 'failed' | 'muted' | 'pending' | ShortcutOutcome
+  status: 'muted' | MoneyRowStatus | ShortcutOutcome
   summary: string
   detail?: Record<string, unknown>
 }): Promise<string> {
@@ -341,6 +341,34 @@ const ORDER_KINDS = [
  * from the previous page. `kind` narrows to trades, connections or alerts.
  * Rows that belong to no mode (a watchlist price alert) show in both.
  */
+/** A resting order was cancelled: the row that placed it says so (matched by the app's order id). */
+export async function markOrderCancelled(
+  userId: string,
+  connectionId: string,
+  venueRef: string,
+): Promise<void> {
+  await db
+    .update(activity)
+    .set({ status: 'cancelled', detail: sql`${activity.detail} || '{"state":"cancelled"}'::jsonb` })
+    .where(
+      and(
+        eq(activity.userId, userId),
+        eq(activity.connectionId, connectionId),
+        eq(activity.status, 'resting'),
+        sql`${activity.detail}->>'venueRef' = ${venueRef}`,
+      ),
+    )
+}
+
+/** One Activity row of this user's (a money send's result page watches its row until it settles). */
+export async function getActivity(userId: string, id: string) {
+  const [row] = await db
+    .select()
+    .from(activity)
+    .where(and(eq(activity.id, id), eq(activity.userId, userId)))
+  return row ?? null
+}
+
 export async function listActivity(
   userId: string,
   options: {

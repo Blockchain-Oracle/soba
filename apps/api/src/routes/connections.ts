@@ -10,6 +10,7 @@ import {
   createConnection,
   dropPending,
   dropStalePending,
+  getActivity,
   getConnection,
   listActivity,
   listConnections,
@@ -782,6 +783,14 @@ activityRoutes.get('/', async (c) => {
     activity: page,
     next: rows.length > limit ? page[page.length - 1]?.createdAt.toISOString() : null,
   })
+})
+
+/** One row: an Unknown send's result watches it until it settles (`41-money-flow.md`). */
+activityRoutes.get('/:id', async (c) => {
+  const id = z.string().uuid().safeParse(c.req.param('id'))
+  if (!id.success) return c.json({ error: 'Unknown record.' }, 404)
+  const row = await getActivity(c.get('userId'), id.data)
+  return row ? c.json({ activity: row }) : c.json({ error: 'Unknown record.' }, 404)
 })
 
 /**
