@@ -3,7 +3,8 @@
 import { TRADE } from '@soba/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { REGEXP_ONLY_DIGITS } from 'input-otp'
-import { Check, Monitor, Smartphone, Wallet } from 'lucide-react'
+import { Check, Mail, Monitor, ShieldCheck, Smartphone, Wallet } from 'lucide-react'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { type ReactNode, useCallback, useState } from 'react'
 import { ConnectedWallet, SwitchWalletButton } from '@/components/connections/connected-wallet'
@@ -75,7 +76,7 @@ export function SettingsPage() {
           <TabsContent value="telegram">
             <TelegramSettings />
           </TabsContent>
-          <TabsContent value="trading" className="flex max-w-[760px] flex-col gap-6">
+          <TabsContent value="trading" className="flex max-w-[1120px] flex-col gap-6">
             <TradingLimit />
             <ActionSizes />
           </TabsContent>
@@ -95,16 +96,32 @@ function Card({ title, note, children }: { title: string; note?: string; childre
   )
 }
 
-function Row({ label, detail, children }: { label: ReactNode; detail?: ReactNode; children?: ReactNode }) {
+function Row({
+  label,
+  detail,
+  mark,
+  children,
+}: {
+  label: ReactNode
+  detail?: ReactNode
+  mark?: ReactNode
+  children?: ReactNode
+}) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline py-3 last:border-b-0">
-      <div className="min-w-0">
+      {mark && <span className="grid size-9 shrink-0 place-items-center rounded-md bg-raised">{mark}</span>}
+      <div className="min-w-0 flex-1">
         <p className="text-base font-medium text-ink">{label}</p>
         {detail && <p className="truncate text-sm text-muted-ink">{detail}</p>}
       </div>
       {children}
     </div>
   )
+}
+
+/** A sign-in method's logo, as it appears on its own sign-in button. */
+function Logo({ src }: { src: string }) {
+  return <Image src={src} alt="" width={18} height={18} className="size-[18px]" />
 }
 
 function Connected() {
@@ -130,9 +147,9 @@ function SignInMethods() {
   const back = () => `${window.location.origin}${ROUTES.settings}`
 
   return (
-    <Card title="Ways to sign in" note="Use any of these. Add more so you never get locked out.">
+    <Card title="Ways to sign in" note="Add a second so you never get locked out.">
       {hasRealEmail(email) ? (
-        <Row label="Email code" detail={email}>
+        <Row label="Email" detail={email} mark={<Mail className="size-[18px] text-body" aria-hidden />}>
           <Connected />
         </Row>
       ) : (
@@ -140,7 +157,7 @@ function SignInMethods() {
       )}
       {walletsEnabled && <Wallets />}
       {config.data?.signIn.google && (
-        <Row label="Google" detail={providers.has('google') ? 'Signs in to this account' : 'Not added'}>
+        <Row label="Google" mark={<Logo src="/logos/google.svg" />}>
           {providers.has('google') ? (
             <Connected />
           ) : (
@@ -149,13 +166,14 @@ function SignInMethods() {
               variant="secondary"
               onClick={() => void authClient.linkSocial({ provider: 'google', callbackURL: back() })}
             >
-              Add Google
+              <Logo src="/logos/google.svg" />
+              Continue with Google
             </Button>
           )}
         </Row>
       )}
       {config.data?.signIn.telegram && (
-        <Row label="Telegram" detail={providers.has('telegram') ? 'Signs in to this account' : 'Not added'}>
+        <Row label="Telegram" mark={<Logo src="/logos/telegram.svg" />}>
           {providers.has('telegram') ? (
             <Connected />
           ) : (
@@ -164,7 +182,8 @@ function SignInMethods() {
               variant="secondary"
               onClick={() => void authClient.linkSocial({ provider: 'telegram', callbackURL: back() })}
             >
-              Add Telegram
+              <Logo src="/logos/telegram.svg" />
+              Continue with Telegram
             </Button>
           )}
         </Row>
@@ -186,19 +205,25 @@ function Wallets() {
   return (
     <>
       {(wallets.data ?? []).map((w) => (
-        <Row key={w.address} label={`Wallet ${shortAddress(w.address)}`} detail={`Added ${ago(w.addedAt)}`}>
+        <Row
+          key={w.address}
+          label={`Wallet ${shortAddress(w.address)}`}
+          detail={`Added ${ago(w.addedAt)}`}
+          mark={<Wallet className="size-[18px] text-body" aria-hidden />}
+        >
           <Connected />
         </Row>
       ))}
       <Row
         label={wallets.data?.length ? 'Another wallet' : 'Wallet'}
+        mark={<Wallet className="size-[18px] text-muted-ink" aria-hidden />}
         detail={
           add.error ??
           (add.address
             ? linked
-              ? `${shortAddress(add.address)} is connected and already on your account. Switch to add another.`
-              : `Adds ${shortAddress(add.address)}. You sign a message; nothing is sent.`
-            : 'Sign in by signing a message. Works on any network.')
+              ? `${shortAddress(add.address)} is already on your account`
+              : `Adds ${shortAddress(add.address)}: you sign, nothing is sent`
+            : undefined)
         }
       >
         <div className="flex flex-col items-end gap-1.5">
@@ -331,11 +356,15 @@ function TradingLimit() {
   const save = useSaveGlassesSettings()
   const [error, setError] = useState<string | null>(null)
   const settings = prefs.data?.settings
-  const title = 'Most one order can put at risk'
+  const title = 'Most per order'
   return (
-    <Card title="Trading limit" note="Sōba won’t send an order above it, from anywhere.">
+    <section className="rounded-lg bg-surface px-5 py-2 shadow-sm sm:px-6">
       {settings ? (
-        <Row label={title} detail="Website, glasses, voice and shortcuts">
+        <Row
+          label={title}
+          detail="Nothing larger is sent, from anywhere"
+          mark={<ShieldCheck className="size-[18px] text-body" aria-hidden />}
+        >
           <ChoiceMenu
             label={title}
             value={String(settings.trading.maxOrderUsd)}
@@ -356,11 +385,11 @@ function TradingLimit() {
         </Loading>
       )}
       {error && (
-        <InlineAlert tone="error" className="mt-3">
+        <InlineAlert tone="error" className="mb-2">
           {error}
         </InlineAlert>
       )}
-    </Card>
+    </section>
   )
 }
 

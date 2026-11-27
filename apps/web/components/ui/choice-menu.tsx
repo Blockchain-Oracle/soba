@@ -3,7 +3,6 @@
 import { ChevronDown } from 'lucide-react'
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -62,51 +61,6 @@ export function ChoiceMenu({
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-/** The same, picking up to `max` values (the close sizes the lens offers). */
-export function MultiChoiceMenu({
-  label,
-  values,
-  options,
-  max,
-  onChange,
-}: {
-  label: string
-  values: string[]
-  options: Choice[]
-  max: number
-  onChange: (values: string[]) => void
-}) {
-  const shown = options.filter((o) => values.includes(o.value)).map((o) => o.label)
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger aria-label={`${label}: ${shown.join(', ')}. Change`} className={trigger}>
-        <span className="num">{shown.join(' · ')}</span>
-        <ChevronDown className="size-3.5 text-faint" aria-hidden />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-32">
-        {options.map((o) => {
-          const on = values.includes(o.value)
-          return (
-            <DropdownMenuCheckboxItem
-              key={o.value}
-              checked={on}
-              // Keep at least one, and no more than `max`.
-              disabled={(on && values.length === 1) || (!on && values.length >= max)}
-              onSelect={(e) => e.preventDefault()}
-              onCheckedChange={() =>
-                onChange(on ? values.filter((v) => v !== o.value) : [...values, o.value])
-              }
-              className="num"
-            >
-              {o.label}
-            </DropdownMenuCheckboxItem>
-          )
-        })}
       </DropdownMenuContent>
     </DropdownMenu>
   )

@@ -1,18 +1,15 @@
 'use client'
 
-import { modeTagFor, VENUES, type VenueId, WALLET_HISTORY, type WalletTx } from '@soba/core'
+import { formatUsd, modeTagFor, VENUES, type VenueId, WALLET_HISTORY, type WalletTx } from '@soba/core'
 import {
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
   Bell,
-  BellOff,
-  Check,
   ChevronDown,
-  Clock,
   ExternalLink,
   History,
-  SkipForward,
+  Search,
   SquareFunction,
   X,
   Zap,
@@ -21,17 +18,22 @@ import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useMemo, useState } from 'react'
 import { MODE_NAME, otherMode, ShowModeButton } from '@/components/app/mode-switch'
-import { VenueLogo } from '@/components/kit/asset-icon'
+import { AssetIcon, VenueLogo } from '@/components/kit/asset-icon'
 import { Money } from '@/components/kit/money'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonClasses } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { EmptyState } from '@/components/ui/empty-state'
 import { InlineAlert } from '@/components/ui/inline-alert'
-import { PageHeader } from '@/components/ui/page-header'
-import { SegmentedControl } from '@/components/ui/segmented-control'
+import { ResponsiveSheet } from '@/components/ui/responsive-sheet'
 import { Loading, Skeleton } from '@/components/ui/skeleton'
-import { useTabParam } from '@/components/ui/tabs'
+import { Tabs, TabsList, TabsTrigger, useTabParam } from '@/components/ui/tabs'
 import { KIND_LABEL } from '@/lib/activity'
 import { type ActivityDto, friendlyError } from '@/lib/api'
 import { compactQty, splitSummary } from '@/lib/format'
@@ -71,6 +73,15 @@ const NOUN: Record<Filter, string> = {
 }
 
 const FILTERS: Filter[] = ['all', 'orders', 'swaps', 'chain', 'alerts', 'shortcuts', 'connections']
+const FILTER_LABEL: Record<Filter, string> = {
+  all: 'Everything',
+  orders: 'Trades',
+  swaps: 'Swaps',
+  chain: 'On-chain',
+  alerts: 'Alerts',
+  shortcuts: 'Shortcuts',
+  connections: 'App changes',
+}
 
 type Row = { at: number; key: string } & (
   | { type: 'soba'; item: ActivityDto }
@@ -124,52 +135,68 @@ export function ActivityPage() {
     return out.sort((a, b) => b.at - a.at)
   }, [filter, items, wallets.data, chainWanted, activity.hasNextPage, app])
 
+  // Search: a coin, an app, or any word of what happened.
+  const [query, setQuery] = useState('')
+  const found = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return rows
+    return rows.filter((row) =>
+      (row.type === 'soba'
+        ? [row.item.summary, coinOf(row.item), row.item.venue ? VENUES[row.item.venue as VenueId].name : '']
+        : [row.tx.network, VENUES[row.tx.venue].name, ...row.tx.moves.map((m) => m.asset)]
+      )
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    )
+  }, [rows, query])
+
   const loading = filter === 'chain' ? wallets.isPending : activity.isPending
-  const empty = !loading && rows.length === 0
-  const elsewhere = useOtherModeHasActivity(sobaKind, empty && filter !== 'chain')
+  const empty = !loading && found.length === 0
+  const elsewhere = useOtherModeHasActivity(sobaKind, empty && filter !== 'chain' && !query)
   const days = useMemo(() => {
     const byDay = new Map<string, Row[]>()
-    for (const row of rows) {
+    for (const row of found) {
       const label = dayLabel(row.at)
       byDay.set(label, [...(byDay.get(label) ?? []), row])
     }
-    return [...byDay.entries()]
-  }, [rows])
+    return [...byDay.entries()].map(([day, list]) => [day, runs(list)] as const)
+  }, [found])
 
   return (
     <>
-      <PageHeader
-        title="Activity"
-        description="Your trades, wallet transactions, alerts and app changes, with each one’s receipt."
-      />
-      <SegmentedControl
-        label="Activity type"
-        value={filter}
-        onChange={(value) => setFilter(value as Filter)}
-        options={[
-          { value: 'all', label: 'All' },
-          { value: 'orders', label: 'Trades' },
-          { value: 'swaps', label: 'Swaps' },
-          { value: 'chain', label: 'On-chain' },
-          { value: 'alerts', label: 'Alerts' },
-          { value: 'shortcuts', label: 'Shortcuts' },
-          { value: 'connections', label: 'Apps' },
-        ]}
-        className="no-scrollbar mb-3 max-w-full overflow-x-auto"
-      />
-      {connections.length > 1 && (
-        <fieldset aria-label="App" className="no-scrollbar mb-5 flex max-w-full gap-2 overflow-x-auto">
-          <AppChip on={!app} onClick={() => setApp(null)}>
-            All apps
-          </AppChip>
-          {connections.map((c) => (
-            <AppChip key={c.connectionId} on={app === c.connectionId} onClick={() => setApp(c.connectionId)}>
-              <VenueLogo venue={c.venue} size="xs" />
-              {VENUES[c.venue].name}
-            </AppChip>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-heading text-ink">Activity</h1>
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md bg-control px-2.5 sm:w-56 sm:flex-none">
+            <Search className="size-3.5 shrink-0 text-muted-ink" aria-hidden />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search coins or apps"
+              aria-label="Search activity"
+              className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-faint"
+            />
+          </label>
+          {connections.length > 1 && (
+            <AppMenu
+              value={app}
+              apps={connections.map((c) => ({ id: c.connectionId, venue: c.venue }))}
+              onChange={setApp}
+            />
+          )}
+        </div>
+      </div>
+      <Tabs value={filter} onValueChange={setFilter} className="mb-5">
+        <TabsList aria-label="Kind of activity">
+          {FILTERS.map((f) => (
+            <TabsTrigger key={f} value={f}>
+              {FILTER_LABEL[f]}
+            </TabsTrigger>
           ))}
-        </fieldset>
-      )}
+        </TabsList>
+      </Tabs>
 
       {loading ? (
         <Loading label="Loading activity" className="flex flex-col gap-2">
@@ -225,11 +252,13 @@ export function ActivityPage() {
               <h2 className="mb-2 text-sm font-medium text-muted-ink">{day}</h2>
               <Card as="div" padded={false} className="overflow-hidden">
                 <ul>
-                  {list.map((row) =>
-                    row.type === 'soba' ? (
-                      <ActivityRow key={row.key} item={row.item} />
+                  {list.map((shown) =>
+                    shown.type === 'group' ? (
+                      <CoinGroup key={shown.key} coin={shown.coin} items={shown.items} />
+                    ) : shown.row.type === 'soba' ? (
+                      <ActivityRow key={shown.row.key} item={shown.row.item} />
                     ) : (
-                      <WalletTxRow key={row.key} tx={row.tx} />
+                      <WalletTxRow key={shown.row.key} tx={shown.row.tx} />
                     ),
                   )}
                 </ul>
@@ -317,15 +346,142 @@ function WalletTxRow({ tx }: { tx: WalletTx }) {
   )
 }
 
-/** One of Sōba's own records: what was done, how it ended, and (opened) its receipt. */
+/** What a day shows: a record, or a run of trades on one coin and app shown as one row. */
+type Shown = { type: 'one'; row: Row } | { type: 'group'; key: string; coin: string; items: ActivityDto[] }
+
+/** Consecutive trades on the same coin and app join into one row; a failed one stays on its own. */
+function runs(list: Row[]): Shown[] {
+  const out: Shown[] = []
+  const groups = new Map<string, Extract<Shown, { type: 'group' }>>()
+  for (const row of list) {
+    const item = row.type === 'soba' && row.item.status !== 'failed' ? row.item : null
+    const coin = item ? coinOf(item) : null
+    if (item && coin) {
+      // Every trade on this coin and app that day joins the row placed at its newest.
+      const key = `${coin}:${item.venue ?? ''}`
+      const group = groups.get(key)
+      if (group) group.items.push(item)
+      else {
+        const fresh = { type: 'group' as const, key: `g-${row.key}`, coin, items: [item] }
+        groups.set(key, fresh)
+        out.push(fresh)
+      }
+      continue
+    }
+    out.push({ type: 'one', row })
+  }
+  // A coin traded once that day is just its record.
+  return out.map((shown): Shown => {
+    if (shown.type !== 'group' || shown.items.length > 1) return shown
+    const item = shown.items[0]!
+    return { type: 'one', row: { type: 'soba', item, at: Date.parse(item.createdAt), key: item.id } }
+  })
+}
+
+/** A record's dollar amount, from its summary's tail ("$70.29"). */
+function amountOf(item: ActivityDto): number {
+  const tail = splitSummary(item.summary)[1] ?? ''
+  const n = Number(tail.replace(/[^0-9.]/g, ''))
+  return tail.includes('$') && Number.isFinite(n) ? n : 0
+}
+
+/** A run of trades on one coin: "SOL · 6 trades", the total, and the trades themselves when opened. */
+function CoinGroup({ coin, items }: { coin: string; items: ActivityDto[] }) {
+  const [open, setOpen] = useState(false)
+  const first = items[0]!
+  const venue = first.venue ? VENUES[first.venue as VenueId] : null
+  const total = items.reduce((sum, i) => sum + amountOf(i), 0)
+  const newest = Date.parse(first.createdAt)
+  const oldest = Date.parse(items.at(-1)!.createdAt)
+  return (
+    <li className="border-b border-hairline last:border-b-0">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-raised sm:px-5"
+      >
+        <RecordMark item={first} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-md text-ink">
+            {coin} · {items.length} trades
+          </span>
+          <span className="block truncate text-xs text-muted-ink">
+            {venue ? `${venue.name} · ` : ''}
+            {clock(oldest) === clock(newest) ? clock(newest) : `${clock(oldest)}–${clock(newest)}`}
+          </span>
+        </span>
+        {total > 0 && (
+          <span className="num shrink-0 text-sm text-body max-sm:hidden">{formatUsd(total)}</span>
+        )}
+        <ChevronDown
+          className={cn('size-4 shrink-0 text-faint transition-transform', open && 'rotate-180')}
+          aria-hidden
+        />
+      </button>
+      {open && (
+        <ul className="border-t border-hairline bg-sunken/40 pl-5">
+          {items.map((i) => (
+            <ActivityRow key={i.id} item={i} />
+          ))}
+        </ul>
+      )}
+    </li>
+  )
+}
+
+/** The coin a record is about (a fill's market, an order's symbol), when it names one. */
+function coinOf(item: ActivityDto): string | null {
+  const d = item.detail as { fill?: { market?: unknown }; order?: { symbol?: unknown }; symbol?: unknown }
+  const symbol = d.fill?.market ?? d.order?.symbol ?? d.symbol
+  return typeof symbol === 'string' && /^[A-Za-z0-9]{1,12}$/.test(symbol) ? symbol : null
+}
+
+const STATUS_WORD: Partial<
+  Record<ActivityDto['status'], { tone: 'down' | 'warn' | 'neutral' | 'accent'; label: string }>
+> = {
+  failed: { tone: 'down', label: 'Failed' },
+  partial: { tone: 'warn', label: 'Partly done' },
+  pending: { tone: 'accent', label: 'Waiting' },
+  proposed: { tone: 'accent', label: 'Asked' },
+  muted: { tone: 'neutral', label: 'Muted' },
+  expired: { tone: 'neutral', label: 'Expired' },
+  skipped: { tone: 'neutral', label: 'Skipped' },
+}
+
+/** What a record is about: the coin with its app as a badge, the app, or the kind's icon. */
+function RecordMark({ item }: { item: ActivityDto }) {
+  const coin = coinOf(item)
+  const venue = item.venue as VenueId | null
+  if (coin)
+    return (
+      <span className="relative shrink-0">
+        <AssetIcon symbol={coin} size="md" />
+        {venue && (
+          <span className="absolute -right-1 -bottom-1 rounded-full ring-2 ring-surface">
+            <VenueLogo venue={venue} size="xs" />
+          </span>
+        )}
+      </span>
+    )
+  if (venue) return <VenueLogo venue={venue} size="md" />
+  return (
+    <span className="grid size-7 shrink-0 place-items-center rounded-sm bg-control text-muted-ink">
+      {item.kind === 'shortcut' ? (
+        <Zap className="size-4" aria-hidden />
+      ) : (
+        <Bell className="size-4" aria-hidden />
+      )}
+    </span>
+  )
+}
+
+/** One of Sōba's own records: one line, the amount on the right; its receipt opens beside the list. */
 export function ActivityRow({ item }: { item: ActivityDto }) {
   const [open, setOpen] = useState(false)
   const venue = item.venue ? VENUES[item.venue as VenueId] : null
   const failed = item.status === 'failed'
-  // A shortcut that expired or was skipped sent nothing: quiet, like a muted alert.
-  const muted = item.status === 'muted' || item.status === 'expired' || item.status === 'skipped'
-  const alert = item.kind === 'alert' || item.status === 'notified'
-  const shortcut = item.kind === 'shortcut'
+  const status = STATUS_WORD[item.status]
   const venueRef = typeof item.detail.venueRef === 'string' ? item.detail.venueRef : null
   // Wallet sends: the transaction on a block explorer (an https link Sōba built from the chain).
   const txUrl =
@@ -337,94 +493,44 @@ export function ActivityRow({ item }: { item: ActivityDto }) {
     item.detail.via === 'voice' && typeof item.detail.heard === 'string' ? item.detail.heard : null
   const [headline, tail] = splitSummary(item.summary)
   const at = Date.parse(item.createdAt)
+  const where = venue && item.mode ? `${venue.name} ${modeTagFor(item.venue as VenueId, item.mode)}` : null
 
   return (
     <li className="border-b border-hairline last:border-b-0">
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
+        onClick={() => setOpen(true)}
         className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-raised sm:px-5"
       >
-        <span className="relative shrink-0">
-          {item.venue ? (
-            <VenueLogo venue={item.venue as VenueId} size="md" />
-          ) : (
-            <span className="grid size-7 place-items-center rounded-sm bg-control text-muted-ink">
-              {shortcut ? (
-                <Zap className="size-4" aria-hidden />
-              ) : (
-                alert && <Bell className="size-4" aria-hidden />
-              )}
-            </span>
-          )}
-          <span
-            className={cn(
-              'absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full ring-2 ring-surface',
-              failed
-                ? 'bg-down text-on-down'
-                : muted
-                  ? 'bg-control text-muted-ink'
-                  : 'bg-accent text-on-accent',
-            )}
-          >
-            {failed ? (
-              <X className="size-2.5" aria-hidden />
-            ) : item.status === 'expired' ? (
-              <Clock className="size-2.5" aria-hidden />
-            ) : item.status === 'skipped' ? (
-              <SkipForward className="size-2.5" aria-hidden />
-            ) : muted ? (
-              <BellOff className="size-2.5" aria-hidden />
-            ) : item.status === 'proposed' ? (
-              <Zap className="size-2.5" aria-hidden />
-            ) : alert ? (
-              <Bell className="size-2.5" aria-hidden />
-            ) : (
-              <Check className="size-2.5" aria-hidden />
-            )}
-          </span>
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className={cn('truncate text-md', failed ? 'text-down' : 'text-ink')}>
-            {failed && <span className="sr-only">Failed: </span>}
-            {headline}
-          </p>
-          {/* A fill's value or a market's name (the summary's tail) joins this line, so the headline fits. */}
-          <p className="truncate text-xs text-muted-ink">
-            {KIND_LABEL[item.kind] ?? item.kind}
-            {/* The logo already names the app; a phone leaves out its name and network. */}
-            {venue && item.mode ? (
-              <span className="max-sm:hidden">{` · ${venue.name} ${modeTagFor(item.venue as VenueId, item.mode)}`}</span>
-            ) : null}
+        <RecordMark item={item} />
+        <span className="min-w-0 flex-1">
+          <span className={cn('block truncate text-md', failed ? 'text-down' : 'text-ink')}>{headline}</span>
+          <span className="block truncate text-xs text-muted-ink">
+            {venue ? venue.name : (KIND_LABEL[item.kind] ?? item.kind)}
             {heard ? ' · by voice' : ''}
             {` · ${clock(at)}`}
-            {tail ? ` · ${tail}` : ''}
-          </p>
-        </div>
-        {txUrl && (
-          <a
-            href={txUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            aria-label="View on the explorer (opens in a new tab)"
-            className="touch-target grid size-8 shrink-0 place-items-center rounded-sm text-muted-ink hover:bg-control hover:text-ink"
-          >
-            <ExternalLink className="size-4" aria-hidden />
-          </a>
-        )}
-        <ChevronDown
-          className={cn('size-4 shrink-0 text-faint transition-transform', open && 'rotate-180')}
-          aria-hidden
-        />
+          </span>
+        </span>
+        {tail && <span className="num shrink-0 text-sm text-body max-sm:hidden">{tail}</span>}
+        {status && <Badge tone={status.tone}>{status.label}</Badge>}
       </button>
-      {open && (
-        <dl className="mx-4 mb-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1.5 rounded-md bg-raised p-3 text-sm sm:mx-5">
+      <ResponsiveSheet
+        open={open}
+        onOpenChange={setOpen}
+        title={headline}
+        description={[KIND_LABEL[item.kind] ?? item.kind, where].filter(Boolean).join(' · ')}
+        icon={<RecordMark item={item} />}
+        width="sm"
+      >
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm">
           <dt className="text-muted-ink">Result</dt>
-          <dd className={failed ? 'text-down' : 'text-ink'}>
-            {failed ? 'Failed' : muted ? 'Muted: kept here, not shown on the lens' : alert ? 'Shown' : 'Done'}
-          </dd>
+          <dd className={failed ? 'text-down' : 'text-ink'}>{status?.label ?? 'Done'}</dd>
+          {tail && (
+            <>
+              <dt className="text-muted-ink">Amount</dt>
+              <dd className="num text-ink">{tail}</dd>
+            </>
+          )}
           {heard && (
             <>
               <dt className="text-muted-ink">You said</dt>
@@ -449,16 +555,6 @@ export function ActivityRow({ item }: { item: ActivityDto }) {
               <dd className="text-ink">{note}</dd>
             </>
           )}
-          {venue && item.venue && item.kind !== 'connect' && item.kind !== 'disconnect' && (
-            <>
-              <dt className="text-muted-ink">Where</dt>
-              <dd>
-                <Link href={appRoute(item.venue)} className="font-medium text-accent-ink hover:underline">
-                  Open {venue.name}
-                </Link>
-              </dd>
-            </>
-          )}
           <dt className="text-muted-ink">When</dt>
           <dd className="text-ink">
             {new Date(at).toLocaleString('en-GB', {
@@ -470,7 +566,25 @@ export function ActivityRow({ item }: { item: ActivityDto }) {
             })}
           </dd>
         </dl>
-      )}
+        <div className="mt-5 flex flex-wrap gap-2">
+          {venue && item.venue && item.kind !== 'connect' && item.kind !== 'disconnect' && (
+            <Link href={appRoute(item.venue)} className={buttonClasses('secondary', 'sm')}>
+              Open {venue.name}
+            </Link>
+          )}
+          {txUrl && (
+            <a
+              href={txUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonClasses('ghost', 'sm')}
+            >
+              <ExternalLink className="size-4" aria-hidden />
+              On the explorer
+            </a>
+          )}
+        </div>
+      </ResponsiveSheet>
     </li>
   )
 }
@@ -494,18 +608,33 @@ function useAppParam() {
   return [app, set] as const
 }
 
-function AppChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+/** The app filter: every connected app with its logo. */
+function AppMenu({
+  value,
+  apps,
+  onChange,
+}: {
+  value: string | null
+  apps: { id: string; venue: VenueId }[]
+  onChange: (id: string | null) => void
+}) {
+  const current = apps.find((a) => a.id === value)
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={cn(
-        'flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium whitespace-nowrap transition-colors',
-        on ? 'bg-raised text-ink ring-1 ring-hairline' : 'text-muted-ink hover:bg-raised hover:text-ink',
-      )}
-    >
-      {children}
-    </button>
+    <DropdownMenu>
+      <DropdownMenuTrigger className="flex h-8 items-center gap-1.5 rounded-md bg-control px-2.5 text-sm font-medium text-ink transition-colors hover:bg-control-hover">
+        {current ? <VenueLogo venue={current.venue} size="xs" /> : null}
+        {current ? VENUES[current.venue].name : 'All apps'}
+        <ChevronDown className="size-3.5 text-muted-ink" aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => onChange(null)}>All apps</DropdownMenuItem>
+        {apps.map((a) => (
+          <DropdownMenuItem key={a.id} onSelect={() => onChange(a.id)}>
+            <VenueLogo venue={a.venue} size="xs" />
+            {VENUES[a.venue].name}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

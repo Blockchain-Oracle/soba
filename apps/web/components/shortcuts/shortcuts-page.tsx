@@ -56,12 +56,7 @@ export function AutomatePage() {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Automate</h1>
-          <p className="mt-1 text-md text-muted-ink">
-            Trade shortcuts ask before sending. Alerts only tell you.
-          </p>
-        </div>
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Automate</h1>
         <MuteControl />
       </div>
       <Tabs value={tab} onValueChange={setTab} className="flex flex-col gap-5">
@@ -220,35 +215,34 @@ function ShortcutList() {
           />
         </Card>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2" aria-label="Your shortcuts">
-          {items.map((s) => (
-            <ShortcutTile
-              key={s.id}
-              shortcut={s}
-              testing={testing === s.id}
-              onToggle={(on) => update.mutate({ id: s.id, on })}
-              onTest={() => runTest(s)}
-              onEdit={() => {
-                setEditing(s)
-                setError(null)
-                setOpen(true)
-              }}
-              onDelete={() => setDeleting(s)}
-            />
-          ))}
-          {!full && (
-            <li>
-              <button
-                type="button"
-                onClick={startNew}
-                className="flex h-full min-h-48 w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-hairline text-muted-ink transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent-ink"
-              >
-                <Plus className="size-5" aria-hidden />
-                <span className="text-sm font-medium">New shortcut</span>
-              </button>
-            </li>
-          )}
-        </ul>
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm text-muted-ink">Trades ask you first. Notices only tell you.</p>
+            <Button size="sm" onClick={startNew} disabled={full}>
+              <Plus className="size-4" aria-hidden />
+              New shortcut
+            </Button>
+          </div>
+          <Card padded={false} className="overflow-hidden">
+            <ul aria-label="Your shortcuts">
+              {items.map((s) => (
+                <ShortcutTile
+                  key={s.id}
+                  shortcut={s}
+                  testing={testing === s.id}
+                  onToggle={(on) => update.mutate({ id: s.id, on })}
+                  onTest={() => runTest(s)}
+                  onEdit={() => {
+                    setEditing(s)
+                    setError(null)
+                    setOpen(true)
+                  }}
+                  onDelete={() => setDeleting(s)}
+                />
+              ))}
+            </ul>
+          </Card>
+        </div>
       )}
       <AlsoTell />
       {shortcuts.data && (
@@ -348,7 +342,7 @@ function MuteControl() {
       ) : (
         <Button variant="secondary" size="sm" onClick={() => mute.mutate(true)} disabled={mute.isPending}>
           <BellOff className="size-4" aria-hidden />
-          Pause alerts and requests for {ALERTS.muteMs / 60_000} min
+          Pause {ALERTS.muteMs / 60_000} min
         </Button>
       )}
     </div>
