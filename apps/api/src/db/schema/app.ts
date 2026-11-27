@@ -345,6 +345,8 @@ export const callFollow = pgTable(
     sourceId: text('source_id')
       .notNull()
       .references(() => callSource.id, { onDelete: 'cascade' }),
+    /** Muted: its calls are read and scored, but nothing reaches the glasses or the chat. */
+    muted: boolean('muted').notNull().default(false),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.sourceId] })],

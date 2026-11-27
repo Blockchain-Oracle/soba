@@ -8,8 +8,14 @@ import type { CallRow } from './repo'
 import { statusMessage } from './text'
 
 /** The buttons under a waiting call: copy it here (R6-10) or ignore it, and each fix that's needed. */
-export function ignoreKeyboard(callId: string, conditions: Condition[] = []): InlineKeyboard {
+export function ignoreKeyboard(
+  callId: string,
+  conditions: Condition[] = [],
+  /** A channel that sends calls by itself: offer to mute it. */
+  muteSource?: string | null,
+): InlineKeyboard {
   const keyboard = new InlineKeyboard().text('📋 Copy…', `cc:${callId}`).text('Ignore', `ignore:${callId}`)
+  if (muteSource) keyboard.text('🔕 Mute caller', `cm:${muteSource}`)
   for (const c of conditions) {
     const href = fixHref(c)
     if (href && c.fixCopy && c.fix !== 'lens:copy')
@@ -30,6 +36,8 @@ export async function refreshStatus(row: CallRow): Promise<void> {
   await edit(
     ref,
     statusMessage(row, glassesOn(row.userId), conditions),
-    row.status === 'armed' ? ignoreKeyboard(row.id, conditions) : undefined,
+    row.status === 'armed'
+      ? ignoreKeyboard(row.id, conditions, row.via === 'channel' ? row.sourceId : null)
+      : undefined,
   )
 }

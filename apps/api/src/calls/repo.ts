@@ -47,12 +47,22 @@ export async function unfollow(userId: string, sourceId: string): Promise<boolea
   return removed.length > 0
 }
 
-export async function followers(sourceId: string): Promise<string[]> {
-  const rows = await db
-    .select({ userId: callFollow.userId })
+/** Who gets a channel's calls, and who muted it (their calls are still read and scored). */
+export async function followers(sourceId: string): Promise<{ userId: string; muted: boolean }[]> {
+  return db
+    .select({ userId: callFollow.userId, muted: callFollow.muted })
     .from(callFollow)
     .where(eq(callFollow.sourceId, sourceId))
-  return rows.map((r) => r.userId)
+}
+
+/** Mute or unmute a channel this user gets calls from. False if they don't follow it. */
+export async function setCallerMuted(userId: string, sourceId: string, muted: boolean): Promise<boolean> {
+  const rows = await db
+    .update(callFollow)
+    .set({ muted })
+    .where(and(eq(callFollow.userId, userId), eq(callFollow.sourceId, sourceId)))
+    .returning({ sourceId: callFollow.sourceId })
+  return rows.length > 0
 }
 
 /** Channels this user gets calls from (the bot is an admin there). */
@@ -280,11 +290,18 @@ export async function recentCalls(userId: string, limit = 30): Promise<CallDto[]
 
 /** Each caller's record from the calls this user received: first target before stop, or not. */
 export async function scorecards(userId: string): Promise<ScorecardDto[]> {
-  const rows = await db
-    .select({ call: tradeCall, source: callSource })
-    .from(tradeCall)
-    .leftJoin(callSource, eq(callSource.id, tradeCall.sourceId))
-    .where(eq(tradeCall.userId, userId))
+  const [rows, follows] = await Promise.all([
+    db
+      .select({ call: tradeCall, source: callSource })
+      .from(tradeCall)
+      .leftJoin(callSource, eq(callSource.id, tradeCall.sourceId))
+      .where(eq(tradeCall.userId, userId)),
+    db
+      .select({ sourceId: callFollow.sourceId, muted: callFollow.muted })
+      .from(callFollow)
+      .where(eq(callFollow.userId, userId)),
+  ])
+  const followed = new Map(follows.map((f) => [f.sourceId, f.muted]))
   const cards = new Map<string, ScorecardDto>()
   for (const { call, source } of rows) {
     const key = call.sourceId ?? `title:${call.sourceTitle}`
@@ -298,6 +315,8 @@ export async function scorecards(userId: string): Promise<ScorecardDto[]> {
       open: 0,
       hitRate: null,
       lastCallAt: 0,
+      canMute: call.sourceId !== null && followed.has(call.sourceId),
+      muted: call.sourceId !== null && followed.get(call.sourceId) === true,
     }
     card.calls += 1
     if (call.outcome === 'tp1') card.hits += 1

@@ -165,6 +165,27 @@ export const DO_FOR: Record<WhenKind, readonly DoKind[]> = {
 export const MARKET_KINDS: readonly DoKind[] = ['close', 'swap', 'sellBet', 'buyBet', 'bulk']
 
 export const ShortcutSourceSchema = z.enum(['starter', 'template', 'website', 'voice', 'phone'])
+
+/**
+ * Where a shortcut's trade request asks you (a notice only tells, wherever
+ * alerts go). `first`: the glasses when they're on, else Telegram (the default).
+ */
+export const ASK_ON = ['first', 'both', 'telegram', 'glasses'] as const
+export type AskOn = (typeof ASK_ON)[number]
+export const ASK_ON_LABEL: Record<AskOn, string> = {
+  first: 'Glasses, else Telegram',
+  both: 'Glasses and Telegram',
+  telegram: 'Telegram only',
+  glasses: 'Glasses only',
+}
+
+/** Where a trade request goes now, from its setting and whether any glasses are on. */
+export function askWhere(askOn: AskOn, glassesOn: boolean): { lens: boolean; telegram: boolean } {
+  return {
+    lens: askOn !== 'telegram' && glassesOn,
+    telegram: askOn === 'telegram' || askOn === 'both' || (askOn === 'first' && !glassesOn),
+  }
+}
 export type ShortcutSource = z.infer<typeof ShortcutSourceSchema>
 
 const RuleShape = z.object({
@@ -174,6 +195,8 @@ const RuleShape = z.object({
   /** False: switches itself off after it fires once. */
   repeat: z.boolean().default(true),
   cooldownMin: z.number().int().min(1).max(1440).default(SHORTCUTS.defaultCooldownMin),
+  /** Where its trade request asks you. */
+  askOn: z.enum(ASK_ON).default('first'),
 })
 
 function checkRule(rule: { when: ShortcutWhen; do: ShortcutDo }, ctx: z.RefinementCtx): void {
@@ -358,12 +381,12 @@ export interface ShortcutTemplate {
 const t = (
   id: string,
   group: TemplateGroup,
-  rule: Omit<ShortcutRule, 'repeat' | 'cooldownMin'> & Partial<ShortcutRule>,
+  rule: Omit<ShortcutRule, 'repeat' | 'cooldownMin' | 'askOn'> & Partial<ShortcutRule>,
   ask?: ShortcutTemplate['ask'],
 ): ShortcutTemplate => ({
   id,
   group,
-  rule: { repeat: true, cooldownMin: SHORTCUTS.defaultCooldownMin, ...rule },
+  rule: { repeat: true, cooldownMin: SHORTCUTS.defaultCooldownMin, askOn: 'first', ...rule },
   ...(ask ? { ask } : {}),
 })
 
@@ -464,6 +487,7 @@ export function starterShortcuts(alerts: AlertSettings): (ShortcutRule & { on: b
       do: { k: 'notify' },
       repeat: true,
       cooldownMin: 10,
+      askOn: 'first',
       on: alerts.liquidation.on,
     },
     {
@@ -472,6 +496,7 @@ export function starterShortcuts(alerts: AlertSettings): (ShortcutRule & { on: b
       do: { k: 'notify' },
       repeat: true,
       cooldownMin: 10,
+      askOn: 'first',
       on: alerts.move.on,
     },
     {
@@ -480,6 +505,7 @@ export function starterShortcuts(alerts: AlertSettings): (ShortcutRule & { on: b
       do: { k: 'notify' },
       repeat: true,
       cooldownMin: 10,
+      askOn: 'first',
       on: alerts.odds.on,
     },
   ]

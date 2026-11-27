@@ -67,6 +67,7 @@ const rule = (
   name: 'test',
   repeat: true,
   cooldownMin: 5,
+  askOn: 'first',
   ...r,
   id: 's1',
   on: true,

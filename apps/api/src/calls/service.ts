@@ -7,7 +7,7 @@ import { refToRow, send } from '../telegram/api'
 import { callConditions } from './availability'
 import { callEvents } from './events'
 import { type ReadResult, readCall } from './parse'
-import { type CallRow, createCall, type SourceInput, setBotMessage, upsertSource } from './repo'
+import { type CallRow, createCall, type SourceInput, setBotMessage, settleCall, upsertSource } from './repo'
 import { glassesOn, ignoreKeyboard } from './status'
 import { headline, statusMessage, ticketFromRow } from './text'
 import { trackCall } from './tracker'
@@ -24,6 +24,8 @@ export interface Recipient {
   chatId: string
   /** Reply under this message (the forwarded call itself). */
   replyTo?: number
+  /** They muted this caller: read and scored, never shown. */
+  muted?: boolean
 }
 
 export type ReceiveResult = (ReadResult & { ok: false }) | { ok: true; calls: CallRow[]; title: string }
@@ -65,11 +67,25 @@ export async function receiveCall(input: {
       priceAtCall: price,
       tracked: fair,
     })
+    if (recipient.muted) {
+      row = (await settleCall(row.id, 'ignored')) ?? row
+      await logActivity({
+        userId: recipient.userId,
+        kind: 'call',
+        status: 'done',
+        summary: `Call from ${input.sourceTitle} (muted): ${headline(ticketFromRow(row))}`,
+        detail: { callId: row.id, via: input.via, muted: true },
+      }).catch(() => {})
+      if (fair) trackCall(row)
+      callEvents.emit('changed', { userId: recipient.userId })
+      calls.push(row)
+      continue
+    }
     const conditions = await callConditions(recipient.userId)
     const sent = await send(
       recipient.chatId,
       statusMessage(row, glassesOn(recipient.userId), conditions),
-      ignoreKeyboard(row.id, conditions),
+      ignoreKeyboard(row.id, conditions, input.via === 'channel' ? (input.source?.id ?? null) : null),
       recipient.replyTo,
     )
     if (sent) {

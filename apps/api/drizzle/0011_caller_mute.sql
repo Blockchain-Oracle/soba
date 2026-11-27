@@ -1,0 +1,1 @@
+ALTER TABLE "call_follow" ADD COLUMN "muted" boolean DEFAULT false NOT NULL;

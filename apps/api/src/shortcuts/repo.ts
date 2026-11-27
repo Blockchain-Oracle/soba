@@ -41,6 +41,7 @@ const ruleColumn = (rule: ShortcutRule) => ({
   do: rule.do,
   repeat: rule.repeat,
   cooldownMin: rule.cooldownMin,
+  askOn: rule.askOn,
 })
 
 /**

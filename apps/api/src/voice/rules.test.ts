@@ -21,6 +21,7 @@ const protect: Shortcut = {
   do: { k: 'close', pct: 50 },
   repeat: true,
   cooldownMin: 5,
+  askOn: 'first',
   on: true,
   source: 'template',
   createdAt: 0,

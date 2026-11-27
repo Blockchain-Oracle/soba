@@ -1,6 +1,9 @@
 'use client'
 
 import {
+  ASK_ON,
+  ASK_ON_LABEL,
+  type AskOn,
   type Card,
   type DoKind,
   describeDo,
@@ -69,6 +72,7 @@ const FIRST: ShortcutRule = {
   do: { k: 'close', pct: 50 },
   repeat: true,
   cooldownMin: SHORTCUTS.defaultCooldownMin,
+  askOn: 'first',
 }
 
 const COMMON_COINS = ['BTC', 'ETH', 'SOL', 'HYPE']
@@ -250,7 +254,16 @@ export function ShortcutEditor({
                 )}
               </div>
               {trade && (
-                <p className="text-xs text-muted-ink">You confirm each time before anything is sent.</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <ChoiceMenu
+                    label="Where it asks you"
+                    lead="Asks on"
+                    value={draft.askOn}
+                    options={ASK_ON.map((v) => ({ value: v, label: ASK_ON_LABEL[v] }))}
+                    onChange={(v) => setDraft((d) => ({ ...d, askOn: v as AskOn }))}
+                  />
+                  <span className="text-xs text-muted-ink">You confirm before anything is sent.</span>
+                </div>
               )}
             </div>
           ) : (

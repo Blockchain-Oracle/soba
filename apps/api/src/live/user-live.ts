@@ -5,6 +5,7 @@ import {
   ALERTS,
   type AlertSettings,
   APP,
+  askWhere,
   availability,
   type BetEvent,
   type BetMarket,
@@ -2228,6 +2229,12 @@ export class UserLive {
       return
     }
     const { proposal } = plan
+    // Where this shortcut asks (its own setting): glasses only can't ask with them off.
+    const askOn = fire.shortcut.askOn
+    if (askOn === 'glasses' && this.looking().length === 0) {
+      await this.logShortcut(fire, words, 'skipped', 'your glasses were off')
+      return
+    }
     const id = randomUUID()
     // The deadline is the server's: carried on the card, never reset by the lens.
     const expiresAt = Date.now() + proposal.ttlMs
@@ -2263,9 +2270,9 @@ export class UserLive {
       at: Date.now(),
     })
     const lenses = this.looking()
-    if (lenses.length > 0) {
-      for (const sink of lenses) sink.pushInterrupt(card)
-    } else {
+    const { lens: onLens, telegram: onTelegram } = askWhere(askOn, lenses.length > 0)
+    if (onLens) for (const sink of lenses) sink.pushInterrupt(card)
+    if (onTelegram) {
       held.telegram = await telegramProposal(this.userId, {
         id,
         title: words.title,
@@ -2274,6 +2281,17 @@ export class UserLive {
         expiresAt,
       }).catch(() => null)
       this.updateTelegramProposal(held)
+    }
+    // Asked nowhere (Telegram not linked, glasses off): it says so now, not at its deadline.
+    if (!onLens && !held.telegram) {
+      const nowhere = this.takeProposal(id)
+      if (nowhere)
+        await this.settleProposal(
+          nowhere,
+          'skipped',
+          lenses.length ? 'Telegram isn’t linked' : 'no glasses on, and Telegram isn’t linked',
+          'timer',
+        )
     }
   }
 

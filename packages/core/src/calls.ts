@@ -67,6 +67,9 @@ export interface ScorecardDto {
   /** hits / (hits + stops), or null before anything resolved. */
   hitRate: number | null
   lastCallAt: number
+  /** A channel that sends you its calls by itself: it can be muted (its calls are still read and scored). */
+  canMute: boolean
+  muted: boolean
 }
 
 export interface TelegramDto {

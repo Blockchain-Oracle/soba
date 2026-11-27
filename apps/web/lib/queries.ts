@@ -419,6 +419,16 @@ export function useIgnoreCall() {
   })
 }
 
+/** Mute or unmute a channel's calls: still read and scored, shown nowhere while muted. */
+export function useMuteCaller() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, muted }: { id: string; muted: boolean }) =>
+      api(`/api/calls/channels/${encodeURIComponent(id)}/mute`, { method: 'POST', json: { muted } }),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.calls }),
+  })
+}
+
 export function useUnfollowChannel() {
   const client = useQueryClient()
   return useMutation({

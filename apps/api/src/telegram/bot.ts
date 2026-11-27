@@ -17,6 +17,7 @@ import {
   getCall,
   getSource,
   type SourceInput,
+  setCallerMuted,
   settleCall,
   upsertSource,
 } from '../calls/repo'
@@ -356,6 +357,35 @@ function build(b: Bot): Bot {
     await ctx.answerCallbackQuery()
     const panel = await moneyFor(link.userId, ctx.match[1] ?? '')
     if (panel) await (onPicture(ctx) ? words(ctx, panel.caption, panel.keyboard) : show(ctx, panel))
+  })
+
+  // Mute or unmute a channel's calls from under one of them: still read and scored, shown nowhere.
+  b.callbackQuery(/^c(m|u):(.+)$/, async (ctx) => {
+    const link = await owner(ctx)
+    if (!link) return
+    const [, which, sourceId = ''] = ctx.match
+    const mute = which === 'm'
+    const source = await getSource(sourceId)
+    const ok = await setCallerMuted(link.userId, sourceId, mute)
+    if (!ok) {
+      await ctx.answerCallbackQuery({ text: 'You don’t get calls from that channel any more.' })
+      return
+    }
+    callEvents.emit('changed', { userId: link.userId })
+    const name = source?.title ?? 'That caller'
+    await ctx.answerCallbackQuery({ text: mute ? `Muted ${name}` : `${name} is back on` })
+    await ctx.reply(
+      mute
+        ? `🔕 <b>${html(name)}</b> is muted. Its calls are still read and scored, and show nowhere until you unmute it.`
+        : `🔔 <b>${html(name)}</b> is back on. Its next call comes to your glasses and here.`,
+      {
+        parse_mode: 'HTML',
+        reply_markup: new InlineKeyboard().text(
+          mute ? 'Unmute' : 'Mute again',
+          `c${mute ? 'u' : 'm'}:${sourceId}`,
+        ),
+      },
+    )
   })
 
   // An asked trade's read-back (R6-11): Confirm sends it once, through the same path as the lens.
@@ -798,9 +828,9 @@ function build(b: Bot): Bot {
     const source = await getSource(chatId)
     if (!source?.botAdmin || !parsingAvailable()) return
     const recipients = []
-    for (const userId of await followers(chatId)) {
+    for (const { userId, muted } of await followers(chatId)) {
       const link = await linkForUser(userId)
-      if (link?.consentAt) recipients.push({ userId, chatId: link.chatId })
+      if (link?.consentAt) recipients.push({ userId, chatId: link.chatId, muted })
     }
     if (recipients.length === 0) return
     const text = post.text ?? post.caption ?? ''

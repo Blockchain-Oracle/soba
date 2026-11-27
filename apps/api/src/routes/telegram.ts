@@ -8,6 +8,7 @@ import {
   getCall,
   recentCalls,
   scorecards,
+  setCallerMuted,
   settleCall,
   sourceUrl,
   unfollow,
@@ -136,6 +137,17 @@ callRoutes.post('/:id/ignore', async (c) => {
   if (!settled) return c.json({ error: 'That call already moved on.' }, 409)
   await refreshStatus(settled)
   callEvents.emit('changed', { userId })
+  return c.json({ ok: true })
+})
+
+/** Mute or unmute a channel's calls: still read and scored, shown nowhere while muted. */
+const MuteSchema = z.object({ muted: z.boolean() })
+callRoutes.post('/channels/:id/mute', async (c) => {
+  const body = MuteSchema.safeParse(await c.req.json().catch(() => null))
+  if (!body.success) return c.json({ error: 'Say whether to mute.' }, 400)
+  if (!(await setCallerMuted(c.get('userId'), c.req.param('id'), body.data.muted)))
+    return c.json({ error: 'You don’t get calls from that channel.' }, 404)
+  callEvents.emit('changed', { userId: c.get('userId') })
   return c.json({ ok: true })
 })
 

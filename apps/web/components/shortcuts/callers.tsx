@@ -1,7 +1,7 @@
 'use client'
 
 import type { CallDto, ScorecardDto } from '@soba/core'
-import { ChevronDown, Forward, Send } from 'lucide-react'
+import { BellOff, ChevronDown, Forward, Send } from 'lucide-react'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { AssetIcon } from '@/components/kit/asset-icon'
@@ -11,10 +11,11 @@ import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { InlineAlert } from '@/components/ui/inline-alert'
 import { Loading, Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
 import { friendlyError } from '@/lib/api'
 import { outcomeChip, statusChip, ticketLine } from '@/lib/calls'
 import { ago } from '@/lib/format'
-import { useCalls, useIgnoreCall, useTelegram } from '@/lib/queries'
+import { useCalls, useIgnoreCall, useMuteCaller, useTelegram } from '@/lib/queries'
 import { settingsRoute } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 
@@ -143,7 +144,12 @@ function CallerRow({ caller }: { caller: Caller }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-md font-medium text-ink">{caller.title}</span>
-          <span className="block truncate text-xs text-muted-ink">
+          <span className="flex items-center gap-1.5 truncate text-xs text-muted-ink">
+            {caller.card?.muted && (
+              <span className="inline-flex items-center gap-1 text-faint">
+                <BellOff className="size-3" aria-hidden /> Muted ·
+              </span>
+            )}
             {caller.calls.length} {caller.calls.length === 1 ? 'call' : 'calls'}
             {caller.calls[0] ? ` · last ${ago(caller.calls[0].receivedAt)}` : ''}
           </span>
@@ -164,13 +170,39 @@ function CallerRow({ caller }: { caller: Caller }) {
         />
       </button>
       {open && (
-        <ul className="border-t border-hairline bg-sunken/40 pl-5">
-          {caller.calls.slice(0, 10).map((call) => (
-            <CallRow key={call.id} call={call} />
-          ))}
-        </ul>
+        <div className="border-t border-hairline bg-sunken/40">
+          {caller.card?.canMute && <MuteRow sourceId={caller.card.sourceId} muted={caller.card.muted} />}
+          <ul className="pl-5">
+            {caller.calls.slice(0, 10).map((call) => (
+              <CallRow key={call.id} call={call} />
+            ))}
+          </ul>
+        </div>
       )}
     </li>
+  )
+}
+
+/** A channel that sends its calls by itself: muted, they're still read and scored, and show nowhere. */
+function MuteRow({ sourceId, muted }: { sourceId: string; muted: boolean }) {
+  const mute = useMuteCaller()
+  return (
+    <div className="flex items-center gap-3 border-b border-hairline px-4 py-3 sm:px-5">
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm text-ink">Mute this caller</span>
+        <span className="block text-xs text-muted-ink">
+          {muted
+            ? 'Its calls are still scored, and show nowhere'
+            : 'Its calls come to your glasses and Telegram'}
+        </span>
+      </span>
+      <Switch
+        label="Mute this caller"
+        checked={muted}
+        disabled={mute.isPending}
+        onChange={(on) => mute.mutate({ id: sourceId, muted: on })}
+      />
+    </div>
   )
 }
 

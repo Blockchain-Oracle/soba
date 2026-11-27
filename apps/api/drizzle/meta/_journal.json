@@ -78,6 +78,13 @@
       "when": 1795780629790,
       "tag": "0010_call_result",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795792799088,
+      "tag": "0011_caller_mute",
+      "breakpoints": true
     }
   ]
 }
