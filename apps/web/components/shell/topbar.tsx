@@ -1,7 +1,7 @@
 'use client'
 
 import { ALERTS, type VenueId } from '@soba/core'
-import { Bell, BellOff, CheckCheck, Eye, EyeOff, LogOut, Search, Settings, Zap } from 'lucide-react'
+import { Bell, BellOff, CheckCheck, Eye, EyeOff, LogOut, Search, Settings, UserPlus, Zap } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Popover } from 'radix-ui'
@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react'
 import { ModeSwitch } from '@/components/app/mode-switch'
 import { LogoMark } from '@/components/brand/logo'
 import { VenueLogo } from '@/components/kit/asset-icon'
+import { Avatar } from '@/components/kit/avatar'
 import { ChangePill, Money } from '@/components/kit/money'
 import { usePrivacy } from '@/components/kit/privacy'
 import { Button, buttonClasses } from '@/components/ui/button'
@@ -22,9 +23,9 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Kbd } from '@/components/ui/kbd'
 import { Tip } from '@/components/ui/tooltip'
-import { accountLabel, initialOf } from '@/lib/account'
+import { accountLabel } from '@/lib/account'
 import type { ActivityDto } from '@/lib/api'
-import { authClient } from '@/lib/auth-client'
+import { authClient, isGuest } from '@/lib/auth-client'
 import { ago, clock, sumKnown } from '@/lib/format'
 import { useActivity, useAlertPrefs, useHistory, useMute, usePortfolio } from '@/lib/queries'
 import { appRoute, ROUTES, tradeRoute } from '@/lib/routes'
@@ -275,21 +276,29 @@ function AccountMenu() {
   const router = useRouter()
   const { data: session } = authClient.useSession()
   if (!session) return null
-  const name = accountLabel(session.user)
+  const guest = isGuest(session.user)
+  const name = guest ? 'Practice accounts, lent to you' : accountLabel(session.user)
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Account"
-        className="grid size-10 place-items-center rounded-full accent-fill text-md font-semibold shadow-xs"
+        className="rounded-full shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
-        {initialOf(session.user)}
+        <Avatar user={session.user} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64 rounded-lg border-0 bg-surface p-1.5 shadow-lg">
         <DropdownMenuLabel className="font-normal">
-          <span className="text-xs text-muted-ink">Signed in</span>
+          <span className="text-xs text-muted-ink">{guest ? 'Trying Sōba' : 'Signed in'}</span>
           <p className="mt-0.5 truncate text-md font-medium text-ink">{name}</p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {guest && (
+          <DropdownMenuItem asChild>
+            <Link href={ROUTES.signIn}>
+              <UserPlus aria-hidden /> Sign up free
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem asChild>
           <Link href={ROUTES.settings}>
             <Settings aria-hidden /> Settings
@@ -302,7 +311,7 @@ function AccountMenu() {
             router.replace(ROUTES.home)
           }}
         >
-          <LogOut aria-hidden /> Sign out
+          <LogOut aria-hidden /> {guest ? 'Leave Try' : 'Sign out'}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

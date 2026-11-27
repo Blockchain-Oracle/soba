@@ -610,3 +610,45 @@ html {
     radial-gradient(120% 90% at 100% 0%, var(--soba-wash-1), transparent 60%),
     radial-gradient(90% 80% at 0% 100%, var(--soba-wash-2), transparent 60%), var(--soba-surface);
 }
+
+/* Try (`37-`): a violet light from the lens mark, and a slow light along the strip's edge. */
+.try-glow {
+  background:
+    radial-gradient(40% 160% at 0% 50%, var(--soba-practice-soft), transparent 70%), var(--color-canvas);
+}
+.try-scan {
+  width: 28%;
+  background: linear-gradient(90deg, transparent, var(--soba-practice), transparent);
+  opacity: 0.7;
+  animation: try-scan 7s ease-in-out infinite;
+}
+@keyframes try-scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(400%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .try-scan {
+    animation: none;
+    opacity: 0;
+  }
+}
+.try-ping {
+  animation: try-ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes try-ping {
+  75%,
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .try-ping {
+    animation: none;
+    opacity: 0;
+  }
+}

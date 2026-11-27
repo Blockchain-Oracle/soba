@@ -1,6 +1,5 @@
 'use client'
 
-import { Sparkles } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { buttonClasses } from '@/components/ui/button'
@@ -12,9 +11,10 @@ import { TRY_BUSY_KEY } from './start-try'
 const KEEP_MS = 5 * 60_000
 
 /**
- * Above every page while a visitor is trying Sōba (`37-` §4): what this is,
- * whose accounts these are, and the way to make it theirs. Keeps the seat
- * while the tab is open; a seat given back meanwhile is lent again.
+ * Above every page while a visitor is trying Sōba (`37-` §4): one line saying
+ * whose accounts these are, and the way to make it theirs. A live violet dot,
+ * and a slow light along the edge, like the glasses' own.
+ * Keeps the seat while the tab is open; a seat given back meanwhile is lent again.
  */
 export function TryStrip() {
   const [busy, setBusy] = useState('')
@@ -31,17 +31,20 @@ export function TryStrip() {
     return () => clearInterval(timer)
   }, [])
   return (
-    <div className="border-b border-practice/30 bg-practice-soft">
-      <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6">
-        <span className="flex items-center gap-2 text-sm font-medium text-ink">
-          <Sparkles className="size-4 text-practice" aria-hidden />
-          Try · Practice
+    <div className="try-glow relative overflow-hidden border-b border-practice/20">
+      <span aria-hidden className="try-scan pointer-events-none absolute bottom-0 left-0 h-px" />
+      <div className="relative mx-auto flex h-11 w-full max-w-[1440px] items-center gap-3 px-4 sm:px-6">
+        <span aria-hidden className="relative flex size-2 shrink-0">
+          <span className="try-ping absolute inset-0 rounded-full bg-practice" />
+          <span className="relative size-2 rounded-full bg-practice" />
         </span>
-        <span className="min-w-0 flex-1 text-sm text-body">
-          Accounts Sōba lends you, every feature, no real money.
-          {busy && <span className="text-muted-ink"> {busy} busy right now, back soon.</span>}
-        </span>
-        <Link href={ROUTES.signIn} className={buttonClasses('primary', 'sm')}>
+        <p className="min-w-0 flex-1 truncate text-sm">
+          <span className="font-medium text-ink">Trying Sōba</span>
+          <span className="text-practice"> · Practice</span>
+          <span className="text-muted-ink max-md:hidden"> · accounts lent to you, no real money</span>
+          {busy && <span className="text-muted-ink max-lg:hidden"> · {busy} busy, back soon</span>}
+        </p>
+        <Link href={ROUTES.signIn} className={buttonClasses('primary', 'sm', 'shrink-0')}>
           Sign up free
         </Link>
       </div>
