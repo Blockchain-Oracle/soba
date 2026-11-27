@@ -1,8 +1,8 @@
 import { ArrowUpRight } from 'lucide-react'
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import Link from 'next/link'
 import { GithubMark } from '@/components/brand/github-mark'
-import { LensWalk } from '@/components/demo/lens-walk'
 import { TestnetFills } from '@/components/demo/testnet-fills'
 import { DemoFeedProvider } from '@/components/landing/demo-feed'
 import { SiteHeader } from '@/components/landing/site-header'
@@ -42,9 +42,9 @@ const outline =
   'inline-flex h-12 items-center gap-1.5 rounded-full border border-white/12 bg-white/5 px-5 font-medium transition-colors hover:bg-white/10'
 
 /**
- * /demo: the walkthrough film (YouTube's no-cookie player, chapters as links)
- * once it is published; the lens itself playing the walk, chapter by chapter;
- * and every Hyperliquid Testnet fill, each opening its transaction.
+ * /demo: the walkthrough film (YouTube's no-cookie player, chapters as links),
+ * its cover marked "Coming soon" until it is published, then every Hyperliquid
+ * Testnet fill, each opening its transaction.
  */
 export default async function DemoPage({
   searchParams,
@@ -55,7 +55,6 @@ export default async function DemoPage({
   const film = PUBLISHED.find((f) => f.key === asked.film) ?? PUBLISHED[0]
   const t = Number(asked.t)
   const start = film && Number.isInteger(t) && t > 0 && t < seconds(film.length) ? t : null
-  const n = (i: number) => String(film ? i + 1 : i).padStart(2, '0')
 
   return (
     <DemoFeedProvider initial={initial}>
@@ -69,8 +68,8 @@ export default async function DemoPage({
             </h1>
             <div className="flex flex-col gap-5 lg:pb-2">
               <p className="max-w-[44ch] text-lg leading-relaxed text-on-stage-dim">
-                A trade, a limit and a cancel, each read back and sent with one tap. Then every Hyperliquid
-                Testnet fill, linked.
+                The walkthrough on the lens, then every Hyperliquid Testnet trade Sōba sent, each linked to
+                its transaction.
               </p>
               <div className="flex flex-wrap gap-2.5">
                 <Link href={ROUTES.try} className={buttonClasses('primary', 'lg', 'rounded-full px-5')}>
@@ -131,28 +130,28 @@ export default async function DemoPage({
                 </nav>
               </div>
             ) : (
-              <LensWalk />
+              <figure className="relative overflow-hidden rounded-2xl border border-white/8 bg-black">
+                <Image
+                  src="/demo/cover.png"
+                  alt="Watch Sōba on Even G2: a liquidation warning on the lens, with a play button."
+                  width={2560}
+                  height={1440}
+                  className="h-auto w-full"
+                  priority
+                />
+                <figcaption className="absolute top-3 left-3 rounded-full bg-black/70 px-3 py-1 text-xs font-medium backdrop-blur sm:top-6 sm:left-6 sm:px-3.5 sm:py-1.5 sm:text-sm">
+                  Demo video · coming soon
+                </figcaption>
+              </figure>
             )}
           </div>
         </section>
 
-        {film ? (
-          <section aria-labelledby="demo-lens" className="mx-auto w-full max-w-[1180px] px-5 pt-24 md:px-10">
-            <p className="font-mono text-sm text-on-stage-dim">01 / On the lens</p>
-            <h2 id="demo-lens" className="mt-3 text-heading-lg">
-              The same walk, frame by frame.
-            </h2>
-            <div className="mt-8">
-              <LensWalk />
-            </div>
-          </section>
-        ) : null}
-
         <section aria-labelledby="demo-chain" className="mx-auto w-full max-w-[1180px] px-5 pt-24 md:px-10">
-          <p className="font-mono text-sm text-on-stage-dim">{n(1)} / On Hyperliquid Testnet</p>
+          <p className="font-mono text-sm text-on-stage-dim">01 / On Hyperliquid Testnet</p>
           <div className="mt-3 flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
             <h2 id="demo-chain" className="text-heading-lg">
-              Don’t trust the frames. Open the fills.
+              Every trade, open it yourself.
             </h2>
             <p className="max-w-[46ch] text-sm text-on-stage-dim">
               Sent through Sōba’s own trade path on a funded Testnet account. The orders that didn’t fill
@@ -168,7 +167,7 @@ export default async function DemoPage({
           aria-labelledby="demo-yours"
           className="mx-auto w-full max-w-[1180px] px-5 pt-24 pb-28 md:px-10"
         >
-          <p className="font-mono text-sm text-on-stage-dim">{n(2)} / Your turn</p>
+          <p className="font-mono text-sm text-on-stage-dim">02 / Your turn</p>
           <h2 id="demo-yours" className="mt-3 text-heading-lg">
             Try it with nothing to set up.
           </h2>

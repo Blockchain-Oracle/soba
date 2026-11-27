@@ -1,6 +1,6 @@
 /**
- * /demo's content: the films (played from YouTube once published), the lens
- * frames from the walks, and every Hyperliquid Testnet transaction they made.
+ * /demo's content: the films (played from YouTube once published) and every
+ * Hyperliquid Testnet transaction Sōba sent.
  */
 
 export interface Film {
@@ -21,62 +21,6 @@ export const PUBLISHED: Film[] = []
 /** "1:05" from seconds. */
 export const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-
-/** One frame of a walk on the Even Hub simulator, as the lens drew it. */
-export interface Frame {
-  src: string
-  title: string
-  alt: string
-}
-
-/** Bybit Demo (practice money), 27 Nov 2026: a market long, a limit read back, resting, then cancelled from its receipt. */
-export const JOURNEY: Frame[] = [
-  {
-    src: '/demo/journey/1-new-trade.png',
-    title: 'New trade, on Bybit',
-    alt: 'New trade · Bybit: BTC $59,872, ETH $1,670, HYPE $64.13, ZEC $742.1. Tap: long or short.',
-  },
-  {
-    src: '/demo/journey/2-read-back.png',
-    title: 'The read-back',
-    alt: 'Review BTC · Try · Practice: $10, $25 selected, $50, $100. Long BTC 5x · $25 of $139,864 free. ~0.00209 BTC · $125 at ~59,872. Stop 58,674 (−2%) · target 62,266 (+4%). Bybit · cross. Tap: send.',
-  },
-  {
-    src: '/demo/journey/3-filled.png',
-    title: 'Sent and filled',
-    alt: 'Result BTC · Practice · Done: Opened 0.002 BTC long at ~59,861 · 5x cross. Saved in Activity.',
-  },
-  {
-    src: '/demo/journey/4-limit-read-back.png',
-    title: 'A limit, 2% under',
-    alt: 'Review BTC: −1%, −2% selected, −3%, −5%. Limit long BTC 5x at 58,402. 0.00214 BTC · $125. Stop 57,234 (−2%) · target 60,738 (+4%). Bybit · cross.',
-  },
-  {
-    src: '/demo/journey/5-limit-waiting.png',
-    title: 'Resting on the book',
-    alt: 'Result BTC · Practice · Waiting: Limit buy 0.002 BTC at 58,402 · 5x cross · waiting. Saved in Activity.',
-  },
-  {
-    src: '/demo/journey/6-view-order.png',
-    title: 'Its receipt opens the order',
-    alt: 'Trade · Practice, 2 m ago: Limit buy 0.002 BTC at 58,402 · 5x cross, waiting, Bybit. View order. Tap: order.',
-  },
-  {
-    src: '/demo/journey/7-cancel-read-back.png',
-    title: 'Cancel, read back',
-    alt: 'Review BTC · Try · Practice: Cancel limit buy BTC at $58,402. 0.002 BTC · ~$117. Bybit. Tap: cancel order.',
-  },
-  {
-    src: '/demo/journey/8-cancelled.png',
-    title: 'Cancelled',
-    alt: 'Result Bybit · Practice · Done: Order cancelled. Limit buy 0.002 BTC at 58,402. Saved in Activity.',
-  },
-  {
-    src: '/demo/journey/9-leverage.png',
-    title: 'Leverage, one swipe',
-    alt: 'Review BTC: 2x, 3x selected, 10x, 20x. BTC long: 5x to 3x. More margin held; liq moves away. Bybit. Tap: apply.',
-  },
-]
 
 /** The account Sōba traded on, on Hyperliquid Testnet. */
 export const TESTNET_ACCOUNT = '0x18fb4f6679dcb927ef70b3b9be8b0440e7836b78'

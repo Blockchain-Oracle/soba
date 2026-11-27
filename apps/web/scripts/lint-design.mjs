@@ -39,8 +39,6 @@ const CLEAN = [
 // Files where a raw colour is the medium, each with its reason.
 const RAW_COLOUR_OK = {
   'components/glasses/scene-palette.ts': 'WebGL materials and lights take real colours, not CSS variables',
-  'components/ui/chapter-player.tsx':
-    'its stage is drawn on a canvas from colour ramps it computes, which take real colours',
 }
 const RULES = [
   { name: 'one-off corner radius (use rounded-xs…2xl)', re: /rounded-\[/ },
