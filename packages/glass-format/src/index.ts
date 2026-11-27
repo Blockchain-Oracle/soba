@@ -5,6 +5,7 @@ import {
   type CardLine,
   FRESHNESS,
   type Freshness,
+  formatUsd,
   GLYPH,
   type GlassView,
   type LensIcon,
@@ -474,12 +475,8 @@ export function formatQty(value: number): string {
   return Number(value.toFixed(digits)).toLocaleString('en-US', { maximumFractionDigits: digits })
 }
 
-/** Unsigned money, compact: "$12,345" / "$3.10". */
-export function formatUsd(value: number): string {
-  const abs = Math.abs(value)
-  const digits = abs >= 100 ? 0 : 2
-  return `$${abs.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits })}`
-}
+/** Unsigned money, compact: "$12,345" / "$3.10" (core's, so readiness and the lens say the same). */
+export { formatUsd }
 
 /** Signed money, compact: "+$142" / "-$3.10". */
 export function signedUsd(value: number): string {

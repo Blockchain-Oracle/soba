@@ -104,11 +104,12 @@ export const ShortcutWhenSchema = z.discriminatedUnion('k', [
     tokenId: z.string().max(100).optional(),
     title: z.string().max(140).optional(),
   }),
-  /** An app's value crosses a line. */
+  /** An app's value, or what's free to trade there (`of: 'free'`), crosses a line. */
   z.object({
     k: z.literal('balance'),
     op: Op,
     usd: z.number().min(0).max(1e9),
+    of: z.enum(['total', 'free']).optional(),
     connectionId: z.string().max(64).optional(),
     app: z.string().max(40).optional(),
   }),
@@ -254,7 +255,7 @@ export function describeWhen(when: ShortcutWhen): string {
       return when.op === 'moves' ? `${bet} moves ${when.cents}¢` : `${bet} ${when.op} ${when.cents}¢`
     }
     case 'balance':
-      return `${when.app ?? 'An app'} ${when.op === 'below' ? 'under' : 'over'} ${usd(when.usd)}`
+      return `${when.app ?? 'An app'}${when.of === 'free' ? ' free' : ''} ${when.op === 'below' ? 'under' : 'over'} ${usd(when.usd)}`
     case 'phrase':
       return `You say “${when.text}”${when.coin ? ` (${when.coin})` : ''}`
   }
@@ -381,6 +382,13 @@ export const SHORTCUT_TEMPLATES: ShortcutTemplate[] = [
     name: 'Top up perps',
     when: { k: 'liq', below: 10 },
     do: { k: 'move', to: 'perps', usd: 100 },
+  }),
+  // P4 (`36-` Proposals): keep money ready to trade with, moved from spot when free runs low.
+  t('protect-free', 'protect', {
+    name: 'Keep money to trade',
+    when: { k: 'balance', of: 'free', op: 'below', usd: 50 },
+    do: { k: 'move', to: 'perps', usd: 100 },
+    cooldownMin: 60,
   }),
   t('profit-lock', 'profit', {
     name: 'Stop at entry',

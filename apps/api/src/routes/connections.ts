@@ -691,6 +691,26 @@ connections.get('/:id/deposit', async (c) => {
   return 'error' in found ? c.json(found, 422) : c.json(found)
 })
 
+/** Add money on one app (`36-money-readiness.md` §6): where its money is, and the ways to get more there. */
+connections.get('/:id/fund', async (c) => {
+  const userId = c.get('userId')
+  const row = await getConnection(userId, c.req.param('id'))
+  if (!row || row.status === 'revoked' || row.status === 'pending')
+    return c.json({ error: 'Connection not found.' }, 404)
+  const view = liveFor(userId).fundView(row.id)
+  return view ? c.json(view) : c.json({ error: 'That app isn’t in this view.' }, 404)
+})
+
+/** A deposit address is on screen: watch for the money and say when it arrives. */
+connections.post('/:id/fund/watch', async (c) => {
+  const userId = c.get('userId')
+  if (!depositReads(userId)) return c.json({ error: 'Too many in a minute. Try again shortly.' }, 429)
+  const row = await getConnection(userId, c.req.param('id'))
+  if (!row || row.status === 'revoked') return c.json({ error: 'Connection not found.' }, 404)
+  liveFor(userId).watchArrival(row.id)
+  return c.json({ ok: true })
+})
+
 const refreshes = rateLimiter(30, 60_000)
 
 /** Read one login again now (the website just claimed or moved something there). */

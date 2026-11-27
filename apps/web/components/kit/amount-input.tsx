@@ -86,7 +86,7 @@ export function amountProblem(
     app,
     leverage = 1,
   }: { min?: number; limit?: number; max?: number | null; app: string; leverage?: number },
-): { text: string; fix?: { href: string; label: string } } | null {
+): { text: string; fix?: { href: string; label: string }; over?: true } | null {
   if (!usd) return null
   if (min !== undefined && usd < min) return { text: `${app}'s minimum is ${money(min)}` }
   // The limit is on what an order puts at risk: its margin, size ÷ leverage (as the server counts it).
@@ -100,7 +100,7 @@ export function amountProblem(
       fix: { href: `${ROUTES.settings}?tab=trading`, label: 'Change it' },
     }
   if (max !== null && max !== undefined && usd > max)
-    return { text: `You can open up to ${money(max)} on ${app}` }
+    return { text: `Up to ${money(max)} on ${app}`, over: true }
   return null
 }
 
@@ -122,6 +122,8 @@ export function AmountInput({
   limit,
   leverage,
   app,
+  free,
+  onAddMoney,
   className,
 }: {
   label?: string
@@ -135,6 +137,10 @@ export function AmountInput({
   symbol: string
   /** The most you can open now (free × leverage), or null while it's read. */
   max: number | null
+  /** Money free where this trades: the line under it says how much of it this uses. */
+  free?: number | null
+  /** Opens Add money on this app: the fix when it's more than is free. */
+  onAddMoney?: () => void
   /** Plain words after the max, e.g. "at 5x". */
   maxNote?: string
   min?: number
@@ -215,7 +221,20 @@ export function AmountInput({
             <Link href={problem.fix.href} className="font-medium text-ink underline underline-offset-4">
               {problem.fix.label}
             </Link>
+          ) : problem.over && onAddMoney ? (
+            <button
+              type="button"
+              onClick={onAddMoney}
+              className="font-medium text-ink underline underline-offset-4"
+            >
+              Add money
+            </button>
           ) : null}
+        </p>
+      ) : usdValue > 0 && typeof free === 'number' ? (
+        // What it uses, against what's free (`36-` §7): margin for perps, the dollars for spot.
+        <p className="num text-sm text-muted-ink">
+          Uses {money(usdValue / Math.max(1, leverage ?? 1))} of {money(free)} free
         </p>
       ) : null}
     </div>

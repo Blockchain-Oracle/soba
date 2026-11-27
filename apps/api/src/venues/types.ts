@@ -1,4 +1,5 @@
 import type {
+  AppWallet,
   EarnAction,
   EarnProduct,
   Holding,
@@ -40,6 +41,12 @@ export interface AccountSnapshot {
   /** Last successful private order read/event and its source's freshness deadline. */
   ordersAt?: number
   ordersValidUntil?: number
+  /**
+   * Where the app's cash sits, for money readiness (`36-money-readiness.md`):
+   * the wallet trades spend from, the app's other wallets holding cash a move
+   * would bring, and whether Sōba can make that move. Absent: only `freeUsd`.
+   */
+  wallets?: { free: AppWallet | null; elsewhere: AppWallet[]; canMove: boolean }
 }
 
 /**
@@ -245,10 +252,16 @@ export interface VenueWatch {
   maxLeverage?: (symbol: string) => number | undefined
   /** Whether this venue lists a perp for the symbol (undefined while unknown). */
   lists?: (symbol: string) => boolean | undefined
+  /** The smallest order this venue takes on the symbol's perp, in dollars at `price` (null while unknown). */
+  minOrderUsd?: (symbol: string, price: number) => number | null
   /** Spot venues that can trade: swap a coin for the quote coin, or back. */
   swap?: (order: SwapOrder) => Promise<SwapResult>
   /** Move the quote coin between this account's own spot and perps balances. */
   transfer?: (order: TransferOrder) => Promise<ActionResult>
+  /** Practice only: the app's own top-up of practice money (Bybit and OKX Demo Trading). */
+  topUp?: () => Promise<ActionResult>
+  /** Real only: Funding → trading, inside the user's own account (Bybit, OKX). */
+  moveFromFunding?: (coin: string, amountUsd: number) => Promise<ActionResult>
   /** Coins this account can swap here (against the quote coin), undefined while unknown. */
   swapCoins?: () => string[] | undefined
   /** The coin spot pairs trade against here. */

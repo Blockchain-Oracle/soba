@@ -27,6 +27,7 @@ import { Loading, Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Tip } from '@/components/ui/tooltip'
 import { useConnectDialog } from '@/features/connect/connect-dialog'
+import { useAddMoney } from '@/features/money/add-money'
 import { ApiError } from '@/lib/api'
 import { marketPrice, money } from '@/lib/format'
 import { useAlertPrefs, usePrepareTrade } from '@/lib/queries'
@@ -211,6 +212,7 @@ export function TradeTicket({
   const prepare = usePrepareTrade()
   const limit = useAlertPrefs().data?.settings.trading.maxOrderUsd
   const openConnect = useConnectDialog()
+  const addMoney = useAddMoney()
   const position: Position | undefined = selected?.positions.find((p) => p.symbol === symbol)
   const [side, setSide] = useState<'long' | 'short'>(initialSide)
   const [orderType, setOrderType] = useState<OrderType>('market')
@@ -667,6 +669,8 @@ export function TradeTicket({
         symbol={symbol}
         max={sizeMax}
         maxNote={`at ${leverage}x`}
+        free={known && !reduceOnly ? free : null}
+        onAddMoney={addMoney ? () => addMoney(selected.connectionId) : undefined}
         min={OPEN.minOrderUsd}
         limit={orderLimit}
         leverage={leverage}

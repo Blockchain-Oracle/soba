@@ -185,6 +185,12 @@ export interface PortfolioConnection {
   /** Total value (equity) in USD, if the venue reports it. */
   valueUsd: number | null
   freeUsd: number | null
+  /**
+   * Money readiness for its main job (`36-money-readiness.md`): absent while
+   * ready or while the balance is still being read. `short` is its Home chip
+   * ("all on spot"), `copy` the line with `fixCopy` its fix.
+   */
+  money?: { state: string; short: string | null; copy: string; fixCopy: string | null }
   /** Open (unrealised) PnL across its positions and bets. */
   pnlUsd: number
   /** Sōba can act on this connection from the glasses. */

@@ -54,7 +54,7 @@ export interface ShortcutWorld {
   price: (coin: string) => number | null
   /** A position's funding rate per hour (a fraction), or null when unknown. */
   fundingHourly: (p: Position) => number | null
-  apps: { connectionId: string; name: string; valueUsd: number }[]
+  apps: { connectionId: string; name: string; valueUsd: number; freeUsd?: number | null }[]
 }
 
 const positionKey = (p: Position) => `${p.connectionId}:${p.instrument}:${p.side}`
@@ -300,16 +300,14 @@ export function checkShortcuts(
       case 'balance':
         for (const app of world.apps) {
           if (when.connectionId && app.connectionId !== when.connectionId) continue
+          // Free money where it trades, or the app's total.
+          const value = when.of === 'free' ? app.freeUsd : app.valueUsd
+          if (value === null || value === undefined) continue
           const key = `${base}${app.connectionId}`
-          edge(
-            s,
-            key,
-            crossed(when.op, app.valueUsd, when.usd, rearmOf(when.usd, 1), memory.inside.get(key)),
-            {
-              k: 'app',
-              ...app,
-            },
-          )
+          edge(s, key, crossed(when.op, value, when.usd, rearmOf(when.usd, 1), memory.inside.get(key)), {
+            k: 'app',
+            ...app,
+          })
         }
         break
       case 'filled':

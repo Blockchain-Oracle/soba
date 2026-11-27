@@ -14,6 +14,7 @@ import { SidebarProvider } from '@/components/ui/sidebar'
 import { Loading, Skeleton } from '@/components/ui/skeleton'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ConnectProvider } from '@/features/connect/connect-dialog'
+import { AddMoneyProvider } from '@/features/money/add-money'
 import { authClient } from '@/lib/auth-client'
 import type { Source } from '@/lib/queries'
 import { ROUTES } from '@/lib/routes'
@@ -174,7 +175,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     return (
       <LiveProvider source="me">
         <ConnectProvider>
-          <ShellFrame source="me">{children}</ShellFrame>
+          <AddMoneyProvider>
+            <ShellFrame source="me">{children}</ShellFrame>
+          </AddMoneyProvider>
         </ConnectProvider>
       </LiveProvider>
     )

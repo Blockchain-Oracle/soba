@@ -1,4 +1,14 @@
-import { type Card, type CardEntry, type Condition, GLYPH, type Mode, VENUES, type VenueId } from '@soba/core'
+import {
+  type Card,
+  type CardEntry,
+  type Condition,
+  type EntryGo,
+  FRESHNESS,
+  GLYPH,
+  type Mode,
+  VENUES,
+  type VenueId,
+} from '@soba/core'
 import { compactUsd, formatUsd } from '@soba/glass-format'
 
 /**
@@ -46,10 +56,14 @@ export interface AppHomeInput {
   /** Its spot swaps and moves (Hyperliquid spot ⇄ perps), when it has any. */
   swap?: string
   /**
-   * Nothing free to trade with, but money on spot: the move that funds trading
-   * ("Move USDT to futures"), first, before New trade.
+   * Its main job can't be paid for now (`36-money-readiness.md`): the line
+   * ("$10,000 is on Binance spot, not futures"), a few words for its Home row
+   * ("all on spot"), and where Tap goes (the move, the steps at the app, or
+   * Add money). First, before New trade.
    */
-  fund?: { text: string; card: string; action: string }
+  money?: { copy: string; short: string; go: EntryGo }
+  /** Practice: the app's own top-up ("Get practice money"), when little is free. */
+  topUp?: { card: string; action: string }
   /** Its orders card (cancel actions), with how many orders. */
   orders?: { card: string; count: number }
   /** Its place on Home (the apps' own order). */
@@ -112,34 +126,34 @@ function firstRows(input: AppHomeInput): CardEntry[] {
     })
     return rows
   }
-  if (input.fund)
-    rows.push({
-      id: `fund:${conn.id}`,
-      text: input.fund.text,
-      needs: true,
-      go: { to: 'action', card: input.fund.card, action: input.fund.action },
-    })
+  if (input.money)
+    rows.push({ id: `money:${conn.id}`, text: input.money.copy, needs: true, go: input.money.go })
   switch (main.kind) {
     case 'trade':
       rows.push({
         id: `new:${conn.id}`,
-        text: 'New trade',
-        go: main.picks.length
-          ? { to: 'pick', title: 'New trade', ids: main.picks }
-          : { to: 'say', title: 'New trade', lines: ['No prices here yet', 'Try again in a moment'] },
+        // With no money free it says so, and opens the same fix.
+        text: input.money ? 'New trade · no money free' : 'New trade',
+        go: input.money
+          ? input.money.go
+          : main.picks.length
+            ? { to: 'pick', title: 'New trade', ids: main.picks }
+            : { to: 'say', title: 'New trade', lines: ['No prices here yet', 'Try again in a moment'] },
       })
       break
     case 'bet':
       rows.push({
         id: `new:${conn.id}`,
-        text: 'New bet',
-        go: main.picks.length
-          ? { to: 'pick', title: 'New bet', ids: main.picks }
-          : {
-              to: 'say',
-              title: 'New bet',
-              lines: ['Watch a market on the website', 'It shows here to bet on'],
-            },
+        text: input.money ? 'New bet · no money free' : 'New bet',
+        go: input.money
+          ? input.money.go
+          : main.picks.length
+            ? { to: 'pick', title: 'New bet', ids: main.picks }
+            : {
+                to: 'say',
+                title: 'New bet',
+                lines: ['Watch a market on the website', 'It shows here to bet on'],
+              },
       })
       break
     case 'wallet':
@@ -169,6 +183,14 @@ function firstRows(input: AppHomeInput): CardEntry[] {
       })
       break
   }
+  // "Get practice money", unless the money row above already is that.
+  const topUp = input.topUp
+  if (topUp && !(input.money?.go.to === 'action' && input.money.go.action === topUp.action))
+    rows.push({
+      id: `topup:${conn.id}`,
+      text: 'Get practice money',
+      go: { to: 'action', card: topUp.card, action: topUp.action },
+    })
   return rows
 }
 
@@ -219,6 +241,8 @@ export function appCard(input: AppHomeInput): Card {
     title: input.name,
     mode: conn.mode,
     ...(input.asOf ? { asOf: input.asOf } : {}),
+    // An app is read on its own cadence (an exchange every 20 s): stale only after missed reads.
+    staleAfterMs: FRESHNESS.polledStaleAfterMs,
     ...(value ? { stat: value } : {}),
     ...(input.blocked ? { off: reasonHere(input.blocked.copy, conn.venue).slice(0, 40) } : {}),
     app: conn.id,
@@ -231,7 +255,7 @@ export function appCard(input: AppHomeInput): Card {
       text: [
         input.name,
         input.valueUsd === null ? null : compactUsd(input.valueUsd),
-        input.blocked ? reasonHere(input.blocked.copy, conn.venue) : (input.fund?.text ?? what),
+        input.blocked ? reasonHere(input.blocked.copy, conn.venue) : (input.money?.short ?? what),
       ]
         .filter(Boolean)
         .join(DOT),

@@ -20,14 +20,20 @@ import {
   describeShortcut,
   EARN,
   type EarnProduct,
+  type EntryGo,
+  FUND_LINKS,
+  type FundRoute,
+  type FundView,
   GLYPH,
   HISTORY,
   LENS,
   LIVE,
   lensSwapNetwork,
   type MicSource,
+  MOVE_AT_APP,
   type Mode,
   type MoneyState,
+  type MoneyView,
   modeLabelFor,
   NANSEN,
   networkOf,
@@ -36,6 +42,9 @@ import {
   type PortfolioConnection,
   PRESET_CHOICES,
   PROVIDER,
+  readiness,
+  readinessLines,
+  readinessShort,
   SHORTCUTS,
   type Shortcut,
   type ShortcutOutcome,
@@ -176,6 +185,7 @@ import { type MarketInfo, marketInfo } from '../market/markets'
 import { perpList } from '../market/perps'
 import type { MoneyJob } from '../money/book'
 import { MoneyDesk } from '../money/desk'
+import { decodeFund, encodeFund, type FundAction, fundWords } from '../money/fund'
 import { newClientRef } from '../money/pipeline'
 import { unsettledRows } from '../money/reconcile'
 import { cachedContext, contextCard, warmContext } from '../nansen/context'
@@ -242,6 +252,7 @@ import {
 } from '../trade/terms'
 import { TicketBook } from '../trade/tickets'
 import { readSecret } from '../vault'
+import { PRACTICE_TOP_UP } from '../venues/cex/fund'
 import { info, midPrice } from '../venues/hyperliquid/clients'
 import { marketHistory } from '../venues/hyperliquid/swap'
 import { odds } from '../venues/polymarket/odds'
@@ -324,6 +335,21 @@ function addedWords(headline: string): string {
 const LENS_TOP_COINS_MS = 10 * 60_000
 /** Coins in an app's "New trade" list, at most. */
 const LENS_PICKS = 6
+/** Money actions checked against what's free before they're reviewed or sent (`36-money-readiness.md` §5). */
+const SPENDS_MONEY: ReadonlySet<Action> = new Set<Action>(['open', 'margin', 'bet', 'copy-call'])
+/** Sends that spend money where the app trades: a refusal for lack of it is said in readiness's words. */
+const SPENDING_KINDS: ReadonlySet<string> = new Set(['open', 'copy', 'margin', 'buy', 'bet'])
+/** The apps' own ways of saying there isn't enough money (CCXT, Binance -2019, Bybit 110007, OKX 51008). */
+const NO_MONEY =
+  /insufficient|not enough (free )?(margin|cash|usdt|usdc|balance|money)|margin is insufficient|-2019\b|110007|110004|51008|balance (is )?not enough/i
+/** Hyperliquid's smallest order, in dollars ("Order must have minimum value of $10"). */
+const HL_MIN_ORDER_USD = 10
+/** A deposit being watched (`36-` §6): read every 15 s for 30 minutes; a step up of at least 0.5% is money in. */
+const ARRIVAL = { everyMs: 15_000, watchMs: 30 * 60_000, minShare: 0.005 } as const
+/** Bybit and OKX Practice offer "Get practice money" while less than this is free. */
+const PRACTICE_TOP_UP_BELOW_USD = 1_000
+/** "Max" leaves a little for fees and a moving price. */
+const MAX_SHARE = 0.98
 /** How often Home's "today" re-reads the day's history. */
 const LENS_TODAY_MS = 5 * 60_000
 
@@ -877,6 +903,7 @@ export class UserLive {
           lastError: state === 'error' ? (this.health.get(conn.id)?.lastError ?? conn.lastError) : null,
           valueUsd: s?.accountValueUsd ?? null,
           freeUsd: s?.freeUsd ?? null,
+          ...this.moneyOf(conn.id),
           pnlUsd: openPnl(s),
           login: this.login(conn.id),
           can: ACTIONS.filter((action) => this.can(conn.id, action, 'web').allowed),
@@ -964,6 +991,8 @@ export class UserLive {
 
   /** The user is gone (a sandbox guest deleted): stop everything now, sockets included. */
   dispose(): void {
+    for (const w of this.arrivals.values()) clearInterval(w.timer)
+    this.arrivals.clear()
     if (this.lingerTimer) clearTimeout(this.lingerTimer)
     this.lingerTimer = null
     for (const sink of [...this.sinks]) sink.close?.()
@@ -1135,7 +1164,6 @@ export class UserLive {
     const betPicks = watch.filter((c) => c.id.startsWith('watch:m:') && c.actions.length > 0).map((c) => c.id)
     ordered.forEach((conn, rank) => {
       const s = this.snapshots.get(conn.id)
-      const watchEntry = this.watches.get(conn.id)
       const name = this.accountName(conn.id).replace(` ${GLYPH.dot} `, ' ')
       const kind = VENUES[conn.venue].kind
       const action: Action =
@@ -1170,7 +1198,8 @@ export class UserLive {
         })
       // Swaps and moves (Hyperliquid spot, Coinbase), and a wallet's sends.
       let swap: string | undefined
-      let fund: { text: string; card: string; action: string } | undefined
+      let money: { copy: string; short: string; go: EntryGo } | undefined
+      let fund: { card: Card; topUp?: string; funding?: string } | null = null
       // A wallet sends and swaps from its own card, once its balances are in.
       let main: AppMain = { kind: 'wallet', card: null }
       if (kind === 'wallet' && s) {
@@ -1191,20 +1220,16 @@ export class UserLive {
             swap = card.id
           }
         }
-        if (conn.venue === 'polymarket') main = { kind: 'bet', picks: betPicks }
-        else if (conn.venue === 'coinbase') main = { kind: 'spot', card: swap ?? null }
+        fund = this.fundCard(conn, name)
+        if (fund) extra.push(fund.card)
+        if (conn.venue === 'polymarket') {
+          main = { kind: 'bet', picks: betPicks }
+          money = this.moneyRow(conn, swap, spot, fund)
+        } else if (conn.venue === 'coinbase') main = { kind: 'spot', card: swap ?? null }
         else {
           main = { kind: 'trade', picks: this.pickCards(conn, watchedCoins, extra) }
-          // Money on spot but none free to trade with (Binance Demo starts this way): move it first.
-          const toTrading = spot.find((a) => decodeMove(a.id)?.order.to === 'perps')
-          if (swap && toTrading && (s?.freeUsd ?? 0) < 1) {
-            const quote = watchEntry?.watch?.quoteCoin ?? 'USDT'
-            fund = {
-              text: `Move ${quote} to ${conn.venue === 'hyperliquid' ? 'perps' : 'futures'}`,
-              card: swap,
-              action: toTrading.id,
-            }
-          }
+          // Binance Demo starts with everything on Spot: the row says where, and the fix.
+          money = this.moneyRow(conn, swap, spot, fund)
         }
       }
       // Protect: a stop at the preset on each of its positions without one (only where it can trade).
@@ -1244,7 +1269,11 @@ export class UserLive {
           protect,
           claimUsd,
           swap,
-          fund,
+          money,
+          // Practice money on hand while there's little left to practise with.
+          ...(fund?.topUp && (s?.freeUsd ?? 0) < PRACTICE_TOP_UP_BELOW_USD
+            ? { topUp: { card: fund.card.id, action: fund.topUp } }
+            : {}),
           orders: orders.length ? { card: `orders:${conn.id}`, count: orders.length } : undefined,
           rank,
         }),
@@ -1312,9 +1341,18 @@ export class UserLive {
           text: `${symbol} ${GLYPH.dot} $${formatUsdPrice(price)}${side ? ` ${GLYPH.dot} ${side} held` : ''}`,
           rank: i,
         },
-        actions: (['long', 'short'] as const).map((s) =>
-          withVariants(spread, (marginUsd) => this.openAction(conn, symbol, s, marginUsd, price), 'amount'),
-        ),
+        actions: (() => {
+          const sizes = this.fitSpread(conn.id, spread, symbol, price)
+          return sizes
+            ? (['long', 'short'] as const).map((s) =>
+                withVariants(
+                  sizes,
+                  (marginUsd) => this.openAction(conn, symbol, s, marginUsd, price),
+                  'amount',
+                ),
+              )
+            : []
+        })(),
       })
       return shown.includes(symbol) ? [`pick:${conn.id}:${symbol}`] : []
     })
@@ -1436,6 +1474,8 @@ export class UserLive {
     const presets = this.prefs.settings.presets
     const position = decodeAction(id, presets)
     if (position) return this.can(position.connectionId, actionForVenue(position.action))
+    const funding = decodeFund(id)
+    if (funding) return this.can(funding.connectionId, funding.kind === 'topup' ? 'deposit' : 'move')
     const kinds = [
       [decodeCopy(id), 'copy-call'],
       [decodeOpen(id), 'open'],
@@ -1501,9 +1541,188 @@ export class UserLive {
     surface: Surface = 'lens',
   ): string[] | null {
     const decision = this.can(connectionId, action, surface)
-    return decision.allowed
-      ? overLimit(risk, this.prefs.settings.trading.maxOrderUsd)
-      : conditionLines(decision.condition)
+    if (!decision.allowed) return conditionLines(decision.condition)
+    const limit = overLimit(risk, this.prefs.settings.trading.maxOrderUsd)
+    if (limit) return limit
+    // Is the money where this spends from (`36-money-readiness.md` §5)? While the balance is
+    // still being read, the app stays the final check.
+    if (risk > 0 && SPENDS_MONEY.has(action)) {
+      const view = this.moneyView(connectionId)
+      const ready = view ? readiness(view, risk) : null
+      if (ready && ready.state !== 'ready' && ready.state !== 'checking') return readinessLines(ready)
+    }
+    return null
+  }
+
+  /**
+   * What an app has to spend, for money readiness (`36-money-readiness.md`):
+   * free where it trades, cash in its other wallets, what open trades hold,
+   * and with `at`, its smallest order on that coin as margin at that leverage.
+   * Null where the app reports no free money (wallets, Coinbase): their own
+   * sends check the coin they spend.
+   */
+  private moneyView(
+    connectionId: string,
+    at?: { symbol: string; price: number; leverage: number },
+  ): MoneyView | null {
+    const conn = this.connections.find((c) => c.id === connectionId)
+    if (!conn) return null
+    const app = this.accountName(connectionId)
+    const world = conn.mode === 'live' ? 'Real' : 'Practice'
+    const s = this.snapshots.get(connectionId)
+    if (!s)
+      return {
+        app,
+        world,
+        readAt: null,
+        totalUsd: null,
+        free: null,
+        elsewhere: [],
+        canMove: false,
+        inUseUsd: 0,
+        minUsd: null,
+      }
+    const wallets =
+      s.wallets ??
+      (typeof s.freeUsd === 'number'
+        ? { free: { name: 'trading', usd: s.freeUsd, coin: 'USD' }, elsewhere: [], canMove: false }
+        : null)
+    if (!wallets) return null
+    const away = wallets.elsewhere.reduce((sum, w) => sum + w.usd, 0)
+    const min = at
+      ? (this.watches.get(connectionId)?.watch?.minOrderUsd?.(at.symbol, at.price) ??
+        (conn.venue === 'hyperliquid' ? HL_MIN_ORDER_USD : null))
+      : null
+    return {
+      app,
+      world,
+      readAt: s.asOf,
+      totalUsd: s.accountValueUsd,
+      free: wallets.free,
+      elsewhere: wallets.elsewhere,
+      canMove: wallets.canMove,
+      inUseUsd: Math.max(0, (s.accountValueUsd ?? 0) - (wallets.free?.usd ?? 0) - away),
+      minUsd: min === null ? null : min / Math.max(1, at?.leverage ?? 1),
+    }
+  }
+
+  /**
+   * A refusal for lack of money, in the app's own words ("Margin is
+   * insufficient", Binance -2019), said as readiness says it: where the money
+   * is, and the fix. Anything else is left as the app said it.
+   */
+  private inPlainWords(connectionId: string, result: ActionResult): ActionResult {
+    if (result.ok || result.unknown) return result
+    if (!NO_MONEY.test(`${result.headline} ${result.detail ?? ''}`)) return result
+    const view = this.moneyView(connectionId)
+    if (!view) return result
+    const [headline, detail] = readinessLines(readiness(view, Number.MAX_SAFE_INTEGER))
+    return { ...result, headline: headline ?? result.headline, detail }
+  }
+
+  /** Orders checked for money where they spend (`36-` §5): why they can't be paid, or null. */
+  private unpaid(orders: TradeOrder[]): string | null {
+    for (const order of orders) {
+      const action = actionForOrder(order)
+      const spend = riskUsd(order)
+      if (spend <= 0 || !SPENDS_MONEY.has(action)) continue
+      const view = this.moneyView(order.connectionId)
+      const ready = view ? readiness(view, spend) : null
+      if (ready && ready.state !== 'ready' && ready.state !== 'checking')
+        return readinessLines(ready).join(' · ')
+    }
+    return null
+  }
+
+  /** An app's readiness for the website (its Home chip and header line), when it isn't ready. */
+  private moneyOf(connectionId: string): Pick<PortfolioConnection, 'money'> {
+    const view = this.moneyView(connectionId)
+    if (!view) return {}
+    const ready = readiness(view, 0)
+    if (ready.state === 'ready' || ready.state === 'checking') return {}
+    return {
+      money: { state: ready.state, short: readinessShort(ready), copy: ready.copy, fixCopy: ready.fixCopy },
+    }
+  }
+
+  /** Money free to trade with on this app, for a read-back ("$10 of $48 free"), or null. */
+  private freeFor(connectionId: string): number | null {
+    const s = this.snapshots.get(connectionId)
+    if (!s) return null
+    return s.wallets ? (s.wallets.free?.usd ?? null) : (s.freeUsd ?? null)
+  }
+
+  /**
+   * New trade's sizes on this app, as much as fits what's free (`36-` §3): the
+   * presets at or under it, else the most that fits ("Max"); none when it can't
+   * pay for the smallest order (its App home's money row says why). Unchanged
+   * while the balance is still being read: the app is the final check.
+   */
+  private fitSpread(
+    connectionId: string,
+    spread: { values: number[]; index: number },
+    symbol: string,
+    price: number,
+  ): { values: number[]; index: number } | null {
+    const leverage = this.prefs.settings.presets.openLeverage
+    const view = this.moneyView(connectionId, { symbol, price, leverage })
+    if (!view || view.readAt === null) return spread
+    const ready = readiness(view, 0)
+    if (ready.state !== 'ready') return null
+    const values = spread.values.filter((v) => v <= ready.freeUsd)
+    if (values.length) return { values, index: Math.min(spread.index, values.length - 1) }
+    return { values: [Math.floor(ready.freeUsd * MAX_SHARE * 100) / 100], index: 0 }
+  }
+
+  /**
+   * An app's money row, when its main job can't be paid for now: the line, a
+   * few words for Home, and where Tap goes (the move in Sōba, the steps in the
+   * app, or Add money on the website).
+   */
+  private moneyRow(
+    conn: ConnectionRow,
+    swap: string | undefined,
+    spot: CardAction[],
+    fund?: { card: Card; topUp?: string; funding?: string } | null,
+  ): { copy: string; short: string; go: EntryGo } | undefined {
+    const view = this.moneyView(conn.id)
+    if (!view) return undefined
+    const ready = readiness(view, 0)
+    if (ready.state === 'ready' || ready.state === 'checking' || ready.state === 'unreadable')
+      return undefined
+    const name = VENUES[conn.venue].name
+    let go: EntryGo
+    if (ready.fix?.kind === 'move') {
+      const move = spot.find((a) => decodeMove(a.id)?.order.to === 'perps')
+      go =
+        fund?.funding && ready.fix.from === 'Funding'
+          ? { to: 'action', card: fund.card.id, action: fund.funding }
+          : swap && move
+            ? { to: 'action', card: swap, action: move.id }
+            : { to: 'say', title: `Move on ${name}`, lines: [ready.copy, `Move it on ${name}`] }
+    } else if (ready.fix?.kind === 'fund' && fund?.topUp) {
+      // Practice money comes from the app itself, here.
+      go = { to: 'action', card: fund.card.id, action: fund.topUp }
+    } else if (ready.fix?.kind === 'at-app') {
+      const steps = MOVE_AT_APP[conn.venue as keyof typeof MOVE_AT_APP]?.steps
+      go = {
+        to: 'say',
+        title: `Move on ${name}`,
+        lines: [
+          ready.copy,
+          `Open ${name}${conn.mode === 'test' ? ' Demo' : ''}`,
+          steps ?? `Move it to ${ready.fix.to} there`,
+          'It shows here once it’s there',
+        ],
+      }
+    } else {
+      go = {
+        to: 'say',
+        title: 'Add money',
+        lines: [ready.copy, 'Add money on the website', `Apps → ${name} → Add money`],
+      }
+    }
+    return { copy: ready.copy, short: readinessShort(ready) ?? ready.copy, go }
   }
 
   /** While paused, Home's first row says so and offers to resume (final spec, "Home"). */
@@ -1792,7 +2011,7 @@ export class UserLive {
         const valueUsd = this.snapshots.get(c.id)?.accountValueUsd
         return valueUsd === null || valueUsd === undefined
           ? []
-          : [{ connectionId: c.id, name: VENUES[c.venue].name, valueUsd }]
+          : [{ connectionId: c.id, name: VENUES[c.venue].name, valueUsd, freeUsd: this.freeFor(c.id) }]
       }),
     })
     if (fired.length) void this.fireShortcuts(fired)
@@ -1920,6 +2139,19 @@ export class UserLive {
     const plan = planProposal(fire, this.proposeContext())
     if (!plan.ok) {
       await this.logShortcut(fire, words, 'skipped', plan.reason)
+      return
+    }
+    // Money where it would spend, checked before it's proposed (`36-` §5): one that can't be paid
+    // isn't offered; Activity and the bell say why, with the fix.
+    const unpaid = this.unpaid(plan.proposal.orders)
+    if (unpaid) {
+      await this.logShortcut(fire, words, 'skipped', unpaid)
+      hub.publishAlert(this.userId, {
+        title: words.title,
+        lines: [...words.lines, `Not proposed: ${unpaid}`],
+        summary: `${words.summary} · ${unpaid}`,
+        at: Date.now(),
+      })
       return
     }
     const { proposal } = plan
@@ -2481,14 +2713,31 @@ export class UserLive {
 
   // ── Telegram calls ─────────────────────────────────────────────────────
 
-  /** Apps in the viewed mode that can open this coin: trading enabled and the market listed. */
+  /**
+   * Apps in the viewed mode that can open this coin: trading enabled, the
+   * market listed, and money free there (`36-` §5). Each copies the preset, or
+   * all that's free when that's less; an app without enough isn't offered.
+   */
   private copyVenues(call: CallRow): CopyVenue[] {
     return this.connections.flatMap((conn) => {
       const watch = this.watches.get(conn.id)?.watch
       if (!PROVIDER[conn.venue].actions.includes('copy-call') || watch?.lists?.(call.symbol) === false)
         return []
-      return [{ connectionId: conn.id, venue: conn.venue, mode: conn.mode }]
+      const marginUsd = this.copyMargin(conn.id)
+      if (marginUsd === null) return []
+      return [{ connectionId: conn.id, venue: conn.venue, mode: conn.mode, marginUsd }]
     })
+  }
+
+  /** A call's copy margin on one app: the preset, all that's free when less, or null when nothing is. */
+  private copyMargin(connectionId: string): number | null {
+    const preset = this.prefs.settings.presets.copyMarginUsd
+    const free = this.freeFor(connectionId)
+    // Still being read: the preset, and the app is the final check.
+    if (free === null) return preset
+    if (free >= preset) return preset
+    const most = Math.floor(free * MAX_SHARE * 100) / 100
+    return most >= 1 ? most : null
   }
 
   private callCards(): Card[] {
@@ -2533,7 +2782,9 @@ export class UserLive {
     const missed = missedReason(call, price)
     if (missed) return { title, result: { ok: false, headline: 'Too late to copy', detail: missed } }
     const presets = this.prefs.settings.presets
-    const blocked = this.refusal(connectionId, 'copy-call', presets.copyMarginUsd)
+    // The preset, or all that's free when less: the size the button said.
+    const margin = this.copyMargin(connectionId) ?? presets.copyMarginUsd
+    const blocked = this.refusal(connectionId, 'copy-call', margin)
     if (blocked) return { title, result: { ok: false, headline: blocked[0] ?? '', detail: blocked[1] } }
     const { conn } = entry
     const open = entry.watch.open
@@ -2541,7 +2792,7 @@ export class UserLive {
     const order: OpenOrder = {
       symbol: call.symbol,
       side: call.side,
-      sizeUsd: presets.copyMarginUsd * leverage,
+      sizeUsd: margin * leverage,
       leverage,
       stop: call.stop,
       takeProfit: call.targets[0] ?? null,
@@ -2786,6 +3037,8 @@ export class UserLive {
     const moving = decodeMove(actionId)
     if (moving)
       return this.runMove(moving.connectionId, { kind: 'transfer', order: moving.order }, { via: 'lens' })
+    const funding = decodeFund(actionId)
+    if (funding) return this.fund(funding, { via: 'lens' })
     const cancelling = decodeCancel(actionId)
     if (cancelling) {
       const order = this.snapshots
@@ -3868,6 +4121,8 @@ export class UserLive {
           : this.runMove(order.connectionId, { kind: 'swap', order: order.order }, extra)
       case 'transfer':
         return this.runMove(order.connectionId, { kind: 'transfer', order: order.order }, extra)
+      case 'fund':
+        return this.fund(order.action, extra)
       case 'walletSend':
         return this.startWalletSend(order.connectionId, order.send, extra)
     }
@@ -4240,6 +4495,7 @@ export class UserLive {
         mode: conn.mode,
         account: this.accountName(conn.id),
         held: this.heldSide(conn.id, symbol),
+        freeUsd: this.freeFor(conn.id),
       }),
       terms: sealTerms(id, openTerms(order)),
     }
@@ -4853,6 +5109,339 @@ export class UserLive {
     })
   }
 
+  /**
+   * Money to where an app trades (`36-money-readiness.md` §6): the app's own
+   * practice top-up, or a move from Funding to trading. One send, through the
+   * money flow, from the lens, the website or voice.
+   */
+  async fund(action: FundAction, extra: Record<string, unknown> = {}): Promise<Executed> {
+    const entry = this.watches.get(action.connectionId)
+    const title = entry ? VENUES[entry.conn.venue].name : 'Sōba'
+    const watch = entry?.watch
+    const can = action.kind === 'topup' ? watch?.topUp : watch?.moveFromFunding
+    if (!entry || !watch || !can)
+      return { title, result: { ok: false, headline: 'This app can’t do that from Sōba' } }
+    const blocked = this.refusal(action.connectionId, action.kind === 'topup' ? 'deposit' : 'move')
+    if (blocked) return { title, result: { ok: false, headline: blocked[0] ?? '', detail: blocked[1] } }
+    return this.sendMoney({
+      conn: entry.conn,
+      title,
+      kind: action.kind === 'topup' ? 'topup' : 'transfer',
+      label: action.kind === 'topup' ? 'Get practice money' : `Move $${action.amountUsd} from Funding`,
+      detail: { fund: action, ...extra },
+      send: () =>
+        action.kind === 'topup'
+          ? (watch.topUp as NonNullable<VenueWatch['topUp']>)()
+          : (watch.moveFromFunding as NonNullable<VenueWatch['moveFromFunding']>)(
+              action.coin,
+              action.amountUsd,
+            ),
+      after: async (result) => {
+        if (result.ok) this.pushDeckNow()
+        return undefined
+      },
+    })
+  }
+
+  /**
+   * Add money on one app, for the website (`36-money-readiness.md` §6): where
+   * its money is, and the ways to get more there in this world, in order.
+   */
+  fundView(connectionId: string): FundView | null {
+    const entry = this.watches.get(connectionId)
+    const conn = entry?.conn ?? this.connections.find((c) => c.id === connectionId)
+    if (!conn) return null
+    const watch = entry?.watch
+    const name = VENUES[conn.venue].name
+    const s = this.snapshots.get(connectionId)
+    const view = this.moneyView(connectionId)
+    const ready = view ? readiness(view, 0) : null
+    const routes: FundRoute[] = []
+    const instant = 'Instant · stays in your account'
+    const inFunding = s?.wallets?.elsewhere.find((w) => w.name === 'Funding')
+    if (watch?.moveFromFunding && inFunding && inFunding.usd >= 1)
+      routes.push({
+        kind: 'move-funding',
+        title: `Move ${formatUsd(inFunding.usd)} from Funding`,
+        detail: instant,
+        coin: inFunding.coin,
+        amountUsd: Math.floor(inFunding.usd * 100) / 100,
+      })
+    const onSpot = s?.wallets?.elsewhere.find((w) => w.name === 'spot')
+    if (watch?.transfer && onSpot && onSpot.usd >= 1)
+      routes.push({
+        kind: 'move-spot',
+        title: `Move ${formatUsd(onSpot.usd)} from spot`,
+        detail: instant,
+        amountUsd: Math.floor(onSpot.usd * 100) / 100,
+      })
+    const plan = PRACTICE_TOP_UP[conn.venue as keyof typeof PRACTICE_TOP_UP]
+    if (watch?.topUp && conn.mode === 'test' && plan)
+      routes.push({
+        kind: 'top-up',
+        title: 'Get practice money',
+        detail: `${plan.usd.toLocaleString('en-US')} USDT · ${plan.limit}`,
+        usd: plan.usd,
+      })
+    const real = conn.mode === 'live'
+    switch (conn.venue) {
+      case 'hyperliquid':
+        routes.push(
+          real
+            ? {
+                kind: 'deposit',
+                source: 'hyperliquid',
+                title: 'Deposit USDC',
+                detail: 'On Arbitrum, from this wallet · at least 5 USDC',
+                from: conn.accountRef,
+                minUsd: 5,
+              }
+            : {
+                kind: 'at-app',
+                title: 'Get 1,000 practice USDC',
+                detail: 'From Hyperliquid Testnet',
+                steps: [
+                  'Hyperliquid gives practice money only to wallets with one real deposit',
+                  'Open the faucet with this wallet and claim',
+                  'It shows here a moment later',
+                ],
+                url: FUND_LINKS.hyperliquidFaucet,
+              },
+        )
+        break
+      case 'binance':
+        if (!real)
+          routes.push({
+            kind: 'at-app',
+            title: 'On Binance Demo',
+            detail: 'Move between Spot and Futures, or reset',
+            steps: [
+              'Open Binance Demo',
+              MOVE_AT_APP.binance?.steps ?? 'Assets → Transfer',
+              'Or Assets → pick Spot or Futures → Reset',
+            ],
+            url: FUND_LINKS.binanceDemo,
+          })
+        else if (watch?.depositAddress)
+          routes.push({
+            kind: 'deposit',
+            source: 'exchange',
+            title: 'Deposit USDT or USDC',
+            detail: 'Lands on spot',
+          })
+        break
+      case 'bybit':
+      case 'okx':
+        if (real && watch?.depositAddress)
+          routes.push({
+            kind: 'deposit',
+            source: 'exchange',
+            title: 'Deposit USDT or USDC',
+            detail: 'Lands in Funding, then move it to trading',
+          })
+        break
+      case 'coinbase':
+        routes.push({
+          kind: 'at-app',
+          title: 'Add cash on Coinbase',
+          detail: 'Coinbase takes deposits in its own app',
+          steps: ['Open Coinbase', 'Add cash, or send crypto in', 'It shows here once it lands'],
+          url: FUND_LINKS.coinbase,
+        })
+        break
+      case 'polymarket':
+        routes.push({
+          kind: 'deposit',
+          source: 'polymarket',
+          title: 'Deposit',
+          detail: 'Polymarket turns it into dollars to bet with',
+        })
+        break
+      case 'gram':
+        routes.push(
+          real
+            ? {
+                kind: 'deposit',
+                source: 'wallet',
+                title: 'Receive TON or a token',
+                detail: 'This wallet’s address',
+              }
+            : {
+                kind: 'at-app',
+                title: 'Get test GRAM',
+                detail: 'TON’s test giver sends 2 an hour',
+                steps: ['Open the test giver in Telegram', 'Send it this wallet’s testnet address'],
+                url: FUND_LINKS.tonTestGiver,
+              },
+        )
+        break
+      case 'trust':
+        routes.push(
+          real
+            ? {
+                kind: 'deposit',
+                source: 'wallet',
+                title: 'Receive coins',
+                detail: 'This wallet’s address, per network',
+              }
+            : {
+                kind: 'at-app',
+                title: 'Get test coins',
+                detail: 'Base Sepolia’s faucet',
+                steps: ['Open the faucet', 'Ask for test ETH or USDC to this address'],
+                url: FUND_LINKS.baseSepoliaFaucet,
+              },
+        )
+        break
+    }
+    return {
+      connectionId,
+      app: name,
+      venue: conn.venue,
+      world: real ? 'Real' : 'Practice',
+      totalUsd: s?.accountValueUsd ?? null,
+      free: view?.free ?? null,
+      elsewhere: view?.elsewhere ?? [],
+      readiness: ready
+        ? {
+            state: ready.state,
+            copy: ready.copy,
+            fixCopy: ready.fixCopy,
+            freeUsd: ready.freeUsd,
+            short: readinessShort(ready),
+          }
+        : { state: 'ready', copy: '', fixCopy: null, freeUsd: 0, short: null },
+      routes,
+    }
+  }
+
+  /** Deposits being watched, by app: what was there when the address was shown, and until when. */
+  private readonly arrivals = new Map<
+    string,
+    { from: number; until: number; timer: ReturnType<typeof setInterval> }
+  >()
+
+  /** Cash an app holds where deposits land (free, spot cash, Funding): what an arrival raises. */
+  private cashOf(connectionId: string): number {
+    const s = this.snapshots.get(connectionId)
+    if (!s) return 0
+    const free = s.wallets ? (s.wallets.free?.usd ?? 0) : (s.freeUsd ?? 0)
+    return free + (s.wallets?.elsewhere ?? []).reduce((sum, w) => sum + w.usd, 0)
+  }
+
+  /**
+   * A deposit address was shown (`36-` §6, "Arrival"): read the app every 15 s
+   * for 30 minutes, and say when money arrives, on the lens if worn, else
+   * Telegram, and the bell always. Showing it again extends the watch.
+   */
+  watchArrival(connectionId: string): void {
+    const conn = this.watches.get(connectionId)?.conn
+    if (!conn) return
+    const until = Date.now() + ARRIVAL.watchMs
+    const watching = this.arrivals.get(connectionId)
+    if (watching) {
+      watching.until = until
+      return
+    }
+    const release = this.hold()
+    const from = this.cashOf(connectionId)
+    const stop = () => {
+      const w = this.arrivals.get(connectionId)
+      if (w) clearInterval(w.timer)
+      this.arrivals.delete(connectionId)
+      release()
+    }
+    const timer = setInterval(() => {
+      const w = this.arrivals.get(connectionId)
+      if (!w) return
+      void this.refreshConnection(connectionId).catch(() => false)
+      const added = this.cashOf(connectionId) - w.from
+      // Prices move a little; a deposit is a step up in cash.
+      if (added >= Math.max(1, w.from * ARRIVAL.minShare)) {
+        stop()
+        this.sayArrived(connectionId, added)
+      } else if (Date.now() > w.until) stop()
+    }, ARRIVAL.everyMs)
+    this.arrivals.set(connectionId, { from, until, timer })
+  }
+
+  private sayArrived(connectionId: string, added: number): void {
+    const conn = this.watches.get(connectionId)?.conn
+    if (!conn) return
+    const name = VENUES[conn.venue].name
+    const inFunding = (this.snapshots.get(connectionId)?.wallets?.elsewhere ?? []).some(
+      (w) => w.name === 'Funding' && w.usd >= added * 0.9,
+    )
+    const lines = [
+      `${formatUsd(added)} arrived on ${name}`,
+      inFunding ? 'In Funding · move it to trading' : 'Ready to use',
+    ]
+    for (const lens of this.looking())
+      lens.pushInterrupt({
+        id: `arrived:${connectionId}:${Date.now()}`,
+        kind: 'notice',
+        title: `Arrived ${GLYPH.dot} ${name}`,
+        mode: conn.mode,
+        body: lines.map((text, i) => ({ text, tone: i === 0 ? ('bright' as const) : ('normal' as const) })),
+        actions: [],
+      })
+    hub.publishAlert(this.userId, {
+      title: 'Arrived',
+      lines,
+      summary: lines.join(' · '),
+      about: { mode: conn.mode, venue: conn.venue, tone: 'up' },
+      at: Date.now(),
+    })
+    if (this.looking().length === 0)
+      void telegramNotice(this.userId, 'receipt', { title: `Arrived · ${name}`, text: [lines.join(' · ')] })
+    this.pushDeckNow()
+  }
+
+  /**
+   * An app's own Add money actions on the lens: its practice top-up, and the
+   * move of what sits in Funding. Null when it has neither.
+   */
+  private fundCard(
+    conn: ConnectionRow,
+    name: string,
+  ): { card: Card; topUp?: string; funding?: string } | null {
+    const watch = this.watches.get(conn.id)?.watch
+    const actions: CardAction[] = []
+    let topUp: string | undefined
+    let funding: string | undefined
+    const plan = PRACTICE_TOP_UP[conn.venue as keyof typeof PRACTICE_TOP_UP]
+    if (watch?.topUp && conn.mode === 'test' && plan) {
+      const action: FundAction = { connectionId: conn.id, kind: 'topup' }
+      topUp = encodeFund(action)
+      actions.push({ id: topUp, ...fundWords(action, { app: name, topUpUsd: plan.usd, limit: plan.limit }) })
+    }
+    const inFunding = this.snapshots.get(conn.id)?.wallets?.elsewhere.find((w) => w.name === 'Funding')
+    if (watch?.moveFromFunding && inFunding && inFunding.usd >= 1) {
+      const action: FundAction = {
+        connectionId: conn.id,
+        kind: 'funding',
+        coin: inFunding.coin,
+        amountUsd: Math.floor(inFunding.usd * 100) / 100,
+      }
+      funding = encodeFund(action)
+      actions.push({ id: funding, ...fundWords(action, { app: name }) })
+    }
+    if (!actions.length) return null
+    return {
+      card: {
+        id: `money:${conn.id}`,
+        kind: 'account',
+        title: name,
+        mode: conn.mode,
+        app: conn.id,
+        body: [{ text: 'Add money', tone: 'bright' }],
+        actions,
+      },
+      topUp,
+      funding,
+    }
+  }
+
   /** A spot coin's price on this login's network now (Hyperliquid's spot book; elsewhere the shared quote). */
   private async spotPriceOf(connectionId: string, coin: string): Promise<number | null> {
     const watch = this.watches.get(connectionId)?.watch
@@ -5058,6 +5647,30 @@ export class UserLive {
         ...transferWords(order, { quote, venue: conn.venue, mode: conn.mode }),
       }
     }
+    if (req.kind === 'topUp' || req.kind === 'fundMove') {
+      if (!entry)
+        return { refusal: ['That app isn’t in this view', 'Switch Real / Practice, or reconnect it'] }
+      const { conn } = entry
+      const name = VENUES[conn.venue].name
+      const action: FundAction =
+        req.kind === 'topUp'
+          ? { connectionId: conn.id, kind: 'topup' }
+          : { connectionId: conn.id, kind: 'funding', coin: req.coin, amountUsd: req.amountUsd }
+      if (req.kind === 'topUp' ? !watch?.topUp : !watch?.moveFromFunding)
+        return {
+          refusal:
+            req.kind === 'topUp'
+              ? [`${name} has no practice top-up here`, 'Practice money comes from its Demo Trading']
+              : [`${name} can’t move from Funding here`, 'It needs a Real key that may transfer'],
+        }
+      const plan = PRACTICE_TOP_UP[conn.venue as keyof typeof PRACTICE_TOP_UP]
+      const words = fundWords(action, { app: name, topUpUsd: plan?.usd, limit: plan?.limit })
+      return {
+        order: { kind: 'fund', connectionId: conn.id, action },
+        label: words.label,
+        confirm: words.confirm,
+      }
+    }
     if (req.kind === 'placeBet') return this.wordBet(req)
     if (req.kind === 'earn') return this.wordEarn(req)
     if (req.kind === 'sellBet' || req.kind === 'buyBet') {
@@ -5172,6 +5785,8 @@ export class UserLive {
           : this.runMove(ticket.connectionId, { kind: 'swap', order: ticket.order }, extra)
       case 'transfer':
         return this.runMove(ticket.connectionId, { kind: 'transfer', order: ticket.order }, extra)
+      case 'fund':
+        return this.fund(ticket.action, extra)
       case 'walletSend':
         return this.startWalletSend(ticket.connectionId, ticket.send, extra)
       case 'alert':
@@ -5429,7 +6044,10 @@ export class UserLive {
       instrument: input.instrument,
       clientRef: input.clientRef ?? newClientRef(),
       detail: input.detail,
-      send: input.send,
+      // An app's "not enough money" is said as Sōba says it, with the fix (`36-` §5, C50).
+      send: SPENDING_KINDS.has(input.kind)
+        ? async () => this.inPlainWords(input.conn.id, await input.send())
+        : input.send,
       after: input.after,
       evidence: input.evidence,
     })

@@ -201,6 +201,15 @@ export const TradeRequestSchema = z.discriminatedUnion('kind', [
   }),
   /** Move the quote coin between this account's own spot and perps balances. */
   z.object({ kind: z.literal('transfer'), connectionId, to: z.enum(['spot', 'perps']), amountUsd }),
+  /** Practice: the app's own top-up of practice money (Bybit, OKX Demo Trading). */
+  z.object({ kind: z.literal('topUp'), connectionId }),
+  /** Real: Funding → trading inside the user's own account (Bybit, OKX). */
+  z.object({
+    kind: z.literal('fundMove'),
+    connectionId,
+    coin: z.string().regex(/^[A-Z]{2,10}$/, 'Unknown coin'),
+    amountUsd: z.number('Pick an amount').positive('Pick an amount').max(1e9, 'That’s too big'),
+  }),
   /**
    * Into or out of an Earn product on the app the coins are in (plan R4-6), in
    * the product's asset; `all` takes out the whole position.

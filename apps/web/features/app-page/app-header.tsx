@@ -1,12 +1,13 @@
 'use client'
 
 import type { PortfolioConnection } from '@soba/core'
-import { ChartCandlestick, Send, Settings, Trophy } from 'lucide-react'
+import { ChartCandlestick, Plus, Send, Settings, Trophy } from 'lucide-react'
 import Link from 'next/link'
 import { AppMark, LoginPill, WorldPill } from '@/components/kit/app-mark'
 import { LiveNumber } from '@/components/kit/live-number'
-import { buttonClasses } from '@/components/ui/button'
+import { Button, buttonClasses } from '@/components/ui/button'
 import { Tip } from '@/components/ui/tooltip'
+import { useAddMoney } from '@/features/money/add-money'
 import { loginStatus } from '@/lib/graph'
 import { appRoute, DEFAULT_TRADE_COIN, ROUTES, tradeRoute } from '@/lib/routes'
 import { shortAddress, VENUE_TINT } from '@/lib/venues'
@@ -37,6 +38,7 @@ export function AppHeader({ connection }: { connection: PortfolioConnection }) {
   const c = connection
   const blocked = loginStatus(c)
   const primary = primaryOf(c)
+  const addMoney = useAddMoney()
   return (
     <header className="relative overflow-hidden rounded-xl bg-surface p-5 shadow-sm sm:p-6">
       <div
@@ -70,6 +72,21 @@ export function AppHeader({ connection }: { connection: PortfolioConnection }) {
           </span>
         </div>
       </div>
+      {c.money && !blocked && (
+        // Its main job can't be paid for now: where the money is, and the fix (`36-` §7).
+        <div className="relative mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg bg-warn-soft px-3.5 py-2.5 text-sm">
+          <span className="min-w-0 flex-1 text-ink">{c.money.copy}</span>
+          {addMoney && c.money.fixCopy && (
+            <button
+              type="button"
+              onClick={() => addMoney(c.connectionId)}
+              className="font-medium text-accent-ink hover:underline"
+            >
+              {c.money.fixCopy}
+            </button>
+          )}
+        </div>
+      )}
       <div className="relative mt-5 flex items-center gap-2">
         <Link
           href={primary.href}
@@ -79,6 +96,12 @@ export function AppHeader({ connection }: { connection: PortfolioConnection }) {
           <span className="[&>svg]:size-4">{primary.icon}</span>
           {primary.label}
         </Link>
+        {addMoney && (
+          <Button variant="secondary" size="md" onClick={() => addMoney(c.connectionId)}>
+            <Plus className="size-4" aria-hidden />
+            Add money
+          </Button>
+        )}
         <Tip label="This app's settings">
           <Link
             href={`${appRoute(c.venue)}?tab=settings`}

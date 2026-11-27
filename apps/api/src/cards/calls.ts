@@ -68,6 +68,8 @@ export interface CopyVenue {
   connectionId: string
   venue: VenueId
   mode: Mode
+  /** The margin it copies with: the preset, or all that's free there when that's less (`36-` §5). */
+  marginUsd?: number
 }
 
 export function callCard(input: {
@@ -83,20 +85,22 @@ export function callCard(input: {
   const missed = missedReason(call, price, input.now)
   const leverage = copyLeverage(call, presets)
   const margin = presets.copyMarginUsd
-  const qty = price ? (margin * leverage) / price : null
 
   const copies: CardAction[] =
     missed || !input.canTrade
       ? []
       : input.venues.map((v) => {
           const name = VENUES[v.venue].name
+          const m = v.marginUsd ?? margin
+          const all = m < margin
+          const q = price ? (m * leverage) / price : null
           return {
             id: encodeCopy(call.id, v.connectionId),
-            label: `Copy $${margin} on ${name}`,
+            label: all ? `Copy $${m} on ${name} ${GLYPH.dot} all free` : `Copy $${m} on ${name}`,
             confirm: [
               { text: `Open ${t.symbol} ${t.side} ${leverage}x on ${name}`, tone: 'bright' },
               {
-                text: `$${margin} margin${qty ? ` ${GLYPH.dot} ~${formatQty(qty)} ${t.symbol}` : ''} at market${
+                text: `$${m} margin${all ? ' (all free)' : ''}${q ? ` ${GLYPH.dot} ~${formatQty(q)} ${t.symbol}` : ''} at market${
                   price ? ` ~${formatUsdPrice(price)}` : ''
                 }`,
                 tone: 'normal',

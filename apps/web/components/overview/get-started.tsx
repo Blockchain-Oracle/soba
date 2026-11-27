@@ -169,6 +169,11 @@ function WatchStep() {
 const BODIES: Record<SetupStepId, () => React.ReactNode> = {
   glasses: GlassesStep,
   app: AppStep,
+  money: () => (
+    <p className="text-sm text-muted-ink">
+      An app has no money where it trades. Its page shows where the money is, and Add money.
+    </p>
+  ),
   watch: WatchStep,
   telegram: () => <TelegramLinker layout="row" />,
 }

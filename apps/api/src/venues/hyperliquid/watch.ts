@@ -91,6 +91,12 @@ export function watchHyperliquid(
       ...snapshot,
       accountValueUsd: total ? total.totalUsd + (perpNow - total.perpUsd) : perpNow,
       freeUsd: Math.max(withdrawable, freeSpotUsd ?? 0),
+      // Free already counts spot USDC (unified accounts share one balance): nothing elsewhere to move.
+      wallets: {
+        free: { name: 'perps', usd: Math.max(withdrawable, freeSpotUsd ?? 0), coin: 'USDC' },
+        elsewhere: [],
+        canMove: false,
+      },
       holdings,
       positionsAt: latestAt,
       ordersAt,

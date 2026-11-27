@@ -1,12 +1,11 @@
 'use client'
 
 import { type TicketView, type TradeReceipt, VENUES } from '@soba/core'
-import { ClipboardPaste, ShieldCheck, TriangleAlert } from 'lucide-react'
+import { ClipboardPaste, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { AssetIcon } from '@/components/kit/asset-icon'
-import { BrandQR } from '@/components/kit/qr'
 import { type Choice, ChoiceMenu } from '@/components/ui/choice-menu'
-import { CopyButton } from '@/components/ui/copy-button'
+import { WalletAddress } from '@/features/money/deposit-addresses'
 import { ApiError } from '@/lib/api'
 import { usePrepareTrade } from '@/lib/queries'
 import { cn } from '@/lib/utils'
@@ -229,33 +228,8 @@ export function SendForm({
   )
 }
 
+/** A wallet's own address, the same one Add money shows. */
 export function ReceivePanel({ venue }: { venue: SwapVenue }) {
-  const receive = venue.conn.receive
-  if (!receive) return <OffNote lines={['No address yet', 'Finish connecting the wallet']} />
-  const names = receive.networks.map((n) => n.name)
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col items-center gap-4 rounded-xl bg-raised p-5 ring-1 ring-hairline ring-inset">
-        <BrandQR
-          value={receive.address}
-          label={`${VENUES[venue.conn.venue].name} address`}
-          className="size-44"
-        />
-        <p className="num w-full text-center text-sm break-all text-ink">{receive.address}</p>
-        <CopyButton text={receive.address} label="Copy address" size="sm" />
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5 px-1">
-        <span className="text-sm text-muted-ink">Works on</span>
-        {names.map((name) => (
-          <span key={name} className="rounded-full bg-control px-2.5 py-0.5 text-xs font-medium text-body">
-            {name}
-          </span>
-        ))}
-      </div>
-      <p className="flex items-start gap-2 px-1 text-sm text-muted-ink">
-        <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
-        Only send on these networks. Anything else can be lost.
-      </p>
-    </div>
-  )
+  if (!venue.conn.receive) return <OffNote lines={['No address yet', 'Finish connecting the wallet']} />
+  return <WalletAddress connection={venue.conn} />
 }

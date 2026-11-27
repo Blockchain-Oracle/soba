@@ -2,6 +2,7 @@ import type { Action } from '@soba/core'
 import { type Condition, condition, entryRules, type OrderType, type VenueId } from '@soba/core'
 import { formatUsdPrice } from '@soba/glass-format'
 import { predictionTradable } from '../cards/predictions'
+import type { FundAction } from '../money/fund'
 import type {
   BetOrder,
   EarnOrder,
@@ -32,6 +33,8 @@ export type TradeOrder =
   | { kind: 'transfer'; connectionId: string; order: TransferOrder }
   /** Into or out of an Earn product (plan R4-6), as reviewed. */
   | { kind: 'earn'; connectionId: string; order: EarnOrder }
+  /** Money to where the app trades: its practice top-up, or Funding → trading (`36-` §6). */
+  | { kind: 'fund'; connectionId: string; action: FundAction }
   /** From a wallet to an address typed on the website; `valueUsd` counts against the per-order cap. */
   | {
       kind: 'walletSend'
@@ -64,6 +67,7 @@ export function riskUsd(order: TradeOrder): number {
     case 'swap':
       return order.order.sell === order.quote ? order.order.amountUsd : 0
     case 'transfer':
+    case 'fund':
       return 0
     // Earn products can lose (HLP trades); what goes in counts against the cap. Taking out never does.
     case 'earn':
@@ -191,6 +195,7 @@ export function actionForOrder(order: TradeOrder): Action {
   if (order.kind === 'venue') return actionForVenue(order.action)
   if (order.kind === 'prediction') return 'bet'
   if (order.kind === 'transfer') return 'move'
+  if (order.kind === 'fund') return order.action.kind === 'topup' ? 'deposit' : 'move'
   if (order.kind === 'walletSend') return 'send'
   return order.kind
 }

@@ -4,7 +4,6 @@ import {
   GLYPH,
   type Mode,
   modeLabelFor,
-  PRESET_CHOICES,
   type Presets,
   VENUES,
   type VenueId,
@@ -45,6 +44,8 @@ export function openWords(
     account?: string
     /** The side already held in this coin there: the read-back says the order adds to it or cuts it. */
     held?: 'long' | 'short'
+    /** Money free to trade with there: the read-back says how much of it this uses. */
+    freeUsd?: number | null
   },
 ): Pick<CardAction, 'label' | 'confirm' | 'tag' | 'target'> {
   const side = order.side === 'long' ? 'Long' : 'Short'
@@ -59,6 +60,13 @@ export function openWords(
   const adds = !reduce && ctx.held === order.side
   const cuts = !reduce && ctx.held !== undefined && ctx.held !== order.side
 
+  // What it uses, said against what's free ("$10 of $48 free"), when that fits on the line.
+  const uses = (text: string) =>
+    typeof ctx.freeUsd === 'number' &&
+    lensSafe(text.replace(`${marginText} margin`, `${marginText} of ${formatUsd(ctx.freeUsd)} free`))
+      .length <= LENS_LINE
+      ? text.replace(`${marginText} margin`, `${marginText} of ${formatUsd(ctx.freeUsd)} free`)
+      : text
   const first: string = reduce
     ? `${order.side === 'long' ? 'Buy back' : 'Sell'} ${formatQty(qty)} ${order.symbol}, reduce only`
     : kind === 'limit'
@@ -68,10 +76,10 @@ export function openWords(
         : kind === 'twap'
           ? `TWAP ${side.toLowerCase()} ${order.symbol} ${lev} over ${order.twapMinutes ?? 30} min`
           : adds
-            ? `Add to ${order.symbol} ${order.side} ${lev} ${GLYPH.dot} ${marginText} margin`
+            ? uses(`Add to ${order.symbol} ${order.side} ${lev} ${GLYPH.dot} ${marginText} margin`)
             : cuts
               ? `${side} ${order.symbol} ${lev} ${GLYPH.dot} reduces your ${ctx.held}`
-              : `${side} ${order.symbol} ${lev} ${GLYPH.dot} ${marginText} margin`
+              : uses(`${side} ${order.symbol} ${lev} ${GLYPH.dot} ${marginText} margin`)
 
   // At market the spend is what's reviewed; the quantity follows the price when it's sent ("~").
   const sizeLine = `${kind === 'market' || kind === 'twap' ? '~' : ''}${formatQty(qty)} ${order.symbol} ${GLYPH.dot} $${Math.round(order.sizeUsd).toLocaleString('en-US')}${
@@ -169,7 +177,9 @@ export function decodeOpen(
   const marginUsd = Number(raw)
   if (!connectionId || !/^[A-Za-z0-9]{1,16}$/.test(symbol)) return null
   if (side !== 'long' && side !== 'short') return null
-  if (!(PRESET_CHOICES.openMarginUsd as readonly number[]).includes(marginUsd)) return null
+  // A preset, or the most that fits ("Max"): any positive amount in whole cents. The send is
+  // checked again against the order limit and the money free there.
+  if (!(marginUsd > 0) || Math.round(marginUsd * 100) !== marginUsd * 100) return null
   return { connectionId, symbol, side, marginUsd }
 }
 

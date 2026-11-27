@@ -44,7 +44,12 @@ test('provider facts keep spot, perps, margin and Practice distinct', () => {
   assert.equal(availability('coinbase', 'practice', 'read', ready, 'web').condition?.id, 'practice-none')
   assert.equal(PROVIDER.bybit.entry.isolated, false)
   assert.deepEqual(PROVIDER.binance.entry.protects, ['market'])
-  assert.equal(PROVIDER.okx.actions.includes('move'), false)
+  // OKX and Bybit move Funding → trading on Real; their Demo accounts have no Funding wallet.
+  assert.equal(availability('okx', 'real', 'move', ready, 'web').allowed, true)
+  assert.equal(availability('okx', 'practice', 'move', ready, 'web').allowed, false)
+  // "Deposit" in their Practice is the app's own practice top-up; Binance Demo has none by API.
+  assert.equal(availability('bybit', 'practice', 'deposit', ready, 'lens').allowed, true)
+  assert.equal(availability('binance', 'practice', 'deposit', ready, 'lens').allowed, false)
   assert.equal(
     availability('hyperliquid', 'real', 'swap', { ...ready, allows: ['open'] }, 'lens').condition?.id,
     'permission-missing',

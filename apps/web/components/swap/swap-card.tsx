@@ -16,7 +16,6 @@ import { usePrepareTrade } from '@/lib/queries'
 import { cn } from '@/lib/utils'
 import { CoinPicker } from './coin-picker'
 import { dollars, iconOf, perpsName, qty, type SwapDirection, type SwapVenue, showAmount } from './coins'
-import { DepositPanel } from './deposit-panel'
 import {
   AmountInput,
   AmountOut,
@@ -47,7 +46,7 @@ import { EMPTY_SEND, ReceivePanel, type SendDraft, SendForm } from './wallet-pan
  * the lens, exactly as the glasses would; nothing runs until Confirm.
  */
 
-export type RailTab = 'swap' | 'move' | 'deposit' | 'send' | 'receive'
+export type RailTab = 'swap' | 'move' | 'send' | 'receive'
 export interface MoveDraft {
   to: 'spot' | 'perps'
   amount: string
@@ -488,11 +487,7 @@ export function SwapCard({
         { value: 'send', label: 'Send' },
         { value: 'receive', label: 'Receive' },
       ]
-    : [
-        { value: 'swap', label: 'Swap' },
-        ...(canMove ? [{ value: 'move' as const, label: 'Move' }] : []),
-        { value: 'deposit', label: 'Deposit' },
-      ]
+    : [{ value: 'swap', label: 'Swap' }, ...(canMove ? [{ value: 'move' as const, label: 'Move' }] : [])]
   const shown: RailTab = tabs.some((t) => t.value === tab) ? tab : 'swap'
   const review = (what: 'swap' | 'move' | 'send') => (ticket: TicketView, pay: Leg, get: Leg) =>
     setStage({ kind: 'review', ticket, pay, get, what })
@@ -506,7 +501,7 @@ export function SwapCard({
 
   return (
     <section
-      aria-label={wallet ? 'Swap, send or receive' : 'Swap, move or deposit'}
+      aria-label={wallet ? 'Swap, send or receive' : 'Swap or move'}
       className={cn('glow-ring relative flex flex-col gap-4 rounded-2xl bg-surface p-4', className)}
     >
       <AnimatePresence mode="wait" initial={false}>
@@ -538,7 +533,7 @@ export function SwapCard({
           ) : (
             <>
               <SegmentedControl
-                label={wallet ? 'Swap, send or receive' : 'Swap, move or deposit'}
+                label={wallet ? 'Swap, send or receive' : 'Swap or move'}
                 options={tabs}
                 value={shown}
                 onChange={(v) => onTab(v as RailTab)}
@@ -569,7 +564,6 @@ export function SwapCard({
               {shown === 'move' && (
                 <MoveForm venue={venue} draft={move} onDraft={onMove} onReview={review('move')} />
               )}
-              {shown === 'deposit' && <DepositPanel conn={conn} />}
               {shown === 'send' && (
                 <SendForm venue={venue} draft={send} onDraft={setSend} onReview={review('send')} />
               )}

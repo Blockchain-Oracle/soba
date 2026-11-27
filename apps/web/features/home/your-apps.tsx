@@ -43,7 +43,15 @@ export function YourApps({ connections }: { connections: PortfolioConnection[] }
             >
               <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <AppMark venue={c.venue} sub={holds(c)} />
-                {blocked ? <LoginPill condition={blocked} compact className="ml-12 max-sm:ml-0" /> : null}
+                {blocked ? (
+                  <LoginPill condition={blocked} compact className="ml-12 max-sm:ml-0" />
+                ) : c.money?.short ? (
+                  // Money isn't where it trades ("all on spot"): its page says where, and the fix.
+                  <span className="ml-12 inline-flex w-fit items-center gap-1.5 rounded-full bg-warn-soft px-2.5 py-0.5 text-xs font-medium text-ink max-sm:ml-0">
+                    <span className="size-1.5 rounded-full bg-warn" aria-hidden />
+                    {c.money.short}
+                  </span>
+                ) : null}
               </span>
               <span className="flex flex-col items-end gap-0.5">
                 <LiveNumber value={c.valueUsd} className="text-md font-semibold text-ink" />

@@ -510,6 +510,15 @@ function WhenFields({
               setWhen({ connectionId: app?.connectionId, app: app?.name })
             }}
           />
+          <ChoiceMenu
+            label="Which money"
+            value={when.of ?? 'total'}
+            options={[
+              { value: 'total', label: 'total' },
+              { value: 'free', label: 'free to trade' },
+            ]}
+            onChange={(v) => setWhen({ of: v === 'free' ? 'free' : undefined })}
+          />
           {op(when.op, (o) => setWhen({ op: o }))}
           <NumberField
             label="Balance in dollars"

@@ -1,7 +1,7 @@
 'use client'
 
 import type { BetEvent, BetMarket, PortfolioConnection, TicketView, TradeReceipt } from '@soba/core'
-import { availability, type Condition, type Mode, networkOf } from '@soba/core'
+import { availability, type Condition, formatUsd, type Mode, networkOf } from '@soba/core'
 import { Loader2, Minus, Plus, Wallet } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { MODE_NAME } from '@/components/app/mode-switch'
@@ -11,14 +11,13 @@ import { FixLink } from '@/components/kit/fix-link'
 import { MoneyResult, TicketCard } from '@/components/kit/money-flow'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { ResponsiveSheet } from '@/components/ui/responsive-sheet'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { useAddMoney } from '@/features/money/add-money'
 import { ApiError } from '@/lib/api'
 import { money } from '@/lib/format'
 import { useMe, usePrepareTrade } from '@/lib/queries'
 import { cn } from '@/lib/utils'
 import { shortAddress } from '@/lib/venues'
-import { BetDeposit } from './bet-deposit'
 import { buyPrice, cents, marketName } from './bet-format'
 
 /** Quick adds to the amount, as Polymarket's ticket offers them. */
@@ -72,7 +71,7 @@ export function BetTicket({
   const [limit, setLimit] = useState(() => String(Math.round(price * 100)))
   const [ticket, setTicket] = useState<TicketView | null>(null)
   const [receipt, setReceipt] = useState<TradeReceipt | null>(null)
-  const [funding, setFunding] = useState(false)
+  const addMoney = useAddMoney()
 
   // A new outcome or market starts the limit at its own price, and clears an old read-back.
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset only when the outcome changes
@@ -189,13 +188,20 @@ export function BetTicket({
           unit="USD"
           hint={
             conn ? (
-              <button
-                type="button"
-                onClick={() => setFunding(true)}
-                className="flex items-center gap-1 font-medium text-accent-ink hover:underline"
-              >
-                <Wallet className="size-3.5" aria-hidden /> Add money
-              </button>
+              <span className="flex items-center gap-2">
+                {typeof conn.freeUsd === 'number' && (
+                  <span className="num text-muted-ink">{formatUsd(conn.freeUsd)} to bet with</span>
+                )}
+                {addMoney && (
+                  <button
+                    type="button"
+                    onClick={() => addMoney(conn.connectionId)}
+                    className="flex items-center gap-1 font-medium text-accent-ink hover:underline"
+                  >
+                    <Wallet className="size-3.5" aria-hidden /> Add money
+                  </button>
+                )}
+              </span>
             ) : undefined
           }
         />
@@ -300,18 +306,6 @@ export function BetTicket({
       <p className="text-xs text-faint">
         A share pays $1 if {outcome.name} happens, $0 if not. You review the exact price before it’s sent.
       </p>
-
-      {conn && (
-        <ResponsiveSheet
-          open={funding}
-          onOpenChange={setFunding}
-          title="Add money to Polymarket"
-          description="Send from any wallet or exchange"
-          icon={<VenueLogo venue="polymarket" size="md" />}
-        >
-          <BetDeposit connectionId={conn.connectionId} />
-        </ResponsiveSheet>
-      )}
     </Card>
   )
 }

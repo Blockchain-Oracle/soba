@@ -235,7 +235,10 @@ describe('trade: opening and managing from the ticket', () => {
       side: 'short',
       marginUsd: 25,
     })
-    assert.equal(decodeOpen('open|hl|BTC|long|26'), null)
+    // A size off the presets is the most that fits ("Max"); nothing, a negative or a part of a cent isn't.
+    assert.equal(decodeOpen('open|hl|BTC|long|26.4')?.marginUsd, 26.4)
+    for (const bad of ['0', '-5', '26.001', 'max', ''])
+      assert.equal(decodeOpen(`open|hl|BTC|long|${bad}`), null, bad)
     assert.deepEqual(decodeCancel(encodeCancel('hl', 'twap:7')), { connectionId: 'hl', orderId: 'twap:7' })
     assert.equal(decodeAction('hl|leverage|ETH|long|7'), null)
     assert.equal(decodeAction('hl|leverage|ETH|long|10')?.action.kind, 'leverage')

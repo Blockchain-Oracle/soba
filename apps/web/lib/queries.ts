@@ -10,6 +10,7 @@ import type {
   CallDto,
   DoKind,
   EarnProduct,
+  FundView,
   GlassesSettings,
   HistoryRange,
   Mode,
@@ -615,6 +616,31 @@ export function useBetHistories(tokenIds: string[], range: BetChartRange) {
         ).then((r) => r.points),
       staleTime: 60_000,
     })),
+  })
+}
+
+/**
+ * Add money on one app (`36-money-readiness.md` §6): where its money is now and
+ * the ways to get more there. While a deposit address is on screen it reads
+ * again every 15 s, so an arrival shows in place.
+ */
+export function useFundView(connectionId: string, enabled: boolean, watching = false) {
+  return useQuery({
+    queryKey: keys.fund(connectionId),
+    queryFn: () => api<FundView>(`/api/connections/${encodeURIComponent(connectionId)}/fund`),
+    enabled,
+    staleTime: 10_000,
+    refetchInterval: watching ? 15_000 : false,
+  })
+}
+
+/** A deposit address is on screen: the server watches for the money and says when it lands. */
+export function useWatchArrival() {
+  return useMutation({
+    mutationFn: (connectionId: string) =>
+      api<{ ok: true }>(`/api/connections/${encodeURIComponent(connectionId)}/fund/watch`, {
+        method: 'POST',
+      }),
   })
 }
 

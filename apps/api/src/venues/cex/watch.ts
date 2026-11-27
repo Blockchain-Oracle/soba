@@ -1,4 +1,4 @@
-import type { Holding, Mode, VenueOrder } from '@soba/core'
+import type { AppWallet, Holding, Mode, VenueOrder } from '@soba/core'
 import { type Exchange, NetworkError } from 'ccxt'
 import { observePrivateUse } from '../../connections/repo'
 import { venueClientId } from '../client-id'
@@ -6,6 +6,7 @@ import type { Fill, VenueWatch, WatchEvents } from '../types'
 import { fetchAccountValue, fetchNativePositions, fetchStops } from './account'
 import { executeCex } from './actions'
 import { type CexCredentials, type CexVenue, type OkxRegion, userClient } from './exchange'
+import { moveFromFunding, topUpPractice } from './fund'
 import { markFeed } from './marks'
 import { fromCcxt, type NativePosition, positionKey, type StopInfo, toPosition } from './normalize'
 import { openCex, perpSymbol } from './open'
@@ -27,6 +28,15 @@ const RECONCILE_MS = 20_000
 const MAX_BACKOFF_MS = 30_000
 /** Spot holdings change only when the user trades them; read them less often. */
 const SPOT_READ_MS = 60_000
+/** Cash coins: what counts as money ready to trade with, in a wallet. */
+const CASH = new Set(['USDT', 'USDC', 'FDUSD', 'USD'])
+/** The app's own word for the wallet futures trade from. */
+const TRADING_WALLET: Record<CexVenue, string> = {
+  binance: 'futures',
+  bybit: 'trading',
+  okx: 'trading',
+  coinbase: 'cash',
+}
 /**
  * Waiting orders, read across every market at once (Binance weighs that 40×
  * one market's read), so less often than positions, and right after any order
@@ -69,6 +79,9 @@ export function watchCex(
   let spotExchange: Exchange | null = null
   let holdings: Holding[] = []
   let spotReadAt = 0
+  // Bybit's Funding wallet and OKX's funding account (Real): where a deposit lands first.
+  let funding: AppWallet | null = null
+  let fundingReadAt = 0
   let orders: VenueOrder[] = []
   const orderRefs = new Map<string, CexOrderRef>()
   let ordersReadAt = 0
@@ -90,6 +103,7 @@ export function watchCex(
       accountValueUsd: totalValue(),
       freeUsd: account.freeUsd,
       ...(spotExchange ? { holdings } : {}),
+      wallets: wallets(),
       orders,
       ordersAt: ordersReadAt,
       ordersValidUntil: ordersReadAt + 2 * ORDERS_READ_MS,
@@ -116,6 +130,55 @@ export function watchCex(
   const totalValue = () => {
     if (conn.venue !== 'binance' || !spotExchange || account.valueUsd === null) return account.valueUsd
     return account.valueUsd + holdings.reduce((sum, h) => sum + h.valueUsd, 0)
+  }
+
+  /**
+   * Where the cash is (money readiness, `36-`): free in the futures/trading
+   * wallet, and cash elsewhere in the same account (Binance Spot; Bybit and
+   * OKX funding) that a move would bring.
+   */
+  const wallets = () => {
+    const free: AppWallet | null =
+      account.freeUsd === null
+        ? null
+        : { name: TRADING_WALLET[conn.venue], usd: account.freeUsd, coin: 'USDT' }
+    const elsewhere: AppWallet[] = []
+    if (conn.venue === 'binance' && spotExchange) {
+      const cash = holdings.filter((h) => CASH.has(h.asset.toUpperCase()))
+      const usd = cash.reduce((sum, h) => sum + h.valueUsd, 0)
+      const coin = [...cash].sort((a, b) => b.valueUsd - a.valueUsd)[0]?.asset ?? 'USDT'
+      if (usd > 0) elsewhere.push({ name: 'spot', usd, coin })
+    }
+    if (funding && funding.usd > 0) elsewhere.push(funding)
+    return {
+      free,
+      elsewhere,
+      // Binance moves Spot ⇄ Futures; Bybit and OKX move Funding → trading. Real accounts, keys that may.
+      canMove: canTransfer(conn.venue, conn.mode, conn.transfer === true) || fundingMoves,
+    }
+  }
+
+  const fundingMoves =
+    conn.mode === 'live' && conn.transfer === true && (conn.venue === 'bybit' || conn.venue === 'okx')
+
+  const readFunding = async (force = false) => {
+    // Bybit's and OKX's demo accounts have no funding wallet to read.
+    if (!exchange || stopped || conn.mode !== 'live' || (conn.venue !== 'bybit' && conn.venue !== 'okx'))
+      return
+    if (!force && Date.now() - fundingReadAt < SPOT_READ_MS) return
+    try {
+      const balance = await exchange.fetchBalance({ type: 'funding' })
+      const free = (balance.free ?? {}) as unknown as Record<string, number | undefined>
+      const coins = [...CASH].map((coin) => ({ coin, usd: Number(free[coin] ?? 0) })).filter((c) => c.usd > 0)
+      const usd = coins.reduce((sum, c) => sum + c.usd, 0)
+      const coin = [...coins].sort((a, b) => b.usd - a.usd)[0]?.coin ?? 'USDT'
+      funding = { name: 'Funding', usd, coin }
+      fundingReadAt = Date.now()
+    } catch (error) {
+      // Bybit needs a key that may transfer to read Funding; without it there's nothing to show.
+      console.warn(`[cex] ${conn.venue} ${conn.mode}: funding read failed (${describe(error)})`)
+      fundingReadAt = Date.now()
+    }
   }
 
   const readSpot = async (force = false) => {
@@ -206,7 +269,7 @@ export function watchCex(
       ])
       stops = nextStops
       account = nextAccount
-      await Promise.all([readSpot(), readOrders()])
+      await Promise.all([readSpot(), readOrders(), readFunding()])
       ready = true
       followMarks()
       emit()
@@ -390,6 +453,39 @@ export function watchCex(
     lists: (symbol) => {
       if (!exchange?.markets) return undefined
       return Boolean(exchange.markets[perpSymbol(symbol)])
+    },
+    ...(conn.mode === 'test' && (conn.venue === 'bybit' || conn.venue === 'okx')
+      ? {
+          topUp: async () => {
+            if (!exchange)
+              return { ok: false, headline: `${conn.venue === 'bybit' ? 'Bybit' : 'OKX'} isn’t ready yet` }
+            const result = await topUpPractice(exchange, conn.venue)
+            if (result.ok) void reconcile()
+            return result
+          },
+        }
+      : {}),
+    ...(fundingMoves
+      ? {
+          moveFromFunding: async (coin: string, amountUsd: number) => {
+            if (!exchange) return { ok: false, headline: 'Not ready yet', detail: 'Try again in a moment' }
+            const result = await moveFromFunding(exchange, conn.venue, coin, amountUsd)
+            if (result.ok) {
+              await readFunding(true)
+              void reconcile()
+            }
+            return result
+          },
+        }
+      : {}),
+    minOrderUsd: (symbol, price) => {
+      const market = exchange?.markets?.[perpSymbol(symbol)]
+      if (!market) return null
+      // Binance and Bybit state a minimum value; OKX a minimum size in contracts.
+      const cost = market.limits?.cost?.min
+      if (cost) return cost
+      const amount = market.limits?.amount?.min
+      return amount ? amount * (market.contractSize ?? 1) * price : null
     },
     ...(conn.spot
       ? {

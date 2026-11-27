@@ -499,6 +499,7 @@ export class GlassesConnection implements GlassesSink {
         connectionId: c.connectionId,
         login: c.login.state,
         warnings: c.login.warnings,
+        ...(c.money ? { money: { copy: c.money.copy, fixCopy: c.money.fixCopy } } : {}),
         condition:
           availability(
             c.venue,

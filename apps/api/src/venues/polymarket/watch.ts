@@ -1,4 +1,7 @@
 import type { Mode } from '@soba/core'
+import { erc20Abi } from 'viem'
+import { publicClientFor } from '../../wallets/evm/balances'
+import { chainByKey } from '../../wallets/evm/chains'
 import type { VenueOrder, VenueWatch, WatchEvents } from '../types'
 import { fetchOpenPositions, fetchRecentTrades, type PositionRow, toPrediction } from './data'
 import { odds } from './odds'
@@ -6,6 +9,12 @@ import { odds } from './odds'
 /** Holdings change only when the user trades or a market resolves; odds stream live in between. */
 const POSITIONS_REFRESH_MS = 60_000
 const RETRY_MS = [5_000, 15_000, 30_000]
+/**
+ * pUSD, Polymarket's dollar on Polygon (6 decimals), held by the account
+ * wallet for every wallet type (docs.polymarket.com/concepts/pusd).
+ */
+const PUSD = '0xC011a7E12a19f7B1f670d46F03B03f3342E82DFB' as const
+const PUSD_DECIMALS = 6
 
 /**
  * A Polymarket connection: positions from the Data API, priced live from the
@@ -28,6 +37,24 @@ export function watchPolymarket(
   let unsubscribe: () => void = () => {}
   let subscribedKey = ''
   let stopped = false
+  /** pUSD in the account: what a bet spends (null until read). */
+  let cash: number | null = null
+
+  const readCash = async () => {
+    const polygon = chainByKey('polygon')
+    if (!polygon) return
+    try {
+      const raw = await publicClientFor(polygon).readContract({
+        address: PUSD,
+        abi: erc20Abi,
+        functionName: 'balanceOf',
+        args: [conn.account as `0x${string}`],
+      })
+      cash = Number(raw) / 10 ** PUSD_DECIMALS
+    } catch {
+      // A failed read keeps the last balance.
+    }
+  }
 
   const emit = () => {
     if (stopped) return
@@ -42,7 +69,14 @@ export function watchPolymarket(
       connectionId: conn.id,
       venue: 'polymarket',
       mode: conn.mode,
-      accountValueUsd: predictions.reduce((sum, p) => sum + p.valueUsd, 0),
+      // Total is the bets plus the cash waiting to bet with.
+      accountValueUsd: predictions.reduce((sum, p) => sum + p.valueUsd, 0) + (cash ?? 0),
+      freeUsd: cash,
+      wallets: {
+        free: cash === null ? null : { name: 'balance', usd: cash, coin: 'pUSD' },
+        elsewhere: [],
+        canMove: false,
+      },
       positions: [],
       predictions,
       ...(readOrders ? { orders } : {}),
@@ -109,6 +143,7 @@ export function watchPolymarket(
   const refresh = async () => {
     void checkTrades()
     const ordersRead = readOrdersNow()
+    const cashRead = readCash()
     try {
       rows = await fetchOpenPositions(conn.account)
       failures = 0
@@ -127,7 +162,7 @@ export function watchPolymarket(
     if (stopped) return
     // Won markets have settled at $1; there is nothing left to stream for them.
     follow(rows.filter((row) => !row.redeemable).map((row) => row.token_id))
-    await ordersRead
+    await Promise.all([ordersRead, cashRead])
     emit()
   }
 

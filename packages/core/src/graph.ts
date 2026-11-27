@@ -94,27 +94,30 @@ export const PROVIDER: Record<
   { practice: boolean; actions: readonly Action[]; practiceOff: readonly Action[]; entry: EntryRules }
 > = {
   hyperliquid: { practice: true, actions: PERPS, practiceOff: ['earn'], entry: ALL_ENTRIES },
+  // Money in (`36-money-readiness.md` §4): Binance moves Spot ⇄ Futures on Real only (no transfer API
+  // on Demo); Bybit and OKX move Funding → trading on Real, and "deposit" in Practice is their own
+  // practice top-up.
   binance: {
     practice: true,
-    actions: PERPS.filter((a) => a !== 'target'),
+    actions: PERPS,
     practiceOff: ['move', 'deposit', 'earn'],
     entry: { types: ['market', 'limit', 'stop'], isolated: true, protects: ['market'] },
   },
   bybit: {
     practice: true,
-    actions: PERPS.filter((a) => a !== 'move'),
-    practiceOff: ['deposit', 'earn'],
+    actions: PERPS,
+    practiceOff: ['move', 'earn'],
     entry: { types: ['market', 'limit', 'stop'], isolated: false, protects: ['market', 'limit', 'stop'] },
   },
   okx: {
     practice: true,
-    actions: PERPS.filter((a) => a !== 'move'),
-    practiceOff: ['move', 'deposit', 'earn'],
+    actions: PERPS,
+    practiceOff: ['move', 'earn'],
     entry: { types: ['market', 'limit', 'stop'], isolated: true, protects: ['market', 'limit', 'stop'] },
   },
   polymarket: {
     practice: false,
-    actions: ['read', 'connect', 'bet', 'claim', 'cancel'],
+    actions: ['read', 'connect', 'bet', 'claim', 'cancel', 'deposit'],
     practiceOff: [],
     entry: NO_ENTRIES,
   },
