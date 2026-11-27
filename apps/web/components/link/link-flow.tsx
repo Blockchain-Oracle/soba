@@ -29,6 +29,9 @@ import { useFocusOnMount } from '@/lib/use-focus-on-mount'
 const USER_CODE_PATTERN = '^[A-Za-z0-9]+$'
 const USER_CODE_LENGTH = 8
 const STEPS = ['Sign in', 'Enter code', 'Confirm'] as const
+/** Each box is a piece of lens: black glass, the G2's green, glowing once filled. */
+const SLOT =
+  'lens-glyph h-12 w-[34px] border-lens/15 bg-lens-ground text-lens sm:h-14 sm:w-11 sm:text-xl data-[active=true]:border-lens/70 data-[active=true]:ring-lens/20'
 
 type Stage = 'code' | 'confirm' | 'done'
 
@@ -149,13 +152,46 @@ export function LinkFlow() {
     [stage, host, code],
   )
 
+  // The glasses' light answers the page: brighter as the code goes in, warm on a wrong one, open when linked.
+  const aura = error
+    ? 'error'
+    : stage === 'done'
+      ? 'done'
+      : stage === 'confirm'
+        ? 'checking'
+        : code
+          ? 'typing'
+          : 'idle'
+
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
-      <div className="mx-auto flex w-full max-w-md flex-col gap-7">
+    <div className="grid w-full items-center gap-8 lg:min-h-[calc(100svh-12rem)] lg:grid-cols-[1.15fr_1fr] lg:gap-14">
+      {/* The stage: the glasses rise out of the dark, their light spilling onto the page. On a phone they stay
+          pinned above the form while you type, when the screen is tall enough to fit both. */}
+      <div className="relative order-first max-lg:[@media(min-height:640px)]:sticky max-lg:top-0 max-lg:z-20 max-lg:-mx-4 max-lg:bg-lens-ground max-lg:px-4 max-lg:pt-2 max-lg:pb-1">
+        <span aria-hidden className="link-aura" data-state={aura} />
+        {code && stage === 'code' && <span key={code.length} aria-hidden className="link-beat" />}
+        <div className="link-stage relative">
+          <GlassesDisplay
+            view={lens}
+            pose={stage === 'done' ? 'pair' : 'lens'}
+            shake={shakes}
+            stageClassName="aspect-[16/9] max-lg:max-h-[34svh] lg:aspect-[5/4]"
+            captionClassName="hidden"
+          />
+        </div>
+        <p className="relative flex items-center justify-center gap-2 text-xs text-muted-ink lg:mt-1 lg:text-sm">
+          <span className="size-1.5 rounded-full bg-lens" />
+          {stage === 'done'
+            ? 'Linked: your glasses show your Home next'
+            : 'Check this code matches your glasses'}
+        </p>
+      </div>
+
+      <div className="relative mx-auto flex w-full max-w-md flex-col gap-7">
         {/* On a phone the page is about one thing, typing the code: the intro is for screen readers there. */}
-        <div className="sr-only">
+        <div className={member && stage !== 'code' ? 'sr-only' : 'max-lg:sr-only'}>
           <h1 className="text-heading-lg text-ink">Link your glasses</h1>
-          <p className="text-support text-muted-ink">
+          <p className="mt-1 text-support text-muted-ink">
             Your glasses show a code. Type it here and they’re yours.
           </p>
         </div>
@@ -275,7 +311,7 @@ export function LinkFlow() {
                     <InputOTPSlot
                       key={i}
                       index={i}
-                      className="w-[34px] sm:w-11"
+                      className={SLOT}
                       aria-invalid={error ? true : undefined}
                     />
                   ))}
@@ -286,7 +322,7 @@ export function LinkFlow() {
                     <InputOTPSlot
                       key={i}
                       index={i}
-                      className="w-[34px] sm:w-11"
+                      className={SLOT}
                       aria-invalid={error ? true : undefined}
                     />
                   ))}
@@ -309,32 +345,6 @@ export function LinkFlow() {
             {error}
           </InlineAlert>
         )}
-      </div>
-
-      {/* On a phone the glasses are pinned above the form while you type, only when the screen is tall enough to fit both. */}
-      <div className="order-first flex flex-col gap-4 max-lg:[@media(min-height:640px)]:sticky max-lg:top-0 max-lg:z-20 max-lg:-mx-4 max-lg:bg-canvas max-lg:px-4 max-lg:pt-2 max-lg:pb-1">
-        <GlassesDisplay
-          view={lens}
-          pose={stage === 'done' ? 'pair' : 'lens'}
-          shake={shakes}
-          stageClassName="aspect-[16/9] max-lg:max-h-[34svh] rounded-xl lg:aspect-[2/1]"
-          captionClassName="max-lg:hidden justify-center text-center"
-          badge={
-            <span className="lg:hidden">
-              <span className="mr-2 inline-block size-1.5 animate-pulse rounded-full bg-accent align-middle" />
-              {stage === 'done' ? 'Pairing approved' : 'Check this matches your glasses'}
-            </span>
-          }
-          label={
-            stage === 'done' ? (
-              <>
-                <span className="size-1.5 rounded-full bg-accent" /> Pairing approval
-              </>
-            ) : (
-              'Check that this code matches the one on your glasses.'
-            )
-          }
-        />
       </div>
     </div>
   )

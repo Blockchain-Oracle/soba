@@ -11,7 +11,8 @@ export const metadata: Metadata = { title: 'Link your glasses' }
 
 export default function LinkPage() {
   return (
-    <>
+    // Black glass under the glasses, so the stage and the page are one dark.
+    <div className="min-h-svh bg-lens-ground">
       <header className="border-b border-hairline bg-surface">
         <div className="mx-auto flex h-16 max-w-[1284px] items-center justify-between px-4">
           <Logo />
@@ -30,6 +31,6 @@ export default function LinkPage() {
           <LinkFlow />
         </Suspense>
       </main>
-    </>
+    </div>
   )
 }

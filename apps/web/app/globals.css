@@ -652,3 +652,83 @@ html {
     opacity: 0;
   }
 }
+
+/*
+ * The link page: the glasses rise out of the dark and their lens light spills
+ * onto the page. The light grows as the code goes in, beats with each key,
+ * turns warm on a wrong code, and opens up when the pair is linked.
+ */
+.link-stage {
+  mask-image: radial-gradient(closest-side, #000 58%, transparent 100%);
+}
+.link-aura {
+  position: absolute;
+  inset: -8% -6% -14%;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      36% 32% at 50% 47%,
+      color-mix(in oklab, var(--soba-lens) 22%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      56% 20% at 50% 94%,
+      color-mix(in oklab, var(--soba-lens) 16%, transparent),
+      transparent 78%
+    );
+  filter: blur(28px);
+  opacity: 0.45;
+  transition:
+    opacity 700ms ease,
+    transform 900ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 500ms ease;
+}
+.link-aura[data-state="typing"] {
+  opacity: 0.7;
+}
+.link-aura[data-state="checking"] {
+  opacity: 0.9;
+}
+.link-aura[data-state="done"] {
+  opacity: 1;
+  transform: scale(1.14);
+}
+.link-aura[data-state="error"] {
+  opacity: 0.65;
+  filter: blur(28px) hue-rotate(-150deg) saturate(1.4);
+}
+.link-beat {
+  position: absolute;
+  inset: 12% 18%;
+  pointer-events: none;
+  border-radius: 9999px;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklab, var(--soba-lens) 30%, transparent),
+    transparent
+  );
+  filter: blur(22px);
+  animation: link-beat 700ms ease-out forwards;
+}
+@keyframes link-beat {
+  from {
+    opacity: 1;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+}
+/* A typed character on a piece of lens: the G2's green, glowing. */
+.lens-glyph {
+  text-shadow: 0 0 12px color-mix(in oklab, var(--soba-lens) 65%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .link-beat {
+    display: none;
+  }
+  .link-aura {
+    transition: none;
+  }
+}
