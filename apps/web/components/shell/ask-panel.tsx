@@ -514,7 +514,10 @@ export function AskPanel() {
               <FromSoba key={turn.id}>
                 <TicketCard
                   ticket={turn.reply.ticket}
-                  onDone={(receipt) => setTurns((t) => [...t, { id: id(), who: 'soba', receipt }])}
+                  // The result takes the card's place, as on the trade ticket: nothing left to confirm twice.
+                  onDone={(receipt) =>
+                    setTurns((t) => t.map((x) => (x.id === turn.id ? { id: x.id, who: 'soba', receipt } : x)))
+                  }
                 />
               </FromSoba>
             ) : (
