@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { LogoMark } from '@/components/brand/logo'
 import { buttonClasses } from '@/components/ui/button'
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer'
+import { DOCS_URL } from '@/lib/config'
 import { LANDING_SECTIONS, ROUTES } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import { TickerStrip } from './ticker-strip'
@@ -85,6 +86,15 @@ export function SiteHeader() {
                 </li>
               )
             })}
+            {/* The docs live on their own site: a plain link, no section pill. */}
+            <li>
+              <a
+                href={DOCS_URL}
+                className="relative isolate flex h-9 items-center rounded-full px-3.5 text-sm font-medium text-on-stage-dim transition-colors duration-200 hover:text-on-stage"
+              >
+                Docs
+              </a>
+            </li>
           </ul>
 
           <div className="flex items-center gap-1.5">
@@ -128,6 +138,13 @@ export function SiteHeader() {
                       {link.label}
                     </Link>
                   ))}
+                  <a
+                    href={DOCS_URL}
+                    onClick={() => setOpen(false)}
+                    className="flex h-14 items-center border-b border-hairline text-lg font-medium text-ink"
+                  >
+                    Docs
+                  </a>
                 </nav>
                 <div className="mt-5 grid grid-cols-2 gap-2">
                   <Link

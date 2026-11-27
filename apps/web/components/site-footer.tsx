@@ -6,12 +6,15 @@ import { useEffect, useState } from 'react'
 import { LogoMark } from '@/components/brand/logo'
 import { NansenCredit } from '@/components/nansen-credit'
 import { buttonClasses } from '@/components/ui/button'
-import { API_ORIGIN } from '@/lib/config'
+import { API_ORIGIN, DOCS_URL } from '@/lib/config'
 import { LANDING_SECTIONS, ROUTES } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 
 const COLUMNS = [
-  { title: 'Sōba', links: [{ label: 'Try free', href: ROUTES.try }, ...LANDING_SECTIONS] },
+  {
+    title: 'Sōba',
+    links: [{ label: 'Try free', href: ROUTES.try }, ...LANDING_SECTIONS, { label: 'Docs', href: DOCS_URL }],
+  },
   {
     title: 'Your account',
     links: [

@@ -4,6 +4,7 @@ import { ALERTS, type VenueId } from '@soba/core'
 import {
   Bell,
   BellOff,
+  BookOpen,
   CheckCheck,
   Eye,
   EyeOff,
@@ -39,6 +40,7 @@ import { Tip } from '@/components/ui/tooltip'
 import { accountLabel } from '@/lib/account'
 import type { ActivityDto } from '@/lib/api'
 import { authClient, isGuest } from '@/lib/auth-client'
+import { DOCS_URL } from '@/lib/config'
 import { ago, clock, sumKnown } from '@/lib/format'
 import { useActivity, useAlertPrefs, useHistory, useMute, usePortfolio } from '@/lib/queries'
 import { appRoute, ROUTES, settingsRoute, tradeRoute } from '@/lib/routes'
@@ -332,6 +334,11 @@ function AccountMenu() {
             </DropdownMenuItem>
           </>
         )}
+        <DropdownMenuItem asChild>
+          <a href={DOCS_URL} target="_blank" rel="noopener">
+            <BookOpen aria-hidden /> Docs
+          </a>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={async () => {
