@@ -4,7 +4,7 @@
  */
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { bannerCard, dayCard, homeCard, openCard } from '../src/telegram/render/cards'
+import { bannerCard, dayCard, homeCard, howToCard, openCard, welcomeCard } from '../src/telegram/render/cards'
 import { png } from '../src/telegram/render/draw'
 
 const out = process.argv[2] ?? '.'
@@ -59,6 +59,9 @@ const cards = {
     'test',
   ),
   banner: bannerCard(),
+  welcome: welcomeCard('Blockchain Oracle', 'live'),
+  howto: howToCard('live'),
+  empty: homeCard({ ...data, mode: 'live', apps: [], worthUsd: null, todayUsd: null, todayPct: null, day: [], open: 0, callsWaiting: 0, glassesOn: false }),
 }
 for (const [name, el] of Object.entries(cards)) {
   writeFileSync(join(out, `tg-${name}.png`), await png(el))

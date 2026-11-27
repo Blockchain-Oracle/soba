@@ -69,15 +69,23 @@ const glasses = (on: boolean) =>
 
 /** Home: what everything is worth, today's change and its line, the apps, what's open, and the glasses. */
 export function homeCard(d: DayData): El {
+  const world = d.mode === 'test' ? 'Practice' : 'Real'
   return stage(
     { glow: (d.todayUsd ?? 0) >= 0 ? 'up' : 'down', right: [glasses(d.glassesOn)], mode: d.mode },
-    worthBlock(d, 'Worth'),
+    d.apps.length === 0
+      ? box(
+          { flexDirection: 'column', gap: 14 },
+          box({ fontSize: 26, color: MUTED }, 'Worth'),
+          box({ fontSize: 64, letterSpacing: -2, lineHeight: 1.05 }, `Nothing connected in ${world} yet`),
+          box({ fontSize: 30, color: MUTED }, 'Connect an app and your money, trades and calls show here.'),
+        )
+      : worthBlock(d, 'Worth'),
     box(
       { alignItems: 'flex-end', justifyContent: 'space-between' },
       appRow(d.apps),
       box(
         { flexDirection: 'column', alignItems: 'flex-end', fontSize: 26, color: MUTED, gap: 4 },
-        `${d.open} open`,
+        d.apps.length ? `${d.open} open` : null,
         d.callsWaiting
           ? box({ color: INK }, `${d.callsWaiting} ${d.callsWaiting === 1 ? 'call' : 'calls'} waiting`)
           : null,
@@ -262,5 +270,66 @@ export function moneyCard(rows: MoneyRow[], mode: Mode): El {
         ),
     ),
     box({}),
+  )
+}
+
+/** A line icon (lucide's shapes, MIT), drawn in the lens green. */
+const icon = (paths: string) =>
+  img(
+    `data:image/svg+xml,${encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="${BRAND.lens}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`,
+    )}`,
+    44,
+  )
+const FORWARD = '<path d="m15 17 5-5-5-5"/><path d="M4 18v-2a4 4 0 0 1 4-4h12"/>'
+const AT = '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>'
+const MEGAPHONE = '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>'
+
+const tile = (paths: string, title: string, line: string) =>
+  box(
+    {
+      flexDirection: 'column',
+      gap: 10,
+      width: 330,
+      padding: '24px 26px',
+      borderRadius: 20,
+      background: 'rgba(255,255,255,0.05)',
+    },
+    icon(paths),
+    box({ fontSize: 28 }, title),
+    box({ fontSize: 22, color: MUTED }, line),
+  )
+
+/** Linked: a welcome by name, and the three ways calls reach the glasses, as three tiles. */
+export function welcomeCard(name: string, mode: Mode): El {
+  return stage(
+    { glow: 'lens', mode },
+    box(
+      { flexDirection: 'column', gap: 10 },
+      box({ fontSize: 30, color: BRAND.lens }, 'Linked'),
+      box(
+        { fontSize: 76, letterSpacing: -2, lineHeight: 1.05, maxWidth: 1080 },
+        `Welcome, ${name.slice(0, 28)}`,
+      ),
+    ),
+    howToTiles(),
+  )
+}
+
+function howToTiles(): El {
+  return box(
+    { gap: 22 },
+    tile(FORWARD, 'Forward a call', 'From any chat or channel to me'),
+    tile(AT, 'Tag me in a group', 'Reply to a call and mention me'),
+    tile(MEGAPHONE, 'Add me to a channel', 'As admin: every call reaches you'),
+  )
+}
+
+/** /help: the same three ways, under a title. */
+export function howToCard(mode: Mode): El {
+  return stage(
+    { glow: 'lens', mode },
+    box({ fontSize: 64, letterSpacing: -2, lineHeight: 1.05 }, 'Send me calls three ways'),
+    howToTiles(),
   )
 }

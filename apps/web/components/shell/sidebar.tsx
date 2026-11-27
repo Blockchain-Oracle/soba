@@ -160,8 +160,12 @@ function YourApps() {
                         />
                       ) : null}
                     </span>
-                    <span className="truncate">{name}</span>
-                    <LiveNumber value={app.valueUsd} compact className="ml-auto text-xs text-muted-ink" />
+                    <span className="truncate group-data-[collapsible=icon]:hidden">{name}</span>
+                    <LiveNumber
+                      value={app.valueUsd}
+                      compact
+                      className="ml-auto text-xs text-muted-ink group-data-[collapsible=icon]:hidden"
+                    />
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -181,7 +185,7 @@ function YourApps() {
                 }}
               >
                 <Plus aria-hidden />
-                <span>Connect an app</span>
+                <span className="group-data-[collapsible=icon]:hidden">Connect an app</span>
               </button>
             </SidebarMenuButton>
           </SidebarMenuItem>

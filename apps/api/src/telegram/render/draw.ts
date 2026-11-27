@@ -179,3 +179,9 @@ export async function png(root: El): Promise<Buffer> {
   })
   return Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: SIZE.width } }).render().asPng())
 }
+
+/** An SVG (a brand mark) as a square PNG, for the bot's profile photo. */
+export async function svgPng(svg: string, width: number): Promise<Buffer> {
+  await engine()
+  return Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: width } }).render().asPng())
+}

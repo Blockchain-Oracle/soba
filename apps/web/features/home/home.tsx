@@ -74,32 +74,28 @@ export function Home() {
     >
       <Total />
       <NeedsYou connections={connections} />
-      <div className="grid grid-cols-2 gap-3">
-        {/* With no app yet, New trade starts where trading starts: connecting one (bug 54). */}
-        {hasApps ? (
+      {/* With nothing connected the total itself offers Connect: no second set of buttons. */}
+      {hasApps && (
+        <div className="grid grid-cols-2 gap-3">
           <Tile href={tradeRoute(DEFAULT_TRADE_COIN)} icon={<ChartCandlestick />} label="New trade" />
-        ) : (
-          <Tile onClick={() => openConnect()} icon={<ChartCandlestick />} label="New trade" />
-        )}
-        <Tile onClick={() => openConnect()} icon={<Plus />} label="Connect an app" />
-      </div>
+          <Tile onClick={() => openConnect()} icon={<Plus />} label="Connect an app" />
+        </div>
+      )}
       {!trying && !hasApps && !portfolio.isPending ? <FirstRun /> : null}
-      <section aria-labelledby="your-apps" className="flex flex-col gap-3">
-        <SectionHeader title={<span id="your-apps">Your apps</span>} />
-        {portfolio.isPending ? (
-          <div className="flex flex-col gap-2">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-17 rounded-lg" />
-            ))}
-          </div>
-        ) : hasApps ? (
-          <YourApps connections={connections} />
-        ) : (
-          <p className="rounded-lg bg-surface px-4 py-6 text-center text-sm text-muted-ink shadow-sm">
-            No apps here yet. Connect one to see it, and your glasses, come alive.
-          </p>
-        )}
-      </section>
+      {(hasApps || portfolio.isPending) && (
+        <section aria-labelledby="your-apps" className="flex flex-col gap-3">
+          <SectionHeader title={<span id="your-apps">Your apps</span>} />
+          {portfolio.isPending ? (
+            <div className="flex flex-col gap-2">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-17 rounded-lg" />
+              ))}
+            </div>
+          ) : (
+            <YourApps connections={connections} />
+          )}
+        </section>
+      )}
       {!trying && hasApps ? <FirstRun /> : null}
     </PageLayout>
   )

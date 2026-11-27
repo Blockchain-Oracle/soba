@@ -1,8 +1,11 @@
 'use client'
 
+import { Plus } from 'lucide-react'
 import { WorldPill } from '@/components/kit/app-mark'
 import { LiveNumber } from '@/components/kit/live-number'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useConnectDialog } from '@/features/connect/connect-dialog'
 import { signedPercent } from '@/lib/format'
 import { useHistory, usePortfolio } from '@/lib/queries'
 import { cn } from '@/lib/utils'
@@ -13,9 +16,28 @@ import { cn } from '@/lib/utils'
  */
 export function Total() {
   const portfolio = usePortfolio('me')
+  const openConnect = useConnectDialog()
   const day = useHistory('me', '1d')
   const p = portfolio.data
   if (!p) return <Skeleton className="h-20 w-72" />
+
+  // Nothing connected in this world: say so, with the one way forward (not a dash).
+  if (p.totals.apps === 0)
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-muted-ink">Total</span>
+          <WorldPill mode={p.mode} />
+        </div>
+        <p className="text-2xl font-semibold tracking-tight text-ink">
+          Nothing connected in {p.mode === 'test' ? 'Practice' : 'Real'} yet
+        </p>
+        <Button onClick={() => openConnect()}>
+          <Plus className="size-4" aria-hidden />
+          Connect an app
+        </Button>
+      </div>
+    )
 
   const now = p.totals.valueUsd
   // Profit over the day, not the change in value: a deposit isn't a gain.

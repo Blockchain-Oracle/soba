@@ -66,7 +66,8 @@ it('background sends and update replies share the configured bot; settlement exp
     },
   })
   assert.ok(calls.some((c) => c.method === 'sendMessage' && c.payload.text === 'Background notice'))
-  assert.ok(calls.some((c) => c.method === 'sendMessage' && String(c.payload.text).includes('Three ways')))
+  // /help is a picture now (R6-10): the three ways drawn, with a one-line caption.
+  assert.ok(calls.some((c) => c.method === 'sendPhoto' && String(c.payload.caption).includes('three ways')))
   await edit({ chatId: '1', messageId: 2 }, 'Expired')
   assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1)?.payload.reply_markup)), { inline_keyboard: [] })
 })

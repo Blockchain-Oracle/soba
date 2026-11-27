@@ -27,8 +27,7 @@ import { Input } from '@/components/ui/input'
 import { ResponsiveSheet } from '@/components/ui/responsive-sheet'
 import { WizardSteps } from '@/components/ui/wizard-steps'
 import { useMe } from '@/lib/queries'
-import { cn } from '@/lib/utils'
-import { DO_ICON, DO_LABEL, doDefault, WHEN_ICON, WHEN_LABEL, whenDefault } from './words'
+import { DO_LABEL, doDefault, WHEN_LABEL, whenDefault } from './words'
 
 const STEPS = [
   { id: 'when', label: 'When' },
@@ -173,35 +172,31 @@ export function ShortcutEditor({
           {step === 0 ? (
             <div className="flex flex-col gap-5">
               {!editing && (
-                <fieldset className="flex min-w-0 flex-wrap gap-2" aria-label="Start from one">
-                  {templates.slice(0, 8).map((t) => {
-                    const Icon = t.rule.do.k === 'notify' ? WHEN_ICON[t.rule.when.k] : DO_ICON[t.rule.do.k]
-                    const on = draft.name === t.rule.name && fromTemplate
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => {
-                          const rule =
-                            t.rule.when.k === 'price'
-                              ? { ...t.rule, when: whenDefault('price', held.price(t.rule.when.coin)) }
-                              : t.rule
-                          setDraft(rule)
-                          setFromTemplate(true)
-                          setLocal(null)
-                        }}
-                        aria-pressed={on}
-                        className={cn(
-                          'inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm transition-colors',
-                          on ? 'accent-fill' : 'text-body ring-1 ring-hairline ring-inset hover:bg-control',
-                        )}
-                      >
-                        <Icon className="size-3.5" aria-hidden />
-                        {t.rule.name}
-                      </button>
+                <ChoiceMenu
+                  label="Start from"
+                  lead="Start from"
+                  value={
+                    fromTemplate ? (templates.find((t) => t.rule.name === draft.name)?.id ?? 'own') : 'own'
+                  }
+                  options={[
+                    { value: 'own', label: 'My own rule' },
+                    ...templates.map((t) => ({ value: t.id, label: t.rule.name })),
+                  ]}
+                  onChange={(id) => {
+                    const t = templates.find((x) => x.id === id)
+                    setLocal(null)
+                    if (!t) {
+                      setFromTemplate(false)
+                      return
+                    }
+                    setDraft(
+                      t.rule.when.k === 'price'
+                        ? { ...t.rule, when: whenDefault('price', held.price(t.rule.when.coin)) }
+                        : t.rule,
                     )
-                  })}
-                </fieldset>
+                    setFromTemplate(true)
+                  }}
+                />
               )}
               <div className="flex flex-col gap-3 rounded-lg bg-raised p-4">
                 <ChoiceMenu

@@ -55,7 +55,7 @@ export function SettingsPage() {
   const [tab, setTab] = useTabParam(SETTINGS_TABS)
   return (
     <WalletProvider>
-      <div className="flex flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
         <h1 className="text-heading text-ink">Settings</h1>
         <Tabs value={tab} onValueChange={setTab} className="flex flex-col gap-5">
           <TabsList aria-label="Settings sections">
@@ -65,7 +65,7 @@ export function SettingsPage() {
               </TabsTrigger>
             ))}
           </TabsList>
-          <TabsContent value="account" className="flex max-w-[760px] flex-col gap-6">
+          <TabsContent value="account" className="flex flex-col gap-6">
             <SignInMethods />
             <Sessions />
             <DeleteAccount />
@@ -76,7 +76,7 @@ export function SettingsPage() {
           <TabsContent value="telegram">
             <TelegramSettings />
           </TabsContent>
-          <TabsContent value="trading" className="flex max-w-[1120px] flex-col gap-6">
+          <TabsContent value="trading" className="flex flex-col gap-6">
             <TradingLimit />
             <ActionSizes />
           </TabsContent>

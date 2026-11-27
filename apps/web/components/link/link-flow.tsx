@@ -150,10 +150,10 @@ export function LinkFlow() {
   )
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,440px)_minmax(0,1fr)] lg:gap-20">
-      <div className="flex flex-col gap-7 lg:gap-10">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-7">
         {/* On a phone the page is about one thing, typing the code: the intro is for screen readers there. */}
-        <div className="flex flex-col gap-2 max-lg:sr-only">
+        <div className="sr-only">
           <h1 className="text-heading-lg text-ink">Link your glasses</h1>
           <p className="text-support text-muted-ink">
             Your glasses show a code. Type it here and they’re yours.
@@ -312,13 +312,13 @@ export function LinkFlow() {
       </div>
 
       {/* On a phone the glasses are pinned above the form while you type, only when the screen is tall enough to fit both. */}
-      <div className="flex flex-col gap-4 max-lg:[@media(min-height:640px)]:sticky max-lg:top-0 max-lg:z-20 max-lg:order-first max-lg:-mx-4 max-lg:bg-canvas max-lg:px-4 max-lg:pt-2 max-lg:pb-1 lg:sticky lg:top-28 lg:self-start">
+      <div className="order-first flex flex-col gap-4 max-lg:[@media(min-height:640px)]:sticky max-lg:top-0 max-lg:z-20 max-lg:-mx-4 max-lg:bg-canvas max-lg:px-4 max-lg:pt-2 max-lg:pb-1">
         <GlassesDisplay
           view={lens}
           pose={stage === 'done' ? 'pair' : 'lens'}
           shake={shakes}
-          stageClassName="aspect-[16/9] max-lg:max-h-[34svh] rounded-xl lg:aspect-[16/11]"
-          captionClassName="max-lg:hidden"
+          stageClassName="aspect-[16/9] max-lg:max-h-[34svh] rounded-xl lg:aspect-[2/1]"
+          captionClassName="max-lg:hidden justify-center text-center"
           badge={
             <span className="lg:hidden">
               <span className="mr-2 inline-block size-1.5 animate-pulse rounded-full bg-accent align-middle" />

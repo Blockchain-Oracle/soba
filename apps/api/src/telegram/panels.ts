@@ -88,7 +88,7 @@ async function home(userId: string): Promise<Panel> {
     data.worthUsd === null
       ? portfolio.connections.length
         ? 'Reading your apps…'
-        : 'No apps connected in this world yet.'
+        : `Nothing connected in ${world(portfolio)} yet. Connect an app and it shows here.`
       : `Worth <b>${formatUsd(data.worthUsd)}</b>${data.todayUsd !== null ? ` · today ${signed(data.todayUsd)}` : ''}`,
     `${data.open} open${data.callsWaiting ? ` · ${data.callsWaiting} ${data.callsWaiting === 1 ? 'call' : 'calls'} waiting` : ''}`,
     data.glassesOn ? '👓 Glasses on: new calls go there first.' : '👓 Glasses off: I’ll ask you here.',
@@ -96,7 +96,10 @@ async function home(userId: string): Promise<Panel> {
   return {
     picture: homeCard(data),
     caption: lines.join('\n'),
-    keyboard: new InlineKeyboard()
+    keyboard: (portfolio.connections.length
+      ? new InlineKeyboard()
+      : new InlineKeyboard().url('➕ Connect an app ↗', `${WEBSITE()}/app?connect=apps`).row()
+    )
       .text(data.callsWaiting ? `📥 Calls · ${data.callsWaiting}` : '📥 Calls', 'p:calls')
       .text('📊 Open now', 'p:open')
       .row()
@@ -370,4 +373,27 @@ export async function sendBanner(chatId: string, caption: string, keyboard: Inli
     reply_markup: keyboard,
   })
   bannerId ??= sent.photo.at(-1)?.file_id ?? null
+}
+
+/** Send any picture with its caption and buttons (the welcome, the how-to). */
+export async function sendPicture(
+  chatId: string,
+  picture: El,
+  caption: string,
+  keyboard?: InlineKeyboard,
+): Promise<boolean> {
+  const api = telegramClient()?.api
+  if (!api) return false
+  await api.sendChatAction(chatId, 'upload_photo').catch(() => {})
+  try {
+    await api.sendPhoto(chatId, new InputFile(await png(picture), 'soba.png'), {
+      caption,
+      parse_mode: 'HTML',
+      reply_markup: keyboard,
+    })
+    return true
+  } catch (error) {
+    console.warn(`[telegram] picture to ${chatId} failed: ${String(error).slice(0, 120)}`)
+    return false
+  }
 }

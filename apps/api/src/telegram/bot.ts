@@ -26,8 +26,18 @@ import { liveFor } from '../live/user-live'
 import type { FundAction } from '../money/fund'
 import { html, send, setBotUsername } from './api'
 import { telegramClient } from './client'
-import { moneyFor, type Panel, type PanelId, panelFor, sendBanner, sendPanel, settingsPanel } from './panels'
+import {
+  moneyFor,
+  type Panel,
+  type PanelId,
+  panelFor,
+  sendBanner,
+  sendPanel,
+  sendPicture,
+  settingsPanel,
+} from './panels'
 import { syncBotProfile } from './profile'
+import { howToCard, welcomeCard } from './render/cards'
 import { png } from './render/draw'
 import { consumeLinkCode, linkForTelegramUser, linkForUser, linkTelegram, updateLink } from './repo'
 import { SHORTCUT_CALLBACK } from './shortcuts'
@@ -64,20 +74,13 @@ const connectKeyboard = () =>
     .url('Sign in', `${WEBSITE()}/signin?next=${encodeURIComponent('/app/settings?tab=telegram')}`)
     .url('Try Sōba', `${WEBSITE()}/try`)
 
-const CONSENT_TEXT = [
-  '<b>Before I read your calls</b>',
-  'Sōba sends the text (or picture) of each call you give me to OpenAI, to turn it into a trade ticket.',
-  'Only the ticket is kept: coin, side, entry, stop, targets. Never your message.',
-  'Calls wait for your review before copying. Shortcuts follow the approval or automatic setting you choose.',
-].join('\n\n')
+/** One question before reading calls: who reads them, and what's kept. /privacy repeats it. */
+const CONSENT_TEXT =
+  '<b>Can I read the calls you send me?</b>\nOpenAI turns each one into a trade ticket. Only the ticket is kept (coin, side, entry, stop, targets), never your message.'
 
-const HOW_TO = [
-  '<b>Three ways to send me calls</b>',
-  '1. Forward a call from any channel to this chat (or paste it, or send a screenshot).',
-  '2. In a group, reply to a call and tag me, @{bot}.',
-  '3. Own a channel? Add me as an admin and every call posted there goes to your glasses.',
-  'Calls appear on your glasses. Copy is available when a connected app can place that trade. I update the message here as it goes: copied, first target, stop.',
-].join('\n')
+/** /help's caption, under the picture of the three ways. */
+const HOW_TO = (bot: string) =>
+  `<b>Send me calls three ways</b>\nForward one here · reply to one in a group and mention @${bot} · add me to your channel as admin.\nEach reaches your glasses; copy it there or here.`
 
 const consentKeyboard = () => new InlineKeyboard().text('Allow', 'consent:yes').text('Not now', 'consent:no')
 
@@ -202,7 +205,12 @@ async function photoOf(b: Bot, msg: Message): Promise<{ data: string; mediaType:
 }
 
 function build(b: Bot): Bot {
-  const howTo = () => HOW_TO.replace('{bot}', b.botInfo?.username ?? 'soba_bot')
+  const help = async (chatId: string, userId: string | null) =>
+    sendPicture(
+      chatId,
+      howToCard(userId ? (await liveFor(userId).readPortfolio()).mode : 'live'),
+      HOW_TO(b.botInfo?.username ?? 'soba1_bot'),
+    )
 
   b.command('start', async (ctx) => {
     if (ctx.chat.type !== 'private' || !ctx.from) return
@@ -222,9 +230,14 @@ function build(b: Bot): Bot {
         username: ctx.from.username ?? null,
         name: fullName(ctx.from),
       })
+      const name = ctx.from.first_name || fullName(ctx.from) || 'there'
+      await sendPicture(
+        String(ctx.chat.id),
+        welcomeCard(fullName(ctx.from) || name, (await liveFor(userId).readPortfolio()).mode),
+        `<b>Welcome, ${html(name)}.</b> This chat is linked to your Sōba.\n\n${CONSENT_TEXT}`,
+        consentKeyboard(),
+      )
       await sendPanel(String(ctx.chat.id), userId)
-      await ctx.reply(`<b>Linked to your Sōba account.</b>\n\n${howTo()}`, { parse_mode: 'HTML' })
-      await ctx.reply(CONSENT_TEXT, { parse_mode: 'HTML', reply_markup: consentKeyboard() })
       return
     }
     const link = await linkForTelegramUser(String(ctx.from.id))
@@ -232,18 +245,24 @@ function build(b: Bot): Bot {
     else
       await sendBanner(
         String(ctx.chat.id),
-        'I bring trading calls to your glasses and tell you how your trades end.\n\nSign in to link this chat, or try Sōba first: practice accounts, nothing to set up.',
+        '<b>Sōba puts your trading on Even G2 glasses.</b>\nLink this chat to get your home, your day and trading calls here. Or try Sōba first: practice accounts, nothing to set up.',
         connectKeyboard(),
       )
   })
 
-  b.command('help', (ctx) => ctx.reply(howTo(), { parse_mode: 'HTML' }))
+  b.command('help', async (ctx) => {
+    const link = ctx.from ? await linkForTelegramUser(String(ctx.from.id)) : null
+    await help(String(ctx.chat.id), link?.userId ?? null)
+  })
 
   // The home panel, and Settings, on request (Telegram asks every bot for /settings).
   for (const [command, panel] of [
     ['home', 'home'],
-    ['settings', 'settings'],
+    ['calls', 'calls'],
+    ['open', 'open'],
     ['today', 'today'],
+    ['money', 'money'],
+    ['settings', 'settings'],
   ] as const)
     b.command(command, async (ctx) => {
       if (ctx.chat.type !== 'private' || !ctx.from) return
@@ -523,7 +542,8 @@ function build(b: Bot): Bot {
     const msg = ctx.message
     if (ctx.chat.type !== 'private' || !ctx.from) return
     if (msg.text?.startsWith('/')) {
-      await ctx.reply(howTo(), { parse_mode: 'HTML' })
+      const link = await linkForTelegramUser(String(ctx.from.id))
+      await help(String(ctx.chat.id), link?.userId ?? null)
       return
     }
     const link = await linkForTelegramUser(String(ctx.from.id))
