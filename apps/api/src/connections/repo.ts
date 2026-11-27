@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Mode, MoneyRowStatus, ShortcutOutcome, VenueId } from '@soba/core'
 import { PROVIDER, VENUE_IDS } from '@soba/core'
-import { and, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, gte, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm'
 import { db } from '../db/client'
 import { activity, connection, vaultSecret } from '../db/schema'
 import { unwatchWalletAddress } from '../nansen/alerts'
@@ -374,7 +374,9 @@ export async function listActivity(
   options: {
     limit?: number
     before?: Date
-    kind?: 'orders' | 'swaps' | 'connections' | 'alerts' | 'shortcuts'
+    kind?: 'orders' | 'bets' | 'swaps' | 'connections' | 'alerts' | 'shortcuts'
+    /** Only rows from this time on (Activity's date filter). */
+    since?: Date
     mode?: Mode
     /** One app's history only (its own page). The user filter still applies. */
     connectionId?: string
@@ -400,9 +402,19 @@ export async function listActivity(
     )
   }
   if (options.before) conditions.push(lt(activity.createdAt, options.before))
-  if (options.kind === 'orders') conditions.push(inArray(activity.kind, [...ORDER_KINDS]))
-  if (options.kind === 'swaps') conditions.push(inArray(activity.kind, ['swap', 'transfer', 'send']))
-  if (options.kind === 'connections') conditions.push(inArray(activity.kind, ['connect', 'disconnect']))
+  if (options.since) conditions.push(gte(activity.createdAt, options.since))
+  // Trades are everything but bets; bets are Polymarket's own (bought, sold, claimed).
+  if (options.kind === 'orders') {
+    conditions.push(inArray(activity.kind, [...ORDER_KINDS]))
+    conditions.push(sql`(${activity.venue} is null or ${activity.venue} <> 'polymarket')`)
+  }
+  if (options.kind === 'bets')
+    conditions.push(sql`(${activity.kind} = 'bet' or ${activity.venue} = 'polymarket')`)
+  if (options.kind === 'swaps')
+    conditions.push(inArray(activity.kind, ['swap', 'transfer', 'send', 'earn', 'fund', 'deposit']))
+  // Settings: apps connected or removed, trading paused or resumed.
+  if (options.kind === 'connections')
+    conditions.push(inArray(activity.kind, ['connect', 'disconnect', 'trading']))
   if (options.kind === 'alerts') conditions.push(inArray(activity.kind, ['alert', 'call']))
   if (options.kind === 'shortcuts') conditions.push(eq(activity.kind, 'shortcut'))
   if (options.after) {

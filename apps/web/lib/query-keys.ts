@@ -6,7 +6,7 @@ import type { BetCategory, BetChartRange, BetView, HistoryRange, Mode, SpotChart
  */
 
 export type Source = 'me'
-export type ActivityKind = 'all' | 'orders' | 'swaps' | 'alerts' | 'connections' | 'shortcuts'
+export type ActivityKind = 'all' | 'orders' | 'bets' | 'swaps' | 'alerts' | 'connections' | 'shortcuts'
 
 export const keys = {
   me: ['me'] as const,

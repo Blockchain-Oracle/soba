@@ -14,8 +14,8 @@ import { Loading, Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { friendlyError } from '@/lib/api'
 import { outcomeChip, statusChip, ticketLine } from '@/lib/calls'
-import { ago } from '@/lib/format'
-import { useCalls, useIgnoreCall, useMuteCaller, useTelegram } from '@/lib/queries'
+import { ago, signedPercent } from '@/lib/format'
+import { useCalls, useFollowChannel, useIgnoreCall, useMuteCaller, useTelegram } from '@/lib/queries'
 import { settingsRoute } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 
@@ -159,7 +159,12 @@ function CallerRow({ caller }: { caller: Caller }) {
             <span className={cn('num text-md font-semibold', rate >= 0.5 ? 'text-up' : 'text-down')}>
               {Math.round(rate * 100)}%
             </span>
-            <span className="text-2xs text-faint">target first</span>
+            <span className="text-2xs text-faint">
+              target first
+              {caller.card?.avgResult !== null && caller.card?.avgResult !== undefined
+                ? ` · avg ${signedPercent(caller.card.avgResult, 1)}`
+                : ''}
+            </span>
           </span>
         ) : caller.card?.open ? (
           <span className="shrink-0 text-xs text-muted-ink">{caller.card.open} playing out</span>
@@ -171,6 +176,7 @@ function CallerRow({ caller }: { caller: Caller }) {
       </button>
       {open && (
         <div className="border-t border-hairline bg-sunken/40">
+          {caller.card?.canFollow && <FollowRow sourceId={caller.card.sourceId} />}
           {caller.card?.canMute && <MuteRow sourceId={caller.card.sourceId} muted={caller.card.muted} />}
           <ul className="pl-5">
             {caller.calls.slice(0, 10).map((call) => (
@@ -180,6 +186,31 @@ function CallerRow({ caller }: { caller: Caller }) {
         </div>
       )}
     </li>
+  )
+}
+
+/** A channel Sōba reads that you only forwarded from: Follow brings its calls to you by themselves. */
+function FollowRow({ sourceId }: { sourceId: string }) {
+  const followChannel = useFollowChannel()
+  return (
+    <div className="flex items-center gap-3 border-b border-hairline px-4 py-3 sm:px-5">
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm text-ink">Follow this caller</span>
+        <span className="block text-xs text-muted-ink">
+          {followChannel.isError
+            ? friendlyError(followChannel.error, 'Couldn’t follow it. Try again')
+            : 'Its calls come to your glasses and Telegram by themselves'}
+        </span>
+      </span>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={followChannel.isPending}
+        onClick={() => followChannel.mutate(sourceId)}
+      >
+        Follow
+      </Button>
+    </div>
   )
 }
 

@@ -65,22 +65,40 @@ const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '
 const NOUN: Record<Filter, string> = {
   all: 'activity',
   orders: 'trades',
-  swaps: 'swaps or moves',
+  bets: 'bets',
+  swaps: 'money moves',
   alerts: 'alerts',
-  connections: 'app changes',
+  connections: 'settings changes',
   shortcuts: 'shortcut runs',
   chain: 'wallet transactions',
 }
 
-const FILTERS: Filter[] = ['all', 'orders', 'swaps', 'chain', 'alerts', 'shortcuts', 'connections']
+const FILTERS: Filter[] = ['all', 'orders', 'bets', 'swaps', 'chain', 'alerts', 'shortcuts', 'connections']
 const FILTER_LABEL: Record<Filter, string> = {
   all: 'Everything',
   orders: 'Trades',
-  swaps: 'Swaps',
+  bets: 'Bets',
+  swaps: 'Money moves',
   chain: 'On-chain',
   alerts: 'Alerts',
   shortcuts: 'Shortcuts',
-  connections: 'App changes',
+  connections: 'Settings',
+}
+
+/** The date filter: how far back, in the address as `?since=7d`. */
+const SINCE = {
+  today: { label: 'Today', days: 0 },
+  '7d': { label: 'Past 7 days', days: 7 },
+  '30d': { label: 'Past 30 days', days: 30 },
+  '90d': { label: 'Past 90 days', days: 90 },
+} as const
+type Since = keyof typeof SINCE
+
+/** The start of a date filter, in ms: midnight today, or that many days back. */
+function sinceStart(since: Since): number {
+  const now = new Date()
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  return SINCE[since].days === 0 ? midnight : now.getTime() - SINCE[since].days * 86_400_000
 }
 
 type Row = { at: number; key: string } & (
@@ -108,8 +126,16 @@ export function ActivityPage() {
   // Filters live in the address (an alert toast opens ?kind=alerts; an app page links ?app=<id>).
   const [filter, setFilter] = useTabParam(FILTERS, 'kind')
   const [app, setApp] = useAppParam()
+  const [since, setSince] = useSinceParam()
+  // Rounded to the minute, so the query key holds still while the page is open.
+  const from = since ? Math.floor(sinceStart(since) / 60_000) * 60_000 : null
   const sobaKind: ActivityKind = filter === 'chain' ? 'all' : filter
-  const activity = useActivity(sobaKind, 30, app ?? undefined)
+  const activity = useActivity(
+    sobaKind,
+    30,
+    app ?? undefined,
+    from ? new Date(from).toISOString() : undefined,
+  )
   const connections = usePortfolio('me').data?.connections ?? []
   const appVenue = connections.find((c) => c.connectionId === app)?.venue
   const chainWanted =
@@ -128,12 +154,18 @@ export function ActivityPage() {
       // While older Sōba pages are still to load, wallet rows stop at the oldest one shown.
       const oldest = filter === 'all' && activity.hasNextPage ? (out.at(-1)?.at ?? 0) : 0
       for (const tx of wallets.data ?? []) {
-        if (tx.at < oldest || recordedBySoba(tx, items) || (app && tx.connectionId !== app)) continue
+        if (
+          tx.at < oldest ||
+          (from && tx.at < from) ||
+          recordedBySoba(tx, items) ||
+          (app && tx.connectionId !== app)
+        )
+          continue
         out.push({ type: 'chain', tx, at: tx.at, key: tx.id })
       }
     }
     return out.sort((a, b) => b.at - a.at)
-  }, [filter, items, wallets.data, chainWanted, activity.hasNextPage, app])
+  }, [filter, items, wallets.data, chainWanted, activity.hasNextPage, app, from])
 
   // Search: a coin, an app, or any word of what happened.
   const [query, setQuery] = useState('')
@@ -167,8 +199,9 @@ export function ActivityPage() {
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-heading text-ink">Activity</h1>
-        <div className="flex w-full items-center gap-2 sm:w-auto">
-          <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md bg-control px-2.5 sm:w-56 sm:flex-none">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
+          {/* On a phone the search takes the row; the date and app menus sit under it. */}
+          <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md bg-control px-2.5 max-sm:basis-full sm:w-56 sm:flex-none">
             <Search className="size-3.5 shrink-0 text-muted-ink" aria-hidden />
             <input
               type="search"
@@ -179,6 +212,7 @@ export function ActivityPage() {
               className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-faint"
             />
           </label>
+          <SinceMenu value={since} onChange={setSince} />
           {connections.length > 1 && (
             <AppMenu
               value={app}
@@ -218,7 +252,11 @@ export function ActivityPage() {
       ) : empty ? (
         <EmptyState
           icon={History}
-          title={`No ${NOUN[filter]}${elsewhere.data ? ` in ${MODE_NAME[mode]}` : ''} yet`}
+          title={
+            since
+              ? `No ${NOUN[filter]} ${since === 'today' ? 'today' : `in the ${SINCE[since].label.toLowerCase()}`}`
+              : `No ${NOUN[filter]}${elsewhere.data ? ` in ${MODE_NAME[mode]}` : ''} yet`
+          }
           body={
             filter === 'chain'
               ? hasWallet
@@ -231,12 +269,13 @@ export function ActivityPage() {
           action={
             elsewhere.data ? (
               <ShowModeButton mode={otherMode(mode)} variant="primary" />
-            ) : filter !== 'all' || app ? (
+            ) : filter !== 'all' || app || since ? (
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={() => {
                   setApp(null)
+                  setSince(null)
                   setFilter('all')
                 }}
               >
@@ -606,6 +645,45 @@ function useAppParam() {
     [params, router, pathname],
   )
   return [app, set] as const
+}
+
+function useSinceParam() {
+  const params = useSearchParams()
+  const router = useRouter()
+  const pathname = usePathname()
+  const raw = params.get('since')
+  const since = raw && raw in SINCE ? (raw as Since) : null
+  const set = useCallback(
+    (next: Since | null) => {
+      const q = new URLSearchParams(params.toString())
+      if (next) q.set('since', next)
+      else q.delete('since')
+      const query = q.toString()
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+    },
+    [params, router, pathname],
+  )
+  return [since, set] as const
+}
+
+/** The date filter: any time, or today and the past 7, 30 or 90 days. */
+function SinceMenu({ value, onChange }: { value: Since | null; onChange: (next: Since | null) => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger className="flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-control px-2.5 text-sm font-medium text-ink transition-colors hover:bg-control-hover">
+        {value ? SINCE[value].label : 'Any time'}
+        <ChevronDown className="size-3.5 text-muted-ink" aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => onChange(null)}>Any time</DropdownMenuItem>
+        {(Object.keys(SINCE) as Since[]).map((s) => (
+          <DropdownMenuItem key={s} onSelect={() => onChange(s)}>
+            {SINCE[s].label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
 }
 
 /** The app filter: every connected app with its logo. */

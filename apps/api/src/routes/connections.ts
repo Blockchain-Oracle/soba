@@ -783,7 +783,8 @@ activityRoutes.get('/', async (c) => {
   const query = z
     .object({
       before: z.iso.datetime().optional(),
-      kind: z.enum(['orders', 'swaps', 'connections', 'alerts', 'shortcuts']).optional(),
+      kind: z.enum(['orders', 'bets', 'swaps', 'connections', 'alerts', 'shortcuts']).optional(),
+      since: z.iso.datetime().optional(),
       mode: ModeSchema.optional(),
       limit: z.coerce.number().int().min(1).max(100).optional(),
       connectionId: z.string().min(1).max(64).optional(),
@@ -794,6 +795,7 @@ activityRoutes.get('/', async (c) => {
   const rows = await listActivity(c.get('userId'), {
     limit: limit + 1,
     before: query.data.before ? new Date(query.data.before) : undefined,
+    since: query.data.since ? new Date(query.data.since) : undefined,
     kind: query.data.kind,
     mode: query.data.mode ?? (await getViewMode(c.get('userId'))),
     connectionId: query.data.connectionId,

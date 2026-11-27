@@ -130,12 +130,12 @@ interface ActivityPage {
 }
 
 /** Activity in the mode being viewed (Live or Practice), a page at a time. */
-export function useActivity(kind: ActivityKind = 'all', limit = 30, connectionId?: string) {
+export function useActivity(kind: ActivityKind = 'all', limit = 30, connectionId?: string, since?: string) {
   const me = useMe()
   const mode = me.data?.viewMode
   return useInfiniteQuery<ActivityPage, Error, InfiniteData<ActivityPage>, readonly unknown[], string | null>(
     {
-      queryKey: [...keys.activity(kind), mode, limit, connectionId ?? null],
+      queryKey: [...keys.activity(kind), mode, limit, connectionId ?? null, since ?? null],
       initialPageParam: null,
       enabled: Boolean(mode),
       queryFn: ({ pageParam }) => {
@@ -143,6 +143,7 @@ export function useActivity(kind: ActivityKind = 'all', limit = 30, connectionId
         if (kind !== 'all') params.set('kind', kind)
         if (mode) params.set('mode', mode)
         if (connectionId) params.set('connectionId', connectionId)
+        if (since) params.set('since', since)
         if (pageParam) params.set('before', pageParam)
         return api<ActivityPage>(`/api/activity?${params}`)
       },
@@ -425,6 +426,15 @@ export function useMuteCaller() {
   return useMutation({
     mutationFn: ({ id, muted }: { id: string; muted: boolean }) =>
       api(`/api/calls/channels/${encodeURIComponent(id)}/mute`, { method: 'POST', json: { muted } }),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.calls }),
+  })
+}
+
+export function useFollowChannel() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) =>
+      api(`/api/calls/channels/${encodeURIComponent(id)}/follow`, { method: 'POST' }),
     onSettled: () => client.invalidateQueries({ queryKey: keys.calls }),
   })
 }

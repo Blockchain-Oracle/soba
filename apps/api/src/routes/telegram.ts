@@ -4,8 +4,10 @@ import { z } from 'zod'
 import { callEvents } from '../calls/events'
 import { parsingAvailable } from '../calls/parse'
 import {
+  follow,
   followedSources,
   getCall,
+  getSource,
   recentCalls,
   scorecards,
   setCallerMuted,
@@ -147,6 +149,16 @@ callRoutes.post('/channels/:id/mute', async (c) => {
   if (!body.success) return c.json({ error: 'Say whether to mute.' }, 400)
   if (!(await setCallerMuted(c.get('userId'), c.req.param('id'), body.data.muted)))
     return c.json({ error: 'You don’t get calls from that channel.' }, 404)
+  callEvents.emit('changed', { userId: c.get('userId') })
+  return c.json({ ok: true })
+})
+
+/** Follow a channel the bot reads: its calls then come to this user's glasses and Telegram. */
+callRoutes.post('/channels/:id/follow', async (c) => {
+  const source = await getSource(c.req.param('id'))
+  if (!source) return c.json({ error: 'That channel isn’t known here.' }, 404)
+  if (!source.botAdmin) return c.json({ error: 'Sōba doesn’t read that channel by itself.' }, 409)
+  await follow(c.get('userId'), source.id)
   callEvents.emit('changed', { userId: c.get('userId') })
   return c.json({ ok: true })
 })

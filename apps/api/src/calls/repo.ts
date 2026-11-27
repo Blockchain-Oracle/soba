@@ -289,6 +289,30 @@ export async function recentCalls(userId: string, limit = 30): Promise<CallDto[]
 }
 
 /** Each caller's record from the calls this user received: first target before stop, or not. */
+/**
+ * How a resolved call ended, entry to its first target or its stop, in its
+ * direction, before leverage (0.024 = +2.4%). The entry is the middle of the
+ * called range, else the price when it was called. Null while it plays out.
+ */
+function callResult(call: {
+  outcome: string
+  side: 'long' | 'short'
+  entryLow: number | null
+  entryHigh: number | null
+  priceAtCall: number | null
+  stop: number | null
+  targets: number[]
+}): number | null {
+  const exit = call.outcome === 'tp1' ? call.targets[0] : call.outcome === 'stop' ? call.stop : undefined
+  const entry =
+    call.entryLow !== null && call.entryHigh !== null
+      ? (call.entryLow + call.entryHigh) / 2
+      : (call.entryLow ?? call.entryHigh ?? call.priceAtCall)
+  if (exit === undefined || exit === null || !entry || !(entry > 0)) return null
+  const move = (exit - entry) / entry
+  return call.side === 'long' ? move : -move
+}
+
 export async function scorecards(userId: string): Promise<ScorecardDto[]> {
   const [rows, follows] = await Promise.all([
     db
@@ -303,6 +327,7 @@ export async function scorecards(userId: string): Promise<ScorecardDto[]> {
   ])
   const followed = new Map(follows.map((f) => [f.sourceId, f.muted]))
   const cards = new Map<string, ScorecardDto>()
+  const results = new Map<string, number[]>()
   for (const { call, source } of rows) {
     const key = call.sourceId ?? `title:${call.sourceTitle}`
     const card = cards.get(key) ?? {
@@ -317,6 +342,9 @@ export async function scorecards(userId: string): Promise<ScorecardDto[]> {
       lastCallAt: 0,
       canMute: call.sourceId !== null && followed.has(call.sourceId),
       muted: call.sourceId !== null && followed.get(call.sourceId) === true,
+      avgResult: null,
+      // Only a channel the bot reads (its admin) can send calls by itself.
+      canFollow: call.sourceId !== null && source?.botAdmin === true && !followed.has(call.sourceId),
     }
     card.calls += 1
     if (call.outcome === 'tp1') card.hits += 1
@@ -324,8 +352,17 @@ export async function scorecards(userId: string): Promise<ScorecardDto[]> {
     if (call.outcome === 'open') card.open += 1
     card.lastCallAt = Math.max(card.lastCallAt, call.receivedAt.getTime())
     cards.set(key, card)
+    const result = callResult(call)
+    if (result !== null) results.set(key, [...(results.get(key) ?? []), result])
   }
   return [...cards.values()]
-    .map((c) => ({ ...c, hitRate: c.hits + c.stops > 0 ? c.hits / (c.hits + c.stops) : null }))
+    .map((c) => {
+      const r = results.get(c.sourceId) ?? []
+      return {
+        ...c,
+        hitRate: c.hits + c.stops > 0 ? c.hits / (c.hits + c.stops) : null,
+        avgResult: r.length ? r.reduce((sum, v) => sum + v, 0) / r.length : null,
+      }
+    })
     .sort((a, b) => b.lastCallAt - a.lastCallAt)
 }

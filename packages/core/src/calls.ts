@@ -66,10 +66,18 @@ export interface ScorecardDto {
   open: number
   /** hits / (hits + stops), or null before anything resolved. */
   hitRate: number | null
+  /**
+   * The average move of its resolved calls, entry to where they ended (the
+   * first target or the stop), in the call's direction, before leverage:
+   * 0.024 is +2.4%. Null before anything resolved with prices to measure.
+   */
+  avgResult: number | null
   lastCallAt: number
   /** A channel that sends you its calls by itself: it can be muted (its calls are still read and scored). */
   canMute: boolean
   muted: boolean
+  /** A channel the bot reads that you don't follow yet: Follow brings its calls to you. */
+  canFollow: boolean
 }
 
 export interface TelegramDto {
