@@ -6,7 +6,7 @@ import type { ActionResult } from '../venues/types'
 import { holdKey, type MoneyBook, type MoneyJob, type MoneyOutcome, settleRow } from './book'
 
 /**
- * Settling an Unknown (`41-money-flow.md`): the app answered nothing in time,
+ * Settling an Unknown: the app answered nothing in time,
  * so Sōba checks the account until the evidence is certain. Strongest first:
  * the app's late answer, the order found by Sōba's id, fills since the send,
  * then a position change that can only be this send (`verdict` in core).

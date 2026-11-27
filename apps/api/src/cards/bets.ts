@@ -17,7 +17,7 @@ import { exactCents, formatShares, formatUsd } from './numbers'
 import { cutLine, questionLines } from './predictions'
 
 /**
- * New bets on any open Polymarket market (plan R4-4): what the read-back says
+ * New bets on any open Polymarket market: what the read-back says
  * on the lens, the website ticket and after a spoken "bet $10 on yes"; and the
  * lens's Bet Yes / Bet No on watched and trending markets.
  */

@@ -4,7 +4,7 @@ import { APP, PAIRING, SETUP_TRY_ACTION } from '@soba/core'
 const CODE_MINUTES = Math.round(PAIRING.codeTtlMs / 60_000)
 
 /**
- * First-run card (`37-try-and-first-run.md` §4): the same two choices as every
+ * First-run card: the same two choices as every
  * surface. Link (yours): the code to confirm on the website. Try (ours): tap,
  * and Sōba lends these glasses its practice accounts, nothing to set up.
  * Store review: the glasses must never be blank, they must say what to do next.

@@ -1,7 +1,7 @@
 import { formatUsd } from './format'
 
 /**
- * Money readiness (`36-money-readiness.md`): is the money where this action
+ * Money readiness: is the money where this action
  * spends from, and if not, where it is and the one fix. The server reads the
  * balances; every surface says these same words. Pure: no clocks, no network.
  *

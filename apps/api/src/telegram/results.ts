@@ -9,7 +9,7 @@ import { png } from './render/draw'
 import { linkForUser } from './repo'
 
 /**
- * A copied call's trade closed (R6-10, `12-telegram-bot.md` §6.4 step 7): its
+ * A copied call's trade closed: its
  * result as a picture, threaded under the call's own message so the story
  * reads top to bottom: the call, the copy, the result. Share opens the
  * website's public card for the same trade (percent and prices, no amounts).

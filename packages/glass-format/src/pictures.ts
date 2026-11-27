@@ -13,12 +13,12 @@ import type { IconDraw } from 'g2-kit/icons'
 import * as icons from 'g2-kit/icons'
 
 /**
- * Lens 2.0 pictures (plan §R5.4): the chart in Detail's band, drawn with
+ * Lens 2.0 pictures: the chart in Detail's band, drawn with
  * g2-kit (MIT) into a 4-bit framebuffer and cut into two 288-wide tiles for
  * the SDK's image containers. Pure, so the glasses (PNG bytes) and the website
  * (green pixels on a canvas) draw exactly the same picture from the same numbers.
  *
- * One style, picked by Abu from three (line, candles, big number): the line,
+ * One style, picked from three (line, candles, big number): the line,
  * with entry, stop, target and liquidation drawn across it. A position shows
  * its last hour, a bet its last day.
  *

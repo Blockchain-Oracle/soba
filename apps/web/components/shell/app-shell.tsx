@@ -107,7 +107,7 @@ export function ShellSkeleton() {
 }
 
 /**
- * The frame every app page sits in (Zentra): sidebar, top bar, the page, a
+ * The frame every app page sits in: sidebar, top bar, the page, a
  * slim footer; on phones a tab bar instead of the sidebar. Ask Sōba and the
  * command menu live here so they open from anywhere.
  */

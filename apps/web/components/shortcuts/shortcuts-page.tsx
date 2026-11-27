@@ -43,7 +43,7 @@ import { ShortcutTile } from './shortcut-tile'
 const AUTOMATE_TABS = ['shortcuts', 'prices', 'callers'] as const
 
 /**
- * Automate (`31-website-pass.md`): things that act or watch for you.
+ * Automate: things that act or watch for you.
  * Shortcuts: when something happens, Sōba proposes the fix on your glasses
  * (or in Telegram when they're off) and runs it only on your yes. Price
  * alerts on coins and bets you watch. Callers: the Telegram calls you send

@@ -1,7 +1,7 @@
 import type { VenueId } from '@soba/core'
 
 /**
- * The landing film (plan R7, Part B; Abu's picks on the pick board): one
+ * The landing film: one
  * table that the page, the fal.ai prompts (scripts/film) and the marketing
  * cut all read. A day through the wearer's eyes, Sōba live on the right lens.
  *

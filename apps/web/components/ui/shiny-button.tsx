@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 
 /**
  * Shiny Button, from 21st.dev (@scrollxui): a 1px gradient border whose light
- * turns to follow the pointer. Zentra's iridescent "Ask AI" pill. Adapted: the
+ * turns to follow the pointer. Iridescent "Ask AI" pill. Adapted: the
  * gradient runs Sōba's orb colours, the face is the surface token, the shape
  * comes from the caller (Ask Sōba is a full-width pill or a square icon).
  */

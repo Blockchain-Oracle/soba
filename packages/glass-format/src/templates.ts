@@ -43,11 +43,11 @@ import type { Measure } from './measure'
 import { drawPicture } from './pictures'
 
 /**
- * Lens 3.0's templates (plan R7; context/product-fidelity/48-lens-3.md): one
+ * Lens 3.0's templates: one
  * frame plan per kind of screen, each within the SDK's page (≤ 8 text boxes,
  * ids 1–8, the hint id 7 taking input; ≤ 4 images, ids 10–13, each ≤ 288×144).
  *
- * Rules every template keeps (Codex review, 27 Nov):
+ * Rules every template keeps:
  * - Images are opaque on the G2, so they never sit under text or an outline.
  * - Nothing that ticks lives in the header (id 1) or the hint (id 7): those
  *   name the screen, and changing them is a new page.

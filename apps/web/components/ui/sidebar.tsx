@@ -14,7 +14,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
  * registry item): provider with ⌘B, collapse to icons with tooltips, a rail
  * to drag-click, and a sheet on phones. Installed as is; adapted only where
  * Sōba differs: our tooltip look, our Sheet and Button, a 72px icon rail
- * with 40px targets (Zentra's), and the unused input, separator and skeleton
+ * with 40px targets, and the unused input, separator and skeleton
  * parts left out.
  */
 const SIDEBAR_COOKIE_NAME = 'sidebar_state'

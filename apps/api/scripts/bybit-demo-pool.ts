@@ -1,5 +1,5 @@
 /**
- * Try's Bybit seats (`37-try-and-first-run.md` §7): one Bybit Demo account per
+ * Try's Bybit seats: one Bybit Demo account per
  * visitor. Bybit gives one demo account per real account, so the seats are your
  * main account's demo plus one demo per subaccount (5 subaccounts allowed,
  * 20 for VIP): up to 6 seats.

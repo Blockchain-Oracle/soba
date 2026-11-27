@@ -233,7 +233,7 @@ export interface MoneyRow {
   totalUsd: number | null
   /** "all on spot", "$9,988 free", or null when ready. */
   short: string | null
-  /** The readiness state (`36-money-readiness.md`): ready, checking, unreadable, elsewhere… */
+  /** The readiness state: ready, checking, unreadable, elsewhere… */
   state: string
 }
 

@@ -186,7 +186,7 @@ export interface PortfolioConnection {
   valueUsd: number | null
   freeUsd: number | null
   /**
-   * Money readiness for its main job (`36-money-readiness.md`): absent while
+   * Money readiness for its main job: absent while
    * ready or while the balance is still being read. `short` is its Home chip
    * ("all on spot"), `copy` the line with `fixCopy` its fix.
    */

@@ -65,7 +65,7 @@ const ExchangeKeySchema = z.object({
   replace: z.boolean().optional(),
 })
 
-/** An exchange's own words for its two account types (`11-connect-exchanges.md` §6.1). */
+/** An exchange's own words for its two account types. */
 const exchangeWorld = (mode: Mode) => (mode === 'test' ? 'Demo Trading' : 'real account')
 
 const HL_FAUCET = 'https://app.hyperliquid-testnet.xyz/drip'
@@ -175,7 +175,7 @@ connections.post('/hyperliquid/prepare', async (c) => {
 
 /**
  * Hyperliquid read-only: the connected wallet's account, with no key and no
- * signature (`34-connect-flows.md`: read-only is done at step ①). Approving
+ * signature. Approving
  * trading later replaces it with the approved login.
  */
 connections.post('/hyperliquid/watch', async (c) => {
@@ -213,8 +213,7 @@ connections.post('/hyperliquid/watch', async (c) => {
 })
 
 /**
- * Hyperliquid for email (Privy) sign-ups (`10-connect-wallets-and-polymarket.md`
- * §5, route A): an API wallet they made and authorised on Hyperliquid's own
+ * Hyperliquid for email (Privy) sign-ups: an API wallet they made and authorised on Hyperliquid's own
  * API page, plus their main address. Sōba keeps the API wallet's key (it
  * trades, it can't withdraw) only once Hyperliquid shows it approved for that
  * address. The main wallet's key is never asked for.
@@ -691,7 +690,7 @@ connections.get('/:id/deposit', async (c) => {
   return 'error' in found ? c.json(found, 422) : c.json(found)
 })
 
-/** Add money on one app (`36-money-readiness.md` §6): where its money is, and the ways to get more there. */
+/** Add money on one app: where its money is, and the ways to get more there. */
 connections.get('/:id/fund', async (c) => {
   const userId = c.get('userId')
   const row = await getConnection(userId, c.req.param('id'))
@@ -753,7 +752,7 @@ const ACTIVITY_PAGE = 30
 const walletReads = rateLimiter(30, 60_000)
 
 /**
- * The user's wallets' on-chain transactions in one mode (plan R4-5), newest
+ * The user's wallets' on-chain transactions in one mode, newest
  * first, for Activity to show beside Sōba's own records. Each wallet's read
  * is cached on the server; a wallet whose source fails is left out.
  */
@@ -807,7 +806,7 @@ activityRoutes.get('/', async (c) => {
   })
 })
 
-/** One row: an Unknown send's result watches it until it settles (`41-money-flow.md`). */
+/** One row: an Unknown send's result watches it until it settles. */
 activityRoutes.get('/:id', async (c) => {
   const id = z.string().uuid().safeParse(c.req.param('id'))
   if (!id.success) return c.json({ error: 'Unknown record.' }, 404)

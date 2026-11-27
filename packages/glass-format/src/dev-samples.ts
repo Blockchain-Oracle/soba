@@ -3,7 +3,7 @@ import type { CardChart, GlassView } from '@soba/core'
 /**
  * DEVELOPMENT ONLY: never shown to a user or sent to the glasses in use.
  *
- * Lens 3.0's sheet (plan R7 S1): one view per template, shaped exactly as the
+ * Lens 3.0's sheet: one view per template, shaped exactly as the
  * screen builders will send them. The numbers are examples for checking the
  * drawing; the product's screens carry live ones.
  */

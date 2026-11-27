@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import type { Card, CardAction } from '@soba/core'
 import { Navigator } from './navigator'
 
-/** The lens by app (R6-6, `20-lens.md`): Home lists apps, one app is Home, New trade, reasons, switching. */
+/** The lens by app: Home lists apps, one app is Home, New trade, reasons, switching. */
 
 const ctx = { now: 0, connected: true }
 const line = (text: string) => ({ text, tone: 'normal' as const })

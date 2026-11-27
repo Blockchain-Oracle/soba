@@ -2,7 +2,7 @@ import { type CardChart, LENS, type Mode, type Position, type PredictionPosition
 import { info } from '../venues/hyperliquid/clients'
 
 /**
- * Charts for the lens's Detail (Lens 2.0 pictures, plan §R5.4), read on the
+ * Charts for the lens's Detail, read on the
  * server and carried on the card as numbers, so the glasses and the website
  * draw the same picture.
  *

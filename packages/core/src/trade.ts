@@ -211,7 +211,7 @@ export const TradeRequestSchema = z.discriminatedUnion('kind', [
     amountUsd: z.number('Pick an amount').positive('Pick an amount').max(1e9, 'That’s too big'),
   }),
   /**
-   * Into or out of an Earn product on the app the coins are in (plan R4-6), in
+   * Into or out of an Earn product on the app the coins are in, in
    * the product's asset; `all` takes out the whole position.
    */
   z.object({

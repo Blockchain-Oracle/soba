@@ -588,7 +588,7 @@ export function usePrepareTrade() {
 }
 
 /**
- * One money send's Activity row, read while it is Unknown (`41-money-flow.md`):
+ * One money send's Activity row, read while it is Unknown:
  * every 2 s, and at once when the live stream says Activity changed (it sits
  * under the `activity` key), until the account settles it.
  */
@@ -672,7 +672,7 @@ export function useBetHistories(tokenIds: string[], range: BetChartRange) {
 }
 
 /**
- * Add money on one app (`36-money-readiness.md` §6): where its money is now and
+ * Add money on one app: where its money is now and
  * the ways to get more there. While a deposit address is on screen it reads
  * again every 15 s, so an arrival shows in place.
  */
@@ -719,7 +719,7 @@ export function useWalletTxs(enabled = true) {
   })
 }
 
-/** What your apps can earn on, and what they're earning now (plan R4-6), in the mode you're viewing. */
+/** What your apps can earn on, and what they're earning now, in the mode you're viewing. */
 export function useEarn() {
   const mode = useMe().data?.viewMode
   return useQuery({

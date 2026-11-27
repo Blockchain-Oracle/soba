@@ -1,5 +1,5 @@
 /**
- * The film's clips (plan R7, Part B): each chosen still animated into a short,
+ * The film's clips: each chosen still animated into a short,
  * steady first-person clip with fal.ai image-to-video.
  *
  *   node --env-file=.env.local scripts/film/clips.mjs dawn=dawn-still-11-0.png,train=... [--n 1] [--seconds 6] [--model fast|full]

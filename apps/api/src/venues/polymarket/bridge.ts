@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { env } from '../../env'
 
 /**
- * Funding a Polymarket wallet (plan R4-4): Polymarket's Bridge gives each
+ * Funding a Polymarket wallet: Polymarket's Bridge gives each
  * wallet its own deposit addresses (one per chain family). Whatever arrives
  * there is bridged and swapped to pUSD on Polygon and credited to the wallet.
  * Nothing moves from Sōba; it only shows where to send.

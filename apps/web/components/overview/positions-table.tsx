@@ -184,7 +184,7 @@ function PnlCell({ row }: { row: Row }) {
   )
 }
 
-/** Zentra's status bar: how far from liquidation (fuller is safer), or a bet's end. */
+/** Status bar: how far from liquidation (fuller is safer), or a bet's end. */
 function RiskCell({ row }: { row: Row }) {
   if (row.kind === 'perp' && row.p.liquidationDistancePct !== null) {
     const d = row.p.liquidationDistancePct
@@ -221,7 +221,7 @@ function RiskCell({ row }: { row: Row }) {
 }
 
 /**
- * Everything held, across apps, in one table (Zentra's transactions table):
+ * Everything held, across apps, in one table:
  * perps, bets and wallet coins, largest first. A row opens its detail, where
  * it can be acted on with the same presets as the glasses.
  */

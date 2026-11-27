@@ -7,7 +7,7 @@ import { chainByKey, explorerTxUrl } from './evm/chains'
 import { toncenter } from './ton/chain'
 
 /**
- * A wallet's on-chain history for Activity (plan R4-5), from sources that
+ * A wallet's on-chain history for Activity, from sources that
  * allow server reads: Nansen for EVM mainnets (Ethereum, Base, Arbitrum,
  * Polygon, BNB: one cached read per wallet, counted against Nansen's daily
  * budget), Blockscout for Sepolia and Base Sepolia (keyless), toncenter for

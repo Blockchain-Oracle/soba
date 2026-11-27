@@ -5,8 +5,7 @@ import type { ActionResult } from '../types'
 import type { CexVenue } from './exchange'
 
 /**
- * Getting money to where an exchange account trades (`36-money-readiness.md`
- * §4): its own practice top-up (Demo Trading only) and the move from Funding
+ * Getting money to where an exchange account trades: its own practice top-up (Demo Trading only) and the move from Funding
  * to trading (Real). Both stay inside the user's own account.
  */
 

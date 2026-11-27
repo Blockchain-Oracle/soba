@@ -42,7 +42,7 @@ export interface AccountSnapshot {
   ordersAt?: number
   ordersValidUntil?: number
   /**
-   * Where the app's cash sits, for money readiness (`36-money-readiness.md`):
+   * Where the app's cash sits, for money readiness:
    * the wallet trades spend from, the app's other wallets holding cash a move
    * would bring, and whether Sōba can make that move. Absent: only `freeUsd`.
    */
@@ -279,7 +279,7 @@ export interface VenueWatch {
   mark?: (symbol: string) => number | null
   /** The sandbox's "what if the price moves?": `offset` as a share of the live price (0.05 = 5% higher). */
   nudge?: (symbol: string, offset: number) => void
-  /** Earn products on this app and what it holds in them (plan R4-6); the snapshot gives balances. */
+  /** Earn products on this app and what it holds in them; the snapshot gives balances. */
   earn?: (snapshot: AccountSnapshot | undefined) => Promise<EarnProduct[]>
   /** Sōba-signed Earn moves: HLP through the agent, exchange savings through the key. */
   earnMove?: (order: EarnOrder) => Promise<ActionResult>

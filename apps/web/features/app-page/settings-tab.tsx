@@ -53,7 +53,7 @@ function who(dto: ConnectionDto): string {
 }
 
 /**
- * One app's settings (`34-connect-flows.md`, "Afterwards"): what it's
+ * One app's settings: what it's
  * connected as and what Sōba can do there, the switch to pause trading, the
  * app's own next step (change key, approve again, trading for Polymarket,
  * contacts for wallets), and disconnect, which deletes Sōba's key at once.

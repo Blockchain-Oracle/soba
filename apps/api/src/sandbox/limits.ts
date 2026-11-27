@@ -3,7 +3,7 @@ import { db } from '../db/client'
 import { user } from '../db/schema'
 import { rateLimiter } from '../net/client-ip'
 
-/** The sandbox's limits (plan R5-6). Kept apart from the engine so auth can check them. */
+/** The sandbox's limits. Kept apart from the engine so auth can check them. */
 export const SANDBOX = {
   /** How long a guest lives before it's deleted (with everything it made). */
   guestTtlMs: 60 * 60_000,

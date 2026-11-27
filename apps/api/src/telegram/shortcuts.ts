@@ -3,8 +3,7 @@ import { edit, html, type MessageRef, send } from './api'
 import { linkForUser } from './repo'
 
 /**
- * A shortcut's proposal in Telegram, for when the glasses are off (Abu,
- * 2026-11-25: Telegram may confirm). [Do it] runs the same ticket the lens
+ * A shortcut's proposal in Telegram, for when the glasses are off (Telegram may confirm). [Do it] runs the same ticket the lens
  * would, with the same checks at confirm (the position read again, the cap,
  * the pause); [Skip] drops it. It expires like on the lens, and the message
  * is edited to say how it ended, wherever it was answered.

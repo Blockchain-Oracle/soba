@@ -48,7 +48,7 @@ const ICON: Record<FundRoute['kind'], ReactNode> = {
 }
 
 /**
- * Add money on one app (`36-money-readiness.md` §6), one task in one window:
+ * Add money on one app, one task in one window:
  * where the money is now, the ways to get more there in this world (a move
  * inside the app, its practice top-up, a deposit address, or its own page),
  * then that route: a review that sends through the money flow, or an address

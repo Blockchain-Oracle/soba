@@ -70,7 +70,7 @@ const ALLOWED_UPDATES = [
 
 const WEBSITE = () => env.WEB_ORIGIN.replace(/\/$/, '')
 /**
- * Someone new (`37-try-and-first-run.md`): the same two choices as every
+ * Someone new: the same two choices as every
  * surface. Sign in (then this chat links from the website's Telegram page),
  * or Try: Sōba's practice accounts lent to you on the website, no sign-up.
  */

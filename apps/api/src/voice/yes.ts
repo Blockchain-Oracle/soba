@@ -1,5 +1,5 @@
 /**
- * A spoken "yes" to the read-back on the lens (plan R5-7): the whole
+ * A spoken "yes" to the read-back on the lens: the whole
  * utterance is one short affirmation. Anything longer ("yes, close half my
  * SOL") is a new command and goes to the reader as usual. The lens, never the
  * server, then sends after a 5-second cancellable bar.

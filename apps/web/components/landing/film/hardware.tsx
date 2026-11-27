@@ -23,7 +23,7 @@ const PARTS = [
 ]
 
 /**
- * The hardware (Abu's pick l11): the pair itself, a numbered dot on each part
+ * The hardware: the pair itself, a numbered dot on each part
  * Sōba uses, and what each one does under it. Built for Even Realities G2.
  */
 export function Hardware() {

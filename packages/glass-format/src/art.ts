@@ -15,7 +15,7 @@ import * as icons from 'g2-kit/icons'
 import { LOGO_BITS } from './logos'
 
 /**
- * Lens 3.0's pictures (plan R7, the pieces Abu picked): dot-matrix numbers,
+ * Lens 3.0's pictures: dot-matrix numbers,
  * bold titles, rings, bars, pills, outlined icons and app marks, drawn on the
  * g2-kit 4-bit framebuffer. Pure, so the glasses (PNG tiles) and the website
  * (green pixels) draw the same picture. Every piece fits one image container

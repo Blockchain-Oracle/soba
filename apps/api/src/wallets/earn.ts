@@ -14,7 +14,7 @@ import { waitForTonTx } from './ton/chain'
 import { tonSendMessages } from './ton/connect'
 
 /**
- * Earning from a wallet (plan R4-6): Tonstakers (tsTON) from a TON wallet over
+ * Earning from a wallet: Tonstakers (tsTON) from a TON wallet over
  * TON Connect; Aave (USDC on Base, test USDC on Base Sepolia) and Lido (ETH on
  * Ethereum) from an EVM wallet over WalletConnect. Each move is a transaction
  * the person approves in their wallet; Sōba builds it, shows the read-back,

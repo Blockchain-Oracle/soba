@@ -2,7 +2,7 @@ import type { ActivityDto } from '@/lib/api'
 import type { ShortcutsDto } from '@/lib/queries'
 
 /**
- * The sandbox's four guided stories (plan R5-6 S4). Each step ticks from
+ * The sandbox's four guided stories. Each step ticks from
  * something real: the "what if" handle the visitor moved, a row in Activity
  * (the same feed the app and the lens read), or a shortcut they made. The page
  * never guesses that a step happened.

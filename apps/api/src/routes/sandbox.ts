@@ -8,7 +8,7 @@ import { isGuest, SANDBOX } from '../sandbox/limits'
 import { PAPER } from '../venues/paper/state'
 
 /**
- * /sandbox (plan R5-6): a guest's paper account and the "what if the price
+ * /sandbox: a guest's paper account and the "what if the price
  * moves?" handle. Guests only: a signed-in member never gets a paper account.
  */
 export const sandbox = new Hono<{ Variables: { userId: string; startedAt: number } }>()

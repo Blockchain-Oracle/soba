@@ -223,7 +223,7 @@ function YourBets({ event }: { event: BetEvent }) {
 }
 
 /**
- * One Polymarket event (plan R4-4): its picture and question, the chance over
+ * One Polymarket event: its picture and question, the chance over
  * time, every outcome with Yes / No, the bet ticket beside them, your bets
  * here (claim the won ones, cancel the waiting ones), and how it resolves.
  * Odds refresh every 10 seconds while the page is open.

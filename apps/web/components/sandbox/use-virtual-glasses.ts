@@ -16,7 +16,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { API_ORIGIN } from '@/lib/config'
 
 /**
- * The sandbox's glasses (plan R5-6 S2): the real `/ws/glasses` socket, signed
+ * The sandbox's glasses: the real `/ws/glasses` socket, signed
  * in by the guest's cookie (`hello { web: true }`), and the same glass-format
  * Navigator the G2 plugin runs, handling every server message the way
  * `apps/glasses/src/main.ts` does. Only the hardware differs: gestures come

@@ -47,13 +47,13 @@ startTrySweeper()
 warmMarkets()
 startHistorySampler()
 startAgentChecks()
-// Sandbox guests last an hour (plan R5-6).
+// Sandbox guests last an hour.
 startGuestSweeper()
 void startWalletJobs().catch((error) => console.warn(`[wallets] ${String(error).slice(0, 120)}`))
 void startTelegramBot().catch((error) => console.warn(`[telegram] ${String(error).slice(0, 160)}`))
 startCallTracker()
 startTelegramSummaries()
-// Armed shortcuts keep their user's engine running with nothing open (plan §R5.5).
+// Armed shortcuts keep their user's engine running with nothing open.
 startShortcutWatcher()
 void syncWalletAlerts().catch((error) => console.warn(`[nansen] ${String(error).slice(0, 120)}`))
 // Sends a restart cut off mid-flight are checked against their accounts, then settled (R6-5).

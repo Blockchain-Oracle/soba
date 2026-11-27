@@ -3,7 +3,7 @@ import type { AlertSettings } from './alerts'
 import type { LensIcon } from './card'
 
 /**
- * Shortcuts (plan §R5.5): When ⟨condition⟩ → Do ⟨action⟩. The server watches
+ * Shortcuts: When ⟨condition⟩ → Do ⟨action⟩. The server watches
  * them with nothing open, proposes the exact trade on the glasses (or in
  * Telegram when the glasses are off), and runs it only when the wearer says so.
  * The website, the phone page and voice all build rules from this one model,

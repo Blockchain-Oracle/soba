@@ -12,7 +12,7 @@ import {
 import { z } from 'zod'
 
 /**
- * Polymarket discovery for everyone (plan R4-4): trending, ending soon, new,
+ * Polymarket discovery for everyone: trending, ending soon, new,
  * by category, search, one event, and an outcome's price history. Public
  * reads (Gamma for events and markets, the CLOB for history), cached briefly
  * so every visitor shares one read.

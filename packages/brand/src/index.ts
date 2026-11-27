@@ -8,7 +8,7 @@ import { encode } from 'uqr'
 
 export const BRAND = {
   name: 'Sōba',
-  /** The action: pale mint, from the lit text in Abu's render (plan §R5.6). */
+  /** The action: pale mint, from the lit text in the glasses render. */
   accent: '#e3f1e9',
   /** The page and the render's fog, for anything drawn on white (QR eyes). */
   page: '#1c2523',

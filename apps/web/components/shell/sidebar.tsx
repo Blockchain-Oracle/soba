@@ -41,7 +41,7 @@ function useCloseOnPhone() {
 }
 
 /**
- * One destination (shadcn SidebarMenuButton): Zentra's solid violet pill with
+ * One destination (shadcn SidebarMenuButton): Solid violet pill with
  * a white dot when active; an icon with a tooltip when the rail is collapsed.
  */
 function NavLink({ item }: { item: NavItem }) {
@@ -82,7 +82,7 @@ function NavLink({ item }: { item: NavItem }) {
 
 /**
  * Ask Sōba: first in the sidebar, the one control with the iridescent border
- * (Zentra's "Ask AI"). Shiny Button + Siri Orb from 21st.dev; ⌘J from anywhere.
+ *. Shiny Button + Siri Orb from 21st.dev; ⌘J from anywhere.
  */
 function AskSobaButton() {
   const { openAsk } = useShell()

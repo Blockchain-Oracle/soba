@@ -4,7 +4,7 @@ import type { PortfolioConnection } from './portfolio'
 import { VENUES, type VenueId } from './venues'
 
 /**
- * Everything held, merged by asset across apps (plan R4-5, Portfolio): one
+ * Everything held, merged by asset across apps: one
  * USDC row is Hyperliquid's margin plus Binance's and a wallet's USDC. Each
  * app's own total splits into parts (its coins, its bets, and its futures
  * account, which is whatever the coins and bets don't cover), so the merged
@@ -85,7 +85,7 @@ function marginCoin(venue: VenueId): string {
 }
 
 /**
- * `earn`: Earn products (plan R4-6). What sits in them (staked HYPE, HLP,
+ * `earn`: Earn products. What sits in them (staked HYPE, HLP,
  * tsTON, aTokens, savings) is in no app's own total, so it joins as its own
  * type on top: an app's slice then includes what it earns on.
  */

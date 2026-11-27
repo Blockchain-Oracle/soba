@@ -1,11 +1,11 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* One theme (Abu, 2026-11-25): <html data-theme="dark"> is fixed, so `dark:` utilities always apply. */
+/* One theme: <html data-theme="dark"> is fixed, so `dark:` utilities always apply. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /*
- * Sōba design tokens: one theme, sampled from Abu's render of the glasses
+ * Sōba design tokens: one theme, sampled from the glasses render of the glasses
  * (context/glass-refs/story/render-ref.png, plan §R5.6). The render runs from
  * black at the top (#030504) through #0e1716 and #1b2422 into a pale, smoky
  * grey-green floor (#2b3a37 → #374341); its average is #1f2826 and the lens
@@ -15,7 +15,7 @@
  *   the active item; up/down are money changes only; the lens keeps the G2's
  *   own phosphor green (it is a display, not the brand).
  * Rejected: violet, saturated emerald, near-black pages, a light theme
- *   (dropped everywhere, Abu 2026-11-25).
+ *
  */
 
 @theme inline {
@@ -130,7 +130,7 @@
   --radius-stage: 32px;
   --radius-pill: 9999px;
 
-  /* Shadow: soft, low and wide, with a hairline ring (Zentra's cards) */
+  /* Shadow: soft, low and wide, with a hairline ring */
   --shadow-xs: var(--soba-shadow-xs);
   --shadow-sm: var(--soba-shadow-sm);
   --shadow-md: var(--soba-shadow-md);
@@ -323,7 +323,7 @@ body {
   }
 }
 
-/* The primary action's fill: the accent as a soft top-lit gradient (Zentra's buttons). */
+/* The primary action's fill: the accent as a soft top-lit gradient. */
 @utility accent-fill {
   background: var(--soba-accent-fill);
   color: var(--soba-on-accent);
@@ -604,7 +604,7 @@ html {
   }
 }
 
-/* The Finish setup card: a soft wash of the glow's colours (Zentra's setup card). */
+/* The Finish setup card: a soft wash of the glow's colours. */
 @utility setup-wash {
   background:
     radial-gradient(120% 90% at 100% 0%, var(--soba-wash-1), transparent 60%),

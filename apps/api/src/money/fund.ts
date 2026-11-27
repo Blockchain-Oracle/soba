@@ -2,7 +2,7 @@ import { type CardAction, formatUsd, GLYPH } from '@soba/core'
 
 /**
  * Getting money to where an app trades, as actions a surface can review and
- * send (`36-money-readiness.md` §6): the app's own practice top-up (Bybit and
+ * send: the app's own practice top-up (Bybit and
  * OKX Demo Trading) and a move from Funding to trading (Bybit, OKX Real). A
  * deposit is the user's own send; Sōba only shows its address and watches.
  */

@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils'
 import { DO_ICON, repeatWords, WHEN_ICON } from './words'
 
 /**
- * One shortcut as one row (`50-look.md`: Monday's automation list): the When
+ * One shortcut as one row: the When
  * and Do tiles as a small chain (the coin's logo when the rule names one), the
  * name and the rule in one sentence, then Test on the glasses, the switch,
  * and a menu to edit or delete.

@@ -10,7 +10,7 @@ import { env } from '../env'
 import { readSecret, storeSecret } from '../vault'
 
 /**
- * Try (`37-try-and-first-run.md`, Abu 27 Nov): the practice logins Sōba lends
+ * Try: the practice logins Sōba lends
  * a visitor, so they can use every feature with nothing of their own. They
  * belong to system users nobody can sign in as:
  * - `soba-house` holds the shared ones (Binance Demo: one account for all);

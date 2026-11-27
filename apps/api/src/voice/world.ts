@@ -143,7 +143,7 @@ export function buildWorld(input: {
   /** What each app is earning now (staking, vaults, lending, savings), from the last read. */
   earn?: EarnProduct[]
   /**
-   * Each app's money, as ready words (`36-money-readiness.md`): where it is
+   * Each app's money, as ready words: where it is
    * when it isn't where the app trades ("all on spot"), and what Add money
    * would do there first ("Get practice money").
    */

@@ -3,7 +3,7 @@ import type { EarnOrder } from '../venues/types'
 import { formatQty, formatUsd } from './numbers'
 
 /**
- * Earn in words (plan R4-6): the read-back of a deposit or withdrawal, and
+ * Earn in words: the read-back of a deposit or withdrawal, and
  * the lens's "Earning" card. Rates are yearly; the terms say how money gets out.
  */
 

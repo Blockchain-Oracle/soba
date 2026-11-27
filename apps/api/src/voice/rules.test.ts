@@ -4,7 +4,7 @@ import { DEFAULT_GLASSES_SETTINGS, type Portfolio, type Shortcut } from '@soba/c
 import type { Intent, RuleIntent } from './intent'
 import { buildWorld, resolveIntent } from './world'
 
-/** Shortcuts by voice (plan §R5.5): what the model reads becomes a checked rule, or a plain no. */
+/** Shortcuts by voice: what the model reads becomes a checked rule, or a plain no. */
 
 const portfolio: Portfolio = {
   mode: 'test',

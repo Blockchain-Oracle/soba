@@ -1,5 +1,5 @@
 /**
- * Lens 3.0's frame plans (plan R7): what goes on the G2's page, for the
+ * Lens 3.0's frame plans: what goes on the G2's page, for the
  * glasses (SDK containers) and the website (a canvas) alike.
  */
 export {

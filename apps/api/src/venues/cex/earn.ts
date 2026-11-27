@@ -7,7 +7,7 @@ import type { ActionResult, EarnOrder } from '../types'
 import { type CexCredentials, type CexVenue, type OkxRegion, userClient } from './exchange'
 
 /**
- * Flexible savings on exchanges (plan R4-6), with the key the person already
+ * Flexible savings on exchanges, with the key the person already
  * gave Sōba: Binance Simple Earn flexible (the trading permission covers it)
  * and Bybit Flexible Saving (its key needs Bybit's "Earn" permission). Money
  * moves only between the person's own spot and savings on that exchange.

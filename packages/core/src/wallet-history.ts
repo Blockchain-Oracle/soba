@@ -2,7 +2,7 @@ import type { Mode } from './card'
 import type { VenueId } from './venues'
 
 /**
- * A wallet's on-chain transactions (plan R4-5), whoever made them: Sōba's own
+ * A wallet's on-chain transactions, whoever made them: Sōba's own
  * sends and swaps and everything done in the wallet app itself. Shown in
  * Activity beside Sōba's trades, each with its explorer link.
  */

@@ -15,8 +15,7 @@ import { perpsName, type SwapVenue } from './coins'
 const SIZES = PRESET_CHOICES.swapUsd.map((n) => ({ value: String(n), label: `$${n}` }))
 
 /**
- * The same swap on the glasses (the rail's glasses card, like Zentra's QR
- * card): this login's account card as the lens lists its swap and move
+ * The same swap on the glasses: this login's account card as the lens lists its swap and move
  * actions, drawn by the lens's own formatter and offered by the same rules
  * (only what can work with the money where it is now). A click moves the
  * pointer like a swipe; the one-tap amount is the glasses' swap preset.

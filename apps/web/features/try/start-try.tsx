@@ -58,7 +58,7 @@ function lentView(status: TryStatus): GlassView {
 }
 
 /**
- * Try (`37-try-and-first-run.md`): a visitor with nothing set up becomes a
+ * Try: a visitor with nothing set up becomes a
  * guest, gets Sōba's practice accounts lent to them, and lands in the real
  * app. A signed-in member goes to their own Home: their accounts have Practice.
  */

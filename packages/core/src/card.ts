@@ -63,7 +63,7 @@ const CardActionBaseSchema = z.object({
    */
   terms: z.string().max(2000).optional(),
   /**
-   * Lens 3.0's read-back (plan R7, Codex review): what changes, as before → after
+   * Lens 3.0's read-back: what changes, as before → after
    * from the same frozen numbers as the terms (never a guess), and the price it
    * would fill near, shown faint under the terms. The confirm lines stay the terms.
    */
@@ -120,7 +120,7 @@ export const CardKindSchema = knownCardKind.or(z.string().transform(() => 'notic
 export type CardKind = z.infer<typeof CardKindSchema>
 
 /**
- * How a card reads as one row of the lens's Home table (Lens 2.0, plan §R5.3):
+ * How a card reads as one row of the lens's Home table:
  * "ETH S25x  ▲676%  liq 16%". Only cards that belong on Home have one
  * (positions, bets); the server ranks them so the riskiest come first.
  */
@@ -134,7 +134,7 @@ export const CardRowSchema = z.object({
   /** Lower comes first on Home. */
   rank: z.number(),
   /**
-   * Lens 3.0's gauge for this row (plan R7): a position's distance from
+   * Lens 3.0's gauge for this row: a position's distance from
    * liquidation (and whether a stop protects it), a bet's price and its move
    * since entry. Lists draw a bar or a meter from it; the words stay the twin.
    */
@@ -154,7 +154,7 @@ export type CardRow = z.infer<typeof CardRowSchema>
 export type CardGauge = NonNullable<CardRow['gauge']>
 
 /**
- * What a card's chart is drawn from (Lens 2.0 pictures, plan §R5.4): a
+ * What a card's chart is drawn from: a
  * position's last hour, a bet's last day. The glasses and the website draw the
  * same pixels from it, so it carries numbers, never an image.
  */

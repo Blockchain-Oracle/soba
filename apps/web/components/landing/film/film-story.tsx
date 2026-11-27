@@ -45,7 +45,7 @@ function chapterStart(track: HTMLElement, i: number): number {
 const film = (id: string, phone: boolean, ext: 'mp4' | 'avif') => `/film/${id}${phone ? '-720' : ''}.${ext}`
 
 /**
- * The day, through the lens (plan R7, Part B; Abu's picks l1, l2, l4): a
+ * The day, through the lens: a
  * sticky stage on native scroll, one snap per chapter, so one flick of the
  * wheel moves the day on. Nothing waits for the wheel: the glasses go on by
  * themselves as the film arrives, the chapter's clip plays and loops, the

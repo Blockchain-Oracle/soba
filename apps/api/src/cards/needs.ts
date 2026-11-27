@@ -2,7 +2,7 @@ import { type Card, type CardEntry, GLYPH, type Mode } from '@soba/core'
 import { formatUsd } from '@soba/glass-format'
 
 /**
- * "Needs you" (`20-lens.md`): one row on Home, only when something is
+ * "Needs you": one row on Home, only when something is
  * urgent, opening a short list where every row goes straight to its fix.
  * Across apps, each row names its app. In order of harm:
  *

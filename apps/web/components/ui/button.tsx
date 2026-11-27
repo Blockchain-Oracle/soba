@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, Ref } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
- * Every button in Sōba (Zentra: compact rounded rectangles, one strong action).
+ * Every button in Sōba.
  * - primary: the one main action on a screen: the accent, lit from above.
  * - secondary: a white, outlined alternative beside the primary.
  * - soft: a tinted repeat of an action, quieter than the primary.

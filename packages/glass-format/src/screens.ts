@@ -12,7 +12,7 @@ import { cardView, compactUsd, type FitFn, formatAge, lensSafe, modeLabel, type 
 import { sparkText } from './pictures'
 
 /**
- * The screens that organise the lens (final spec, context/qa/lens-ux-review).
+ * The screens that organise the lens.
  * Each answers one question; its last line names what Tap does and how to get
  * back, in both tip modes:
  *
@@ -56,7 +56,7 @@ export function secondsLeft(expiresAt: number, now: number): number {
 // ── Home ────────────────────────────────────────────────────────────────────
 
 /**
- * What Home lists, in order (`20-lens.md`, "The shape"): paused alerts (to
+ * What Home lists, in order: paused alerts (to
  * resume), Needs you (only when something is urgent), each connected app,
  * then Watchlist, Activity and More. With one app, Home is that app's home:
  * its own rows sit here directly.

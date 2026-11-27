@@ -49,7 +49,7 @@ describe('alert icon', () => {
   })
 })
 
-/** Lens 2.0 pictures (plan §R5.4): the numbers behind the chart, and the tiles it becomes. */
+/** Lens 2.0 pictures: the numbers behind the chart, and the tiles it becomes. */
 
 describe('chart numbers', () => {
   it('estimates the time to liquidation only when the price clearly heads there', () => {

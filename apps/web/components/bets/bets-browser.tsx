@@ -28,7 +28,7 @@ function WonBets() {
 }
 
 /**
- * Polymarket's open events for everyone (plan R4-4): Trending, Ending soon or
+ * Polymarket's open events for everyone: Trending, Ending soon or
  * New, narrowed by a category or a search. Each card buys Yes or No straight
  * from the event's page; won bets wait at the top to be claimed.
  */

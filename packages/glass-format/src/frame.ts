@@ -5,7 +5,7 @@ import type { Measure } from './measure'
 import { imageSlots, imagesKey, lensImages } from './pictures'
 
 /**
- * Lens 3.0's frame plan (plan R7, Part A): exactly what goes on the 576×288
+ * Lens 3.0's frame plan: exactly what goes on the 576×288
  * display, as the SDK's containers. Text boxes (at most 8, one capturing
  * input, some outlined) and images (at most 4, each at most 288×144, drawn
  * lazily on the g2-kit framebuffer).

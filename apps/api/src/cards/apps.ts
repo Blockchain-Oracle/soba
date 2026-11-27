@@ -14,7 +14,7 @@ import {
 import { compactUsd, formatUsd } from '@soba/glass-format'
 
 /**
- * One connected app's home on the lens (`20-lens.md`, "App home"): what the
+ * One connected app's home on the lens: what the
  * app holds and the way to act there, top to bottom.
  *
  *   1. why it can't act (and where to fix it), or New trade / New bet / Send;
@@ -66,7 +66,7 @@ export interface AppHomeInput {
   /** Its spot swaps and moves (Hyperliquid spot ⇄ perps), when it has any. */
   swap?: string
   /**
-   * Its main job can't be paid for now (`36-money-readiness.md`): the line
+   * Its main job can't be paid for now: the line
    * ("$10,000 is on Binance spot, not futures"), a few words for its Home row
    * ("all on spot"), and where Tap goes (the move, the steps at the app, or
    * Add money). First, before New trade.

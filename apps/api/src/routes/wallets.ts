@@ -132,7 +132,7 @@ walletConnections.post('/gram/start', async (c) => {
       const message = String(error instanceof Error ? error.message : error)
       const kind = error instanceof Error ? error.name : ''
       if (isTonManifestError(error)) console.error('[gram] a wallet could not read the TON Connect manifest')
-      // The words for each failure (`10-connect-wallets-and-polymarket.md` §2c).
+      // The words for each failure.
       void fail(
         userId,
         row.id,

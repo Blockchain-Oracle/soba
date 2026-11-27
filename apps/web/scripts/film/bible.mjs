@@ -1,5 +1,5 @@
 /**
- * The film's prompt bible (plan R7, Part B): every still and clip is asked for
+ * The film's prompt bible: every still and clip is asked for
  * in the same words, from the landing's own chapter table
  * (components/landing/film/chapters.ts). Nothing is invented per run.
  */
@@ -23,7 +23,7 @@ function researchRoot() {
 }
 export const OUT = researchRoot()
 
-/** One look for the whole day: through the wearer's own eyes, graded to Abu's glasses render. */
+/** One look for the whole day: through the wearer's own eyes, graded to the glasses render. */
 const STYLE = [
   'Photorealistic first-person point-of-view photograph at eye level, looking straight ahead through your own eyes.',
   'The upper middle of the frame is calm, open and uncluttered.',

@@ -29,7 +29,7 @@ function Tab({ item }: { item: NavItem }) {
 }
 
 /**
- * Phones (`31-website-pass.md`): Home · Markets · Ask · Activity · Apps. Ask
+ * Phones: Home · Markets · Ask · Activity · Apps. Ask
  * Sōba is the orb in the middle (the same brain as the glasses); Apps opens the
  * sidebar as a sheet: your apps, Connect, Automate and Settings.
  */

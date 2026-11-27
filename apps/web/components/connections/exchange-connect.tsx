@@ -51,9 +51,9 @@ const STEPS = [
   { id: 'check', label: 'Check' },
   { id: 'done', label: 'Done' },
 ] as const
-/** What the server checks, drawn while it does (`34-connect-flows.md`, exchanges ③). */
+/** What the server checks, drawn while it does. */
 const CHECKS = ['Key works', 'Real or Demo Trading', 'Can trade', 'Can’t withdraw']
-/** An exchange's own words for its two account types (`11-connect-exchanges.md` §6.1). */
+/** An exchange's own words for its two account types. */
 const ACCOUNT: Record<Mode, string> = { live: 'Real account', test: 'Demo Trading' }
 
 /**

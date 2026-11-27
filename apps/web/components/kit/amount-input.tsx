@@ -76,7 +76,7 @@ export function AmountField({
   )
 }
 
-/** What's wrong with an amount, in one line, or null. Checked as you type (`41-money-flow.md` §2). */
+/** What's wrong with an amount, in one line, or null. Checked as you type. */
 export function amountProblem(
   usd: number,
   {

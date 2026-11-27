@@ -117,7 +117,7 @@ function recordedBySoba(tx: WalletTx, items: ActivityDto[]): boolean {
 }
 
 /**
- * Activity (plan R4-5): one list of everything, newest first: Sōba's trades
+ * Activity: one list of everything, newest first: Sōba's trades
  * from the glasses and website with each app's receipt, fills from anywhere,
  * alerts and shortcut runs, app changes, and your wallets' own on-chain
  * transactions with their explorer links.

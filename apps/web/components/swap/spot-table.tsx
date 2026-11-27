@@ -19,7 +19,7 @@ import { iconOf, nameOf, perpsName, qty, type SwapDirection, type SwapVenue } fr
 type View = 'balances' | 'history'
 
 /**
- * Under the chart (Cryven's table): what this login holds on spot, with a
+ * Under the chart: what this login holds on spot, with a
  * Swap on every row that loads it into the card, and its recent swaps and
  * moves. Where the money sits (spot or perps) is the first thing it says.
  */

@@ -1,5 +1,5 @@
 /**
- * The film's stills (plan R7, Part B), from the prompt bible, with fal.ai.
+ * The film's stills, from the prompt bible, with fal.ai.
  *
  *   node --env-file=.env.local scripts/film/stills.mjs [chapters] [--n 2] [--seed 11]
  *

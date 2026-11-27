@@ -37,7 +37,7 @@ import { useWalletSignIn } from '@/lib/use-wallet-sign-in'
 import { shortAddress } from '@/lib/venues'
 
 /**
- * A visitor trying Sōba (`37-try-and-first-run.md`): what this tab needs, and
+ * A visitor trying Sōba: what this tab needs, and
  * the one way to it, instead of controls a borrowed account can't use.
  */
 function NeedsAccount({ title, body }: { title: string; body: string }) {
@@ -67,7 +67,7 @@ const TAB_LABEL: Record<SettingsTab, string> = {
 }
 
 /**
- * Settings (§R8, J7; `31-website-pass.md`): Account (how you sign in, where,
+ * Settings: Account (how you sign in, where,
  * leaving) · Glasses · Telegram · Trading (your limit and what one tap does).
  */
 export function SettingsPage() {
@@ -390,7 +390,7 @@ const LIMITS: Choice[] = TRADE.maxOrderChoices.map((n) => ({
 }))
 
 /**
- * The most one order may put at risk (plan R4-7). The server checks every
+ * The most one order may put at risk. The server checks every
  * ticket against it, from the website, the glasses, voice and shortcuts, and
  * an order over it says to come here.
  */

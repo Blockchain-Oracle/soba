@@ -1,5 +1,5 @@
 /**
- * Turns the chosen clips into the landing film's files (plan R7, Part B):
+ * Turns the chosen clips into the landing film's files:
  * a seamless loop per chapter (the last second cross-fades into the first),
  * 1080p for wide screens and 720p for phones (H.264, no audio, fast start),
  * plus an AVIF poster for the first paint.

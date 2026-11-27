@@ -14,7 +14,7 @@ import {
 import type { AuthedEnv } from './middleware'
 
 /**
- * Shortcuts (plan §R5.5): list, make, switch, edit, delete and test. Every
+ * Shortcuts: list, make, switch, edit, delete and test. Every
  * change reaches the engine (if it runs), the phone page, other tabs and the
  * watcher that keeps armed rules running with nothing open. Their history is
  * Activity with kind `shortcuts` (`/api/activity?kind=shortcuts`).

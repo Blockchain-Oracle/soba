@@ -31,7 +31,7 @@ export type TradeOrder =
   | { kind: 'cancel'; connectionId: string; order: VenueOrder }
   | { kind: 'swap'; connectionId: string; order: SwapOrder; quote: string }
   | { kind: 'transfer'; connectionId: string; order: TransferOrder }
-  /** Into or out of an Earn product (plan R4-6), as reviewed. */
+  /** Into or out of an Earn product, as reviewed. */
   | { kind: 'earn'; connectionId: string; order: EarnOrder }
   /** Money to where the app trades: its practice top-up, or Funding → trading (`36-` §6). */
   | { kind: 'fund'; connectionId: string; action: FundAction }

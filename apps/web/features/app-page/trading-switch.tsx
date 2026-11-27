@@ -6,7 +6,7 @@ import { api, type ConnectionDto } from '@/lib/api'
 import { keys } from '@/lib/queries'
 
 /**
- * Trading on or off for one login (plan R4-7). Off, the app still shows its
+ * Trading on or off for one login. Off, the app still shows its
  * numbers on the website and the glasses, but Sōba sends nothing there: no
  * lens action, spoken order, website trade or shortcut.
  */

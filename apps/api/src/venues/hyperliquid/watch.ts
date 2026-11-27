@@ -94,7 +94,7 @@ export function watchHyperliquid(
     const withdrawable = Number(latest.withdrawable ?? 0)
     const spotUsd = freeSpotUsd ?? 0
     // One balance: free counts spot USDC, and there's nothing elsewhere to move. Two: perps trade
-    // only with what's in perps, and spot USDC is a move away (`36-money-readiness.md`).
+    // only with what's in perps, and spot USDC is a move away.
     const free = oneBalance === false ? withdrawable : Math.max(withdrawable, spotUsd)
     events.onSnapshot({
       ...snapshot,

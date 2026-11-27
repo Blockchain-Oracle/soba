@@ -15,7 +15,7 @@ import { useWatchlist } from '@/lib/queries'
 import { ROUTES } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 
-/** Zentra's watchlist: what you follow without holding it, live. Alerts live in Alerts. */
+/** Watchlist: what you follow without holding it, live. Alerts live in Alerts. */
 export function WatchlistCard() {
   const watchlist = useWatchlist()
   const items = watchlist.data?.items ?? []

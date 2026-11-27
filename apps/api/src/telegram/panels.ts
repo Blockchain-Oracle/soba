@@ -23,7 +23,7 @@ import { type El, png } from './render/draw'
 import { linkForUser, type TelegramLinkRow } from './repo'
 
 /**
- * The bot's home (R6-10, `12-telegram-bot.md` §6.3): one photo message whose
+ * The bot's home: one photo message whose
  * picture, caption and buttons change in place as you tap, so the chat never
  * fills with menus. Home · Open now · Today · Calls · Add money · Settings.
  * Every picture's numbers are also in its caption.

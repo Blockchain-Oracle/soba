@@ -45,7 +45,7 @@ export function unsealTerms(actionId: string, sealed: string | undefined, now = 
 }
 
 /**
- * Reviewed terms (final spec, "Reviewed terms and re-plan tolerance"). A
+ * Reviewed terms. A
  * read-back shows exact terms: the quantity a close sends at the venue's own
  * precision, the trigger and quantity a stop protects, the stop a removal
  * removes, the shares a bet sells, the positions a bulk action covers. The tap

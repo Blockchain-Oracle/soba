@@ -14,7 +14,7 @@ import { useCandles } from '@/lib/hl-market'
 import { cn } from '@/lib/utils'
 
 /**
- * The sandbox's live chart (plan R5-6 S3), one per coin (give it `key={coin}`:
+ * The sandbox's live chart, one per coin (give it `key={coin}`:
  * a coin's candles never land on another's series): Hyperliquid Mainnet candles for one
  * coin, the paper position's entry, liquidation, stop and target as lines,
  * and the "what if" line: drag it (or use the arrow keys) and the paper

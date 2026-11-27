@@ -13,7 +13,7 @@ import { loadDemo } from '@/lib/demo-data'
 export const revalidate = 30
 
 /**
- * The landing page (plan R7, Abu's picks): Sōba's own Home zooming into the
+ * The landing page: Sōba's own Home zooming into the
  * lens, the eight apps flying in → the day as film, through the lens → the
  * lens to use (Try) → the apps → the glasses → questions → the invitation.
  * Every number on it comes from the live public demo.

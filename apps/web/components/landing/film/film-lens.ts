@@ -41,7 +41,7 @@ export type FilmLens = Record<ChapterLens, GlassView | null> & {
 const ASKED = 'close half my riskiest position'.split(' ')
 
 /**
- * The lens in each chapter of the film (plan R7), built by the very screens the
+ * The lens in each chapter of the film, built by the very screens the
  * glasses run, with their Lens 3.0 templates, from the live public demo
  * accounts (Hyperliquid, Polymarket). Every number is real; nothing is ever
  * sent from the landing. Where the demo has no such thing (a wallet), the

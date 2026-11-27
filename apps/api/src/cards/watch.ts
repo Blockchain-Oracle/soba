@@ -13,7 +13,7 @@ import { endsLabel } from './predictions'
 import { shortQuestion } from './rows'
 
 /**
- * The watchlist on the glasses (`20-lens.md`, "Watchlist"): one list where a
+ * The watchlist on the glasses: one list where a
  * coin's row opens New trade for it, on whichever connected app trades it,
  * and a bet's row opens its card. Market prices are the same in Real and
  * Practice.

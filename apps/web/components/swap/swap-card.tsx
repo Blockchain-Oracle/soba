@@ -36,7 +36,7 @@ import {
 import { EMPTY_SEND, ReceivePanel, type SendDraft, SendForm } from './wallet-panels'
 
 /**
- * The swap card in the rail (Zentra's Buy · Sell · Swap · Convert widget):
+ * The swap card in the rail:
  * one card, its jobs as tabs. Hyperliquid and exchanges: Swap, Move (spot ↔
  * perps) and Deposit. Wallets: Swap, Send and Receive, each approved in the
  * wallet. A swap is "you pay" over "you get" with a flip on the seam (ssych

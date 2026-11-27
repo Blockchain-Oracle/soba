@@ -9,7 +9,7 @@ import * as THREE from 'three'
 import { useHudTexture } from '@/components/glasses/hud-texture'
 
 /**
- * The film's 3D pair (plan R7, Part B): the Blender G2-style pair
+ * The film's 3D pair: the Blender G2-style pair
  * (public/models/g2.glb) on a transparent canvas over the film's video. One
  * camera, three places, never a cut:
  *

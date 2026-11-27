@@ -32,7 +32,7 @@ const DONE_KEY = 'soba.sandbox.done'
 const NEXT_STORY_MS = 1_500
 
 /**
- * /sandbox (plan R5-6): a visitor becomes a guest (no sign-up) with a paper
+ * /sandbox: a visitor becomes a guest (no sign-up) with a paper
  * Hyperliquid account priced live from Mainnet, and gets the real product:
  * virtual glasses on the real socket, the real app on a phone, and a chart
  * whose "what if" line moves the price the whole engine sees.

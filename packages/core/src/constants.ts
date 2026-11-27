@@ -100,7 +100,7 @@ export const SOCKET = {
 } as const
 
 /** Glasses pairing (device authorization, RFC 8628). */
-/** The setup card's Try: Sōba's practice accounts lent to this visitor (`37-try-and-first-run.md`). */
+/** The setup card's Try: Sōba's practice accounts lent to this visitor. */
 export const SETUP_TRY_ACTION = 'setup.try'
 /** Leave Try for a code that links your own glasses. */
 export const TRY_EXIT_ACTION = 'try.exit'
@@ -193,7 +193,7 @@ export const BULK = {
 } as const
 export type BulkKind = keyof typeof BULK
 
-/** Lens 2.0 (plan §R5.3): how the screens behave. */
+/** Lens 2.0: how the screens behave. */
 export const LENS = {
   /** Rows on one page of Home (and of any list). */
   pageRows: 4,

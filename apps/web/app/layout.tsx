@@ -32,7 +32,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    // One theme (plan §R5.6): the render's colours, always.
+    // One theme: the render's colours, always.
     <html
       lang="en"
       data-theme="dark"

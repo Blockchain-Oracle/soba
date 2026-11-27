@@ -11,7 +11,7 @@ const pct = (value: number) => `${value >= 0 ? '+' : '−'}${Math.abs(value * 10
 const PASS_S = 48
 
 /**
- * The live banner across the top (Abu's pick l10; 21st.dev "Marquee" pattern):
+ * The live banner across the top:
  * Hyperliquid mids with their 24-hour change and real coin marks, and one
  * prediction market people are trading now, moving slowly from right to left.
  * Real numbers, refreshed every few seconds. Pointing at it holds it still;
@@ -30,7 +30,7 @@ export function TickerStrip() {
     >
       {quotes.map((q) => (
         <li key={q.symbol} className="num flex shrink-0 items-center gap-2">
-          {/* The coin's real mark (Abu, C58), the same icon as on Markets. */}
+          {/* The coin's real mark, the same icon as on Markets. */}
           <AssetIcon symbol={q.symbol} size="sm" />
           <span className="font-semibold text-on-stage">{q.symbol}</span>
           <span className="text-on-stage-dim">{formatUsdPrice(q.price)}</span>

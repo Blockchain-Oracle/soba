@@ -8,7 +8,7 @@ import type { Mode, VenueId } from '@soba/core'
 import satori from 'satori'
 
 /**
- * The bot's pictures (R6-10, `12-telegram-bot.md` §6.7): drawn with the same
+ * The bot's pictures: drawn with the same
  * engine as the website's share card (satori + resvg, `@vercel/og`), in the
  * same look: a near-black stage with green light from below, the Sōba mark,
  * the apps' real logos, Practice in violet. 1200×630, large type, so they

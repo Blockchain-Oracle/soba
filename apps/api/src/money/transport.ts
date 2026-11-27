@@ -4,7 +4,7 @@ import { InvalidNonce, NetworkError } from 'ccxt'
 /**
  * No answer reached Sōba: a dropped connection, a timeout, the app's server
  * failing. The order may still have gone through, so this is never "failed";
- * the money flow checks the account instead (`41-money-flow.md`, Unknown).
+ * the money flow checks the account instead.
  * A refusal the app did send back (a 4xx, a bad nonce) is an answer.
  */
 export function noAnswer(error: unknown): boolean {

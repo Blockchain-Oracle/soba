@@ -100,7 +100,7 @@ const EnvSchema = z.object({
     .default('0x3a8aa345d5db7ec5138298c8c4f4540259be7699')
     .transform((v) => v.toLowerCase()),
   /**
-   * Try (`37-try-and-first-run.md`): the practice logins Sōba lends visitors,
+   * Try: the practice logins Sōba lends visitors,
    * as JSON, Coolify secrets only, never logged or returned by any route.
    * TRY_BINANCE_DEMO is one shared login ({apiKey, secret}); TRY_BYBIT_DEMO and
    * TRY_OKX_DEMO are one login per seat ([{apiKey, secret, passphrase?}]);

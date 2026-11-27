@@ -6,7 +6,7 @@ import { watchUnknown } from './reconcile'
 import { noAnswer } from './transport'
 
 /**
- * One way to send money, for every surface (`41-money-flow.md`): the lens's
+ * One way to send money, for every surface: the lens's
  * tap, the website's Confirm, a spoken order, a copied call, a shortcut.
  *
  * 1. The Activity row is written first, as Sending, carrying Sōba's own id for

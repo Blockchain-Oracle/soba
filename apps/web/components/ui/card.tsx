@@ -2,7 +2,7 @@ import type { HTMLAttributes, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
- * A white card on the canvas (Zentra): 16px corners, a hairline ring and a soft
+ * A white card on the canvas: 16px corners, a hairline ring and a soft
  * low shadow. Every section of every page is one of these.
  */
 export function Card({

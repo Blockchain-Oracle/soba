@@ -23,7 +23,7 @@ function swappers(connections: SpotConnection[]): SpotConnection[] {
 }
 
 /**
- * An app's Wallet or Coins tab (Cryven's layout in Zentra's frame): the coin,
+ * An app's Wallet or Coins tab: the coin,
  * its price and line, what you hold, and the card for swap, move, deposit, or
  * a wallet's send and receive. On a phone the card comes first.
  */

@@ -18,7 +18,7 @@ const AddMoneyFlow = dynamic(() => import('./add-money-flow'), {
 const AddMoneyContext = createContext<((connectionId: string) => void) | null>(null)
 
 /**
- * Add money opens from anywhere it's the fix (`36-money-readiness.md` §6): an
+ * Add money opens from anywhere it's the fix: an
  * app's header, a readiness line, Home's chips, the first-run list, the trade
  * and bet tickets. One window, on the app it was opened for.
  */

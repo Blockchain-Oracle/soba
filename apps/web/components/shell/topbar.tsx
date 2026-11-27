@@ -79,7 +79,7 @@ function SearchTrigger() {
   )
 }
 
-/** Zentra's two balance blocks: everything you hold, and what is free to trade, each with its change. */
+/** Two balance blocks: everything you hold, and what is free to trade, each with its change. */
 function Balances() {
   const { source } = useShell()
   const portfolio = usePortfolio(source)
@@ -140,7 +140,7 @@ function alertHref(a: ActivityDto): string {
 }
 
 /**
- * The bell (`50-look.md`: Supercut's notification panel): the latest alerts,
+ * The bell: the latest alerts,
  * a dot on each one you haven't seen, each opening what it is about; Pause
  * for 15 minutes, Mark all read, and the way to all of them in Activity.
  */
@@ -354,7 +354,7 @@ function AccountMenu() {
 }
 
 /**
- * The top bar (Zentra): search on the left, balances and the controls on the
+ * The top bar: search on the left, balances and the controls on the
  * right. On phones the logo leads and the balances move into the page.
  */
 export function Topbar() {

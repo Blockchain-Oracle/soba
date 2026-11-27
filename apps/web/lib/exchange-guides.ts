@@ -2,8 +2,7 @@ import type { VenueId } from '@soba/core'
 
 /**
  * How to make a key, per exchange and account type, from each exchange's own
- * help pages and API docs (`context/product-fidelity/11-connect-exchanges.md`
- * §6.2, checked 2026-11-26). The user's pick only chooses these instructions:
+ * help pages and API docs. The user's pick only chooses these instructions:
  * the server tries the key and files it under the account type that accepts
  * it, and re-checks every permission, so this is guidance, not the safety net.
  */

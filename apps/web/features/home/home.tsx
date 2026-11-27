@@ -17,7 +17,7 @@ import { NeedsYou } from './needs-you'
 import { Total } from './total'
 import { YourApps } from './your-apps'
 
-/** One large, plain action tile (Wealthsimple's "Add an account"). */
+/** One large, plain action tile. */
 const TILE =
   'flex flex-col items-center justify-center gap-2 rounded-lg bg-surface px-6 py-5 text-md font-medium text-ink shadow-sm transition-colors hover:bg-raised max-sm:py-4'
 

@@ -3,9 +3,9 @@ import { LensIconSchema, ToneSchema } from './card'
 import { VENUE_IDS } from './venues'
 
 /**
- * Lens 3.0 (plan R7, Part A; context/product-fidelity/48-lens-3.md): what a
+ * Lens 3.0: what a
  * screen shows beyond its words, as numbers the frame plan draws. Each kind
- * is one of the pieces Abu picked on the pick board.
+ * is one of the Lens 3.0 pieces.
  *
  * A view keeps its four body lines as the text twin. When the glasses refuse
  * images, or a template can't draw, the screen reads fully in text.
@@ -87,8 +87,8 @@ export const LensLayoutSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('detail'), facts: z.array(Fact).max(4) }),
   /**
    * The read-back: sizes (d10), what changes as before → after in large type
-   * (d9), the price faint and lower (Abu). The terms themselves are the view's
-   * body lines, shown whole and exact (Codex review): the template adds, never replaces.
+   * (d9), the price faint and lower. The terms themselves are the view's
+   * body lines, shown whole and exact: the template adds, never replaces.
    */
   z.object({
     kind: z.literal('review'),

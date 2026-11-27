@@ -156,7 +156,7 @@ export class GlassesConnection implements GlassesSink {
   }
 
   /**
-   * Try on the lens (`37-try-and-first-run.md`): a visitor made for these
+   * Try on the lens: a visitor made for these
    * glasses, Sōba's practice accounts lent to it, and a session token the
    * plugin keeps like a link's, so a restart comes back to the same Try.
    */

@@ -37,7 +37,7 @@ const day = (ms: number) =>
   new Date(ms).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
 
 /**
- * Hyperliquid, as `34-connect-flows.md` draws it: connect a wallet and the
+ * Hyperliquid: connect a wallet and the
  * account shows, read-only, with nothing signed; then one approval lets Sōba
  * trade (an API wallet that can't withdraw, for 180 days). Email sign-ups,
  * whose wallet lives inside Hyperliquid, paste an API wallet they made on

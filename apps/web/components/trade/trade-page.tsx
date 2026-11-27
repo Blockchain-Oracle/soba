@@ -20,7 +20,7 @@ import { TradeTicket } from './trade-ticket'
 import { useTradeVenue } from './use-trade-venue'
 
 /**
- * A coin's trade page (Shakuro's terminal in Zentra's frame): the coin line,
+ * A coin's trade page: the coin line,
  * the chart, the book and trades, the ticket; under them what you hold on the
  * coin. Market data comes from the network the order would go to: Practice
  * trades Hyperliquid Testnet, so its prices are Testnet's.

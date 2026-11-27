@@ -14,7 +14,7 @@ import { ApiError } from '@/lib/api'
 import { useBetDeposit, useDepositAddress } from '@/lib/queries'
 
 /**
- * Where money comes in, by kind of app (`36-money-readiness.md` §4): an
+ * Where money comes in, by kind of app: an
  * exchange's own deposit address, Polymarket's bridge, a wallet's address, or
  * Hyperliquid's own page (its deposits must come from the connected wallet).
  * Each shows its network as a heading and one warning line.

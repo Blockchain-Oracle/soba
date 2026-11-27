@@ -134,7 +134,7 @@ function useNow(): number {
 }
 
 /**
- * The coin's line at the top of the trade page (E*TRADE and Zentra): which
+ * The coin's line at the top of the trade page: which
  * coin (switchable), its price and day change, then mark, oracle, volume,
  * open interest and funding with the time to the next payment.
  */

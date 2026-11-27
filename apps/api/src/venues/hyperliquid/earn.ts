@@ -5,7 +5,7 @@ import { agentExchange, info, midPrice } from './clients'
 import { plain } from './open'
 
 /**
- * Earning on Hyperliquid (plan R4-6): HYPE staking and the HLP vault.
+ * Earning on Hyperliquid: HYPE staking and the HLP vault.
  * Staking moves (to staking, delegate, undelegate, back to spot) can only be
  * signed by the account owner, so the website asks their wallet; HLP deposits
  * and withdrawals are signed by Sōba's approved agent, so they work from the

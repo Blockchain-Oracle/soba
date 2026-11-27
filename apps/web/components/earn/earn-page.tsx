@@ -117,7 +117,7 @@ function ProductRow({
 }
 
 /**
- * Earn (plan R4-6): what your money earns where it already sits. HYPE
+ * Earn: what your money earns where it already sits. HYPE
  * staking and HLP on Hyperliquid, Tonstakers from a TON wallet, Aave and Lido
  * from an EVM wallet, and flexible savings on Binance and Bybit. Each move is
  * reviewed like a trade; wallet moves are approved in the wallet.

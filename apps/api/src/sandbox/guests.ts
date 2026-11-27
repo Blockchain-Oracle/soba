@@ -11,7 +11,7 @@ import { readPaper } from '../venues/paper/state'
 import { SANDBOX } from './limits'
 
 /**
- * Sandbox guests (plan R5-6): a visitor to /sandbox becomes a real user with
+ * Sandbox guests: a visitor to /sandbox becomes a real user with
  * no sign-up (Better Auth `anonymous`), holding one paper Hyperliquid account.
  * Everything else (the engine, the lens, Shortcuts, Activity) is the real app.
  * A guest lasts an hour; signing up keeps the shortcuts they made.

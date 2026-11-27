@@ -2,7 +2,7 @@ import type { Mode } from '@soba/core'
 import { type Fill, liquidationDistancePct, type Position, type VenueOrder } from '../types'
 
 /**
- * The sandbox's paper account (plan R5-6), as plain data and pure functions:
+ * The sandbox's paper account, as plain data and pure functions:
  * positions priced from live Hyperliquid Mainnet mids, nudged per coin by the
  * visitor's "what if the price moves?" handle. Isolated margin per position,
  * Hyperliquid's taker fee, a fixed maintenance rate. Everything the engine

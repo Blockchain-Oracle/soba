@@ -5,7 +5,7 @@ import { isGuest } from '../sandbox/limits'
 import { endTry, startTry, touchTry } from '../try/lease'
 
 /**
- * Try (`37-try-and-first-run.md`): a visitor with no sign-up gets Sōba's
+ * Try: a visitor with no sign-up gets Sōba's
  * practice logins lent to them. Guests only: a member has their own Practice.
  */
 export const tryRoutes = new Hono<{ Variables: { userId: string } }>()

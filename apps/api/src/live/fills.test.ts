@@ -4,7 +4,7 @@ import { lensSafe } from '@soba/glass-format'
 import type { Fill, VenueOrder } from '../venues/types'
 import { closedMoney, fillWords, firedTrigger } from './user-live'
 
-/** Fills and the money they're said with (round 3, and Codex's review of it). */
+/** Fills and the money they're said with. */
 
 function fill(over: Partial<Fill> = {}): Fill {
   return {

@@ -256,7 +256,7 @@ export const priceAlert = pgTable(
 )
 
 /**
- * A shortcut (plan §R5.5): When ⟨condition⟩ → Do ⟨action⟩, watched on the
+ * A shortcut: When ⟨condition⟩ → Do ⟨action⟩, watched on the
  * server with nothing open. `rule` is `{ when, do, repeat, cooldownMin }`
  * (`ShortcutRule` in @soba/core, checked on every read and write). Its history
  * is Activity rows of kind `shortcut`.

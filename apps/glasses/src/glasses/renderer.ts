@@ -22,7 +22,7 @@ import { imageContainer, type LensMenu, menuObject, pretextMeasure, textContaine
 const SCREEN_IDS = new Set<number>([HEADER_ID, CAPTURE_ID])
 
 /**
- * Lens 3.0 (Codex review): on the same screen, images go out at most this often. A big number
+ * Lens 3.0: on the same screen, images go out at most this often. A big number
  * or a gauge that crosses a step every second would otherwise flood the link (a full image takes
  * ~800 ms); the text twin beside it keeps ticking.
  */

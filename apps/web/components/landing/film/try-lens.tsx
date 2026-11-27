@@ -23,7 +23,7 @@ const DISCOVERY: Record<string, string> = {
 }
 
 /**
- * The film's last chapter (Abu's pick l7): the lens you can use. Try lends
+ * The film's last chapter: the lens you can use. Try lends
  * the visitor Sōba's practice accounts (no sign-up, no real money); the lens
  * then runs the same Navigator and socket the glasses do, so every screen is
  * Lens 3.0 on live practice data. It starts only when the visitor asks.

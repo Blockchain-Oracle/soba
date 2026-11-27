@@ -112,8 +112,7 @@ export interface PolymarketProfile {
 }
 
 /**
- * The Polymarket account behind an address (`10-connect-wallets-and-polymarket.md`
- * §1a): a signing wallet maps to its proxy/Safe/Deposit Wallet; an account
+ * The Polymarket account behind an address: a signing wallet maps to its proxy/Safe/Deposit Wallet; an account
  * address maps to itself. Null when Polymarket has no profile for it.
  */
 export async function findProfile(address: string): Promise<PolymarketProfile | null> {

@@ -14,7 +14,7 @@ import {
 import { alertChoices, homeEntries, isProposal, pageOf, secondsLeft, signedCompactUsd } from './screens'
 
 /**
- * Lens 3.0's wiring (plan R7; context/product-fidelity/48-lens-3.md): each
+ * Lens 3.0's wiring: each
  * screen's template, built from what that screen already shows. The words
  * stay exactly as today's screens write them (they are the text twin); these
  * functions only add the numbers the pictures draw. Anything a template needs

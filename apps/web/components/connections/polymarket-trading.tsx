@@ -36,8 +36,7 @@ async function visitorRegion(): Promise<{ blocked: boolean; country?: string }> 
 }
 
 /**
- * Trading from the glasses for one Polymarket login (`10-connect-wallets-and-polymarket.md`
- * §1b). On: the account's owner wallet (checked before anything is signed)
+ * Trading from the glasses for one Polymarket login. On: the account's owner wallet (checked before anything is signed)
  * signs in to the order book and authorises Sōba's trade-only Session Key,
  * scope shown in words. Off: the wallet revokes it, Sōba deletes its copy.
  */

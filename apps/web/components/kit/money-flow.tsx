@@ -11,7 +11,7 @@ import { useConfirmTicket, useMoneyRow } from '@/lib/queries'
 import { cn } from '@/lib/utils'
 
 /**
- * Every money action's states, drawn once (`41-money-flow.md` §1): the rail
+ * Every money action's states, drawn once: the rail
  * (Review → Sending → Placed → Done), the review card with its countdown,
  * and the result in its own state, which an Unknown keeps following. Trades, bets, earn, closes and
  * Ask all use these, so a send looks the same everywhere.

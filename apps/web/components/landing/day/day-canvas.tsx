@@ -9,12 +9,12 @@ import * as THREE from 'three'
 import { useHudTexture } from '@/components/glasses/hud-texture'
 
 /**
- * The day's 3D stage (plan §R5.7): the G2-style pair from Blender
+ * The day's 3D stage: the G2-style pair from Blender
  * (scripts/glasses/g2_model.py, exported as public/models/g2.glb), drawn on a
  * transparent canvas over the scene plates.
  *
  * `worn` moves the camera: at 0 the pair is the object on the table, three-
- * quarter like Abu's render; at 1 you're wearing them, looking out through the
+ * quarter like the glasses render; at 1 you're wearing them, looking out through the
  * frame at the day with Sōba lit in the right lens. `daylight` sets the light
  * on the frame and how strongly the lens shows against the world (the G2's
  * display is light added to what you see: faint at noon, bright at night).

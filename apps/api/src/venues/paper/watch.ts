@@ -31,7 +31,7 @@ import {
 } from './state'
 
 /**
- * The sandbox's venue (plan R5-6): a paper Hyperliquid account priced from
+ * The sandbox's venue: a paper Hyperliquid account priced from
  * live Hyperliquid Mainnet mids (the shared `coins` feed), nudged per coin by
  * the visitor. It answers like the real venue: snapshots, fills with their
  * order ids, closed P/L and fees, so the engine, the lens and every page run

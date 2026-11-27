@@ -1,5 +1,5 @@
 /**
- * Polymarket discovery (plan R4-4): events and their markets as the website,
+ * Polymarket discovery: events and their markets as the website,
  * the lens and voice show them. Polymarket lists events; an event holds one
  * market ("Will X happen?", Yes/No) or several ("Fed decision in December?":
  * one market per outcome). Prices are 0–1 (the outcome's odds).

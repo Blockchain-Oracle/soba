@@ -34,7 +34,7 @@ const fitRow = (...options: string[]) =>
 const ROW_CHARS = 38
 
 /**
- * A position as an App home row (`20-lens.md`, "Words"): "BTC long 6x · −$222 · stop $59,307",
+ * A position as an App home row: "BTC long 6x · −$222 · stop $59,307",
  * "ETH short 5x · +$143 · no stop", "ETH short 5x · 16% from liquidation".
  */
 export function positionRow(p: Position): CardRow {

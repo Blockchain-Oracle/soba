@@ -12,7 +12,7 @@ import {
   warmPrices,
 } from './rules'
 
-/** Shortcuts (plan §R5.5): when a rule fires, and only then. */
+/** Shortcuts: when a rule fires, and only then. */
 
 const MIN = 60_000
 

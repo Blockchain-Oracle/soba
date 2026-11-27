@@ -24,7 +24,7 @@ import { VENUE_LOGOS } from '@/lib/venues'
 import { useFilmLens } from './film-lens'
 
 /**
- * The opening (Abu's picks h2 + l6), played like a film, not scrubbed by the
+ * The opening, played like a film, not scrubbed by the
  * wheel. Sōba's own Home first, with its glasses card live; the camera pushes
  * into that card; the page falls away into a dotted canvas; every app's mark
  * flies into the lens and takes its place on the strip; three lines build

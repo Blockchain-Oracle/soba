@@ -1806,7 +1806,7 @@ export class Navigator {
   }
 
   /**
-   * Lens 3.0 (plan R7): the screen's template, where the glasses draw pictures.
+   * Lens 3.0: the screen's template, where the glasses draw pictures.
    * The view's words are untouched; the layout adds what the pictures show.
    */
   private lens3(view: GlassView | null, ctx: ViewContext): GlassView | null {

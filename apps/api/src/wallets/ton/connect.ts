@@ -24,7 +24,7 @@ const TON_SEND_WINDOW_S = 300
 /**
  * TON wallets offered for connecting, in the official list's order: Telegram's
  * own Gram wallet first (mainnet only), then the Gram Wallet app, Walt, Keeper
- * and My Wallet (`10-connect-wallets-and-polymarket.md` §2a).
+ * and My Wallet.
  */
 export const TON_WALLET_APPS = [
   'telegram',

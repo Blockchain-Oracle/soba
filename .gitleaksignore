@@ -1,0 +1,8 @@
+# Reviewed false positives: public contract addresses and token ids, a test-only secret,
+# and the dev placeholder vault key that production refuses.
+20205379a2f2787ae141dc08fb0d98f28a2d5514:apps/api/src/env.ts:generic-api-key:124
+20205379a2f2787ae141dc08fb0d98f28a2d5514:apps/api/src/wallets/earn.ts:generic-api-key:212
+20205379a2f2787ae141dc08fb0d98f28a2d5514:apps/api/src/wallets/earn.ts:generic-api-key:217
+5674a18e8c4246a946b067eeb134e2d3a055774c:apps/api/src/nansen/nansen.test.ts:generic-api-key:7
+5674a18e8c4246a946b067eeb134e2d3a055774c:apps/api/src/nansen/context.ts:generic-api-key:52
+2205a9adfa85e7795641c836e766366e6853981f:apps/api/src/env.ts:generic-api-key:54

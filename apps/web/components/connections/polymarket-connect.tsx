@@ -40,7 +40,7 @@ const STEPS = [
 const EXPORT_HELP = 'https://help.polymarket.com/en/articles/13364258-how-do-i-export-my-key'
 
 /**
- * Polymarket, as `34-connect-flows.md` draws it: how do you sign in to
+ * Polymarket: how do you sign in to
  * polymarket.com? With a wallet, Sōba finds the account that wallet controls
  * and shows it ("Is this you?") before anything is signed; trading is a
  * second, optional step for accounts made since 4 May 2026. With email or

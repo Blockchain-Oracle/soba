@@ -9,7 +9,7 @@ import { flattenLogin } from './flatten'
 import { houseSecret, isHouseUser, TRY } from './house'
 
 /**
- * A visitor's Try (`37-try-and-first-run.md`): one seat of Sōba's practice
+ * A visitor's Try: one seat of Sōba's practice
  * logins lent to them (their own Bybit, OKX and Hyperliquid), plus the shared
  * ones (Binance Demo). The visitor gets their own login rows that point at the
  * house logins; nobody else holds that seat until it comes back. Unused for

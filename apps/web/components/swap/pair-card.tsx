@@ -114,8 +114,7 @@ function AppPicker({
 }
 
 /**
- * The coin you're swapping, on the venue the swap runs on (Cryven's pair
- * header): the pair, its price now and how it moved over the range, and the
+ * The coin you're swapping, on the venue the swap runs on: the pair, its price now and how it moved over the range, and the
  * line from the venue's own spot book (a wallet's DEX pools have no candles:
  * its line is the coin's market price). Scrubbing reads a moment in the headline.
  */

@@ -114,7 +114,7 @@ const EXCHANGE_NAME: Record<CexVenue, string> = {
   okx: 'OKX',
   coinbase: 'Coinbase',
 }
-/** The fix for a key no host knows (`11-connect-exchanges.md` §6.4). */
+/** The fix for a key no host knows. */
 const UNKNOWN_FIX =
   'Copy the API key again, the whole line. If you made it a while ago, it may have been deleted: make a new one.'
 /** OKX's "this host doesn't know the key" codes: try the next region, then the other account type. */
@@ -458,7 +458,7 @@ export function coinbasePolicy(p: Raw): Refusal | { trade: boolean } {
 
 /**
  * Which account type a key belongs to, from which host accepts it
- * (`11-connect-exchanges.md` §6.2): the type the user picked is tried first, the
+ * the type the user picked is tried first, the
  * other only when the first host doesn't know the key. A key known on a host
  * but refused there (no futures, IP limit) keeps that host's reason.
  */

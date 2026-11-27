@@ -2,7 +2,7 @@ import type { Mode } from './card'
 import type { VenueId } from './venues'
 
 /**
- * Earn (plan R4-6): what your money can earn where it already sits, and what
+ * Earn: what your money can earn where it already sits, and what
  * it is earning now. HYPE staking and the HLP vault on Hyperliquid, Tonstakers
  * (tsTON) from a TON wallet, Lido and Aave from an EVM wallet, and each
  * exchange's flexible savings. Sōba never moves money between apps: each

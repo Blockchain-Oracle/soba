@@ -96,7 +96,7 @@ export const PROVIDER: Record<
   { practice: boolean; actions: readonly Action[]; practiceOff: readonly Action[]; entry: EntryRules }
 > = {
   hyperliquid: { practice: true, actions: PERPS, practiceOff: ['earn'], entry: ALL_ENTRIES },
-  // Money in (`36-money-readiness.md` §4): Binance moves Spot ⇄ Futures on Real only (no transfer API
+  // Money in: Binance moves Spot ⇄ Futures on Real only (no transfer API
   // on Demo); Bybit and OKX move Funding → trading on Real, and "deposit" in Practice is their own
   // practice top-up.
   binance: {

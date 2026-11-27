@@ -29,7 +29,7 @@ const OFF_VIEW: GlassView = {
 
 /**
  * Your glasses in the rail: what the lens shows right now, or, before they are
- * linked, the QR that opens the link page on your phone (Zentra's QR card).
+ * linked, the QR that opens the link page on your phone.
  */
 export function GlassesCard() {
   const live = useLive()

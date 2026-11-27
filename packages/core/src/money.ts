@@ -1,5 +1,5 @@
 /**
- * Every money action, one flow (`41-money-flow.md` §1): a trade, a close, a
+ * Every money action, one flow: a trade, a close, a
  * bet, a claim, a swap, a send, a move, earn, a copied call or a shortcut.
  * The lens, the website, voice and Telegram draw these states their own way;
  * the server walks them once. Pure: no clocks, no network.

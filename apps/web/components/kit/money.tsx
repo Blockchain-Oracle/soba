@@ -52,7 +52,7 @@ export function Money({
 }
 
 /**
- * A change as a small tinted pill: ↗ +2.31% · ↘ −0.84% (Zentra's pills). Colour
+ * A change as a small tinted pill: ↗ +2.31% · ↘ −0.84%. Colour
  * says the direction, the arrow and sign say it too.
  */
 export function ChangePill({

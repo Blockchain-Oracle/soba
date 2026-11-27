@@ -341,7 +341,7 @@ function addedWords(headline: string): string {
 const LENS_TOP_COINS_MS = 10 * 60_000
 /** Coins in an app's "New trade" list, at most. */
 const LENS_PICKS = 6
-/** Money actions checked against what's free before they're reviewed or sent (`36-money-readiness.md` §5). */
+/** Money actions checked against what's free before they're reviewed or sent. */
 const SPENDS_MONEY: ReadonlySet<Action> = new Set<Action>(['open', 'margin', 'bet', 'copy-call'])
 /** Sends that spend money where the app trades: a refusal for lack of it is said in readiness's words. */
 const SPENDING_KINDS: ReadonlySet<string> = new Set(['open', 'copy', 'margin', 'buy', 'bet'])
@@ -743,7 +743,7 @@ export class UserLive {
   private prefs: AlertPrefs = { settings: DEFAULT_GLASSES_SETTINGS, mutedUntil: null }
   private muteTimer: ReturnType<typeof setTimeout> | null = null
   /**
-   * Shortcuts (plan §R5.5): the user's rules (they replace the old position,
+   * Shortcuts: the user's rules (they replace the old position,
    * move and odds alerts), what they remember between checks, and proposals
    * waiting for a yes on the lens or in Telegram.
    */
@@ -765,7 +765,7 @@ export class UserLive {
   /** Polymarket's trending events for the lens card, read at most every few minutes. */
   private trending: { at: number; events: BetEvent[] } | null = null
   private trendingReading = false
-  /** Each app's Earn products and positions, read at most once a minute (plan R4-6). */
+  /** Each app's Earn products and positions, read at most once a minute. */
   private earnCache = new Map<string, { at: number; products: Promise<EarnProduct[]> }>()
   /** The last Earn read the lens and voice show (a read older than a few minutes starts a new one). */
   private earnView = { products: [] as EarnProduct[], at: 0, reading: false }
@@ -1666,7 +1666,7 @@ export class UserLive {
   }
 
   /**
-   * An app's "New trade" coins (`20-lens.md`): the ones watched, then held,
+   * An app's "New trade" coins: the ones watched, then held,
    * then its network's busiest, at most six, each with Long and Short at the
    * preset sizes, priced on its own network.
    */
@@ -1977,7 +1977,7 @@ export class UserLive {
     }
     const limit = overLimit(risk, this.prefs.settings.trading.maxOrderUsd)
     if (limit) return limit
-    // Is the money where this spends from (`36-money-readiness.md` §5)? While the balance is
+    // Is the money where this spends from? While the balance is
     // still being read, the app stays the final check.
     if (risk > 0 && SPENDS_MONEY.has(action)) {
       const view = this.moneyView(connectionId)
@@ -1988,7 +1988,7 @@ export class UserLive {
   }
 
   /**
-   * What an app has to spend, for money readiness (`36-money-readiness.md`):
+   * What an app has to spend, for money readiness:
    * free where it trades, cash in its other wallets, what open trades hold,
    * and with `at`, its smallest order on that coin as margin at that leverage.
    * Null where the app reports no free money (wallets, Coinbase): their own
@@ -5714,7 +5714,7 @@ export class UserLive {
   }
 
   /**
-   * Every app's Earn products, with what it holds in each (plan R4-6): its
+   * Every app's Earn products, with what it holds in each: its
    * own venue's (Hyperliquid, exchanges) or its wallet's (Tonstakers, Aave,
    * Lido). Each app is read at most once a minute; one that fails gives none.
    */
@@ -5918,7 +5918,7 @@ export class UserLive {
   }
 
   /**
-   * Money to where an app trades (`36-money-readiness.md` §6): the app's own
+   * Money to where an app trades: the app's own
    * practice top-up, or a move from Funding to trading. One send, through the
    * money flow, from the lens, the website or voice.
    */
@@ -5952,7 +5952,7 @@ export class UserLive {
   }
 
   /**
-   * Add money on one app, for the website (`36-money-readiness.md` §6): where
+   * Add money on one app, for the website: where
    * its money is, and the ways to get more there in this world, in order.
    */
   fundView(connectionId: string): FundView | null {

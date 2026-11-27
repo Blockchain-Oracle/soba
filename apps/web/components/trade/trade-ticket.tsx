@@ -36,7 +36,7 @@ import { cn } from '@/lib/utils'
 
 /**
  * The trade ticket: side, type, margin and leverage, the size (`AmountInput`,
- * limits checked as you type), then the money flow (`41-money-flow.md`): the
+ * limits checked as you type), then the money flow: the
  * server checks and words the order, the review card reads it back, Confirm
  * sends it, and the result lands in its own state with the next step.
  */
@@ -742,7 +742,7 @@ export function TradeTicket({
       )}
 
       {blocked ? (
-        // Refused (`41-money-flow.md`): why, in one line, and the one fix, in place of the action.
+        // Refused: why, in one line, and the one fix, in place of the action.
         <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-md bg-raised px-3.5 py-2.5">
           <span className="text-sm text-body">{blocked.copy}</span>
           <FixLink condition={blocked} className={buttonClasses('secondary', 'sm')} />

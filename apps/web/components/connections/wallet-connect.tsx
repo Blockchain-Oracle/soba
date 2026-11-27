@@ -26,7 +26,7 @@ interface TonWallet {
 
 /**
  * Each TON wallet in one line, and what Practice needs from it
- * (`10-connect-wallets-and-polymarket.md` §2a). Testnet steps only where the
+ * Testnet steps only where the
  * wallet documents them; Telegram's own wallet is mainnet only.
  */
 const TON_LINE: Record<string, { line: string; practice: 'no' | 'steps' | 'unknown'; steps?: string }> = {
