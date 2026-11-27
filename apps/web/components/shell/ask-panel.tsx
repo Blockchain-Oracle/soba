@@ -9,15 +9,16 @@ import {
   RefreshCw,
   ShieldAlert,
   Square,
-  Timer,
   TrendingUp,
+  Wallet,
 } from 'lucide-react'
 import { motion } from 'motion/react'
+import Link from 'next/link'
 import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { MODE_NAME } from '@/components/app/mode-switch'
 import { Change, Money } from '@/components/kit/money'
 import { MoneyResult, TicketCard } from '@/components/kit/money-flow'
-import { Button } from '@/components/ui/button'
+import { Button, buttonClasses } from '@/components/ui/button'
 import {
   PromptInput,
   PromptInputAction,
@@ -28,11 +29,14 @@ import {
 import { ResponsiveSheet, SHEET_DESKTOP_QUERY } from '@/components/ui/responsive-sheet'
 import { SiriOrb } from '@/components/ui/siri-orb'
 import { Tip } from '@/components/ui/tooltip'
+import { useConnectDialog } from '@/features/connect/connect-dialog'
+import { useAddMoney } from '@/features/money/add-money'
 import { firstNameOf } from '@/lib/account'
 import { ApiError } from '@/lib/api'
 import { authClient } from '@/lib/auth-client'
 import { API_ORIGIN } from '@/lib/config'
-import { type AskReply, useAsk, useHistory, usePortfolio } from '@/lib/queries'
+import { type AskHelpTopic, type AskReply, useAsk, useHistory, usePortfolio } from '@/lib/queries'
+import { ROUTES, settingsRoute } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import { useShell } from './shell-state'
 
@@ -48,11 +52,18 @@ interface Suggestion {
 }
 
 const SUGGESTIONS_ME: Suggestion[] = [
-  { text: 'How’s my PnL?', icon: TrendingUp },
+  { text: 'How am I doing today?', icon: TrendingUp },
+  { text: 'How much can I trade?', icon: Wallet },
   { text: 'Which position is closest to liquidation?', icon: ShieldAlert },
   { text: 'What’s ETH at?', icon: CircleDollarSign },
-  { text: 'Which bets end soonest?', icon: Timer },
 ]
+/** Where "how do I…" goes next on the website (the words come from the server, the same as the lens). */
+const HELP_NEXT: Partial<Record<AskHelpTopic, { label: string; href: string }>> = {
+  glasses: { label: 'Link glasses', href: ROUTES.link },
+  telegram: { label: 'Telegram settings', href: settingsRoute('telegram') },
+  shortcuts: { label: 'Open Automate', href: ROUTES.automate },
+  calls: { label: 'Callers', href: `${ROUTES.automate}?tab=callers` },
+}
 /** Longest clip the website records; nobody asks for longer. */
 const MAX_CLIP_MS = 20_000
 /** The composer's text box, focused on open and after New chat. */
@@ -231,6 +242,56 @@ function FromSoba({ children, thinking = false }: { children: ReactNode; thinkin
   )
 }
 
+/** The orb listens: it swells with the voice the mic hears (the recorder's own levels). */
+function ListeningOrb({ levels, size }: { levels: number[]; size: number }) {
+  const level = levels.reduce((sum, v) => sum + v, 0) / Math.max(1, levels.length)
+  return (
+    <motion.span
+      className="relative flex"
+      animate={{ scale: 1 + Math.min(1, level * 2.2) * 0.35 }}
+      transition={{ type: 'spring', stiffness: 320, damping: 18, mass: 0.4 }}
+    >
+      <SiriOrb size={size} speed={4} className="drop-shadow-xl" />
+    </motion.span>
+  )
+}
+
+/** One step from an answer: Add money on the app it was about, or the help's own page. */
+function AnswerNext({ reply, onGo }: { reply: Extract<AskReply, { kind: 'answer' }>; onGo: () => void }) {
+  const addMoney = useAddMoney()
+  const connect = useConnectDialog()
+  const help = reply.help ? HELP_NEXT[reply.help] : undefined
+  if (reply.topic === 'money' && reply.connectionId && addMoney) {
+    const id = reply.connectionId
+    return (
+      <Button variant="soft" size="sm" className="mt-2" onClick={() => addMoney(id)}>
+        Add money
+      </Button>
+    )
+  }
+  if (reply.topic === 'help' && reply.help === 'connect')
+    return (
+      <Button
+        variant="soft"
+        size="sm"
+        className="mt-2"
+        onClick={() => {
+          onGo()
+          connect()
+        }}
+      >
+        Connect an app
+      </Button>
+    )
+  if (reply.topic === 'help' && help)
+    return (
+      <Link href={help.href} onClick={onGo} className={buttonClasses('soft', 'sm', 'mt-2')}>
+        {help.label}
+      </Link>
+    )
+  return null
+}
+
 /**
  * Ask Sōba: the same brain as the glasses' voice. Built from 21st.dev parts:
  * Siri Orb (its face), AI Chat Card (New chat), Claude-style Chat Input (the
@@ -397,7 +458,11 @@ export function AskPanel() {
               aria-hidden
               className="absolute inset-5 rounded-full bg-raised ring-1 ring-hairline ring-inset"
             />
-            <SiriOrb size={72} className="relative drop-shadow-xl" />
+            {recorder.recording ? (
+              <ListeningOrb levels={recorder.levels} size={72} />
+            ) : (
+              <SiriOrb size={72} className="relative drop-shadow-xl" />
+            )}
           </div>
           <p className="mt-3 text-md text-muted-ink">
             {greeting()}, {firstName}
@@ -467,8 +532,15 @@ export function AskPanel() {
                     </p>
                   ))}
                 </div>
+                {turn.reply.kind === 'answer' && <AnswerNext reply={turn.reply} onGo={closeAsk} />}
               </FromSoba>
             ),
+          )}
+          {recorder.recording && (
+            <div className="flex items-center gap-2.5">
+              <ListeningOrb levels={recorder.levels} size={22} />
+              <p className="text-sm text-muted-ink">Listening…</p>
+            </div>
           )}
           <div ref={end} />
         </div>

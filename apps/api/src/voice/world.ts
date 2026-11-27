@@ -27,6 +27,7 @@ import {
   type ShortcutWhen,
   SWAP,
   VENUES,
+  type VenueId,
   VOICE,
   type WatchItem,
   type WatchQuote,
@@ -56,7 +57,7 @@ import type {
   VenueAction,
   VenueOrder,
 } from '../venues/types'
-import type { Intent, RuleIntent } from './intent'
+import type { HelpTopic, Intent, RuleIntent } from './intent'
 
 /**
  * What a spoken command can see and touch. The model reads a small snapshot of
@@ -141,6 +142,12 @@ export function buildWorld(input: {
   account?: (connectionId: string) => string
   /** What each app is earning now (staking, vaults, lending, savings), from the last read. */
   earn?: EarnProduct[]
+  /**
+   * Each app's money, as ready words (`36-money-readiness.md`): where it is
+   * when it isn't where the app trades ("all on spot"), and what Add money
+   * would do there first ("Get practice money").
+   */
+  moneyOf?: (connectionId: string) => { short: string | null; addMoney: string | null }
 }): VoiceWorld {
   const { portfolio } = input
   /** Nansen's last 24 hours for a coin, as ready phrases (the model copies them as they are). */
@@ -233,6 +240,10 @@ export function buildWorld(input: {
       canTrade: tradable.has(c.connectionId),
       canSwap: c.can.includes('swap'),
       canMove: c.can.includes('move'),
+      /** Null when its money is where it trades; else a few words on where it is. */
+      money: input.moneyOf?.(c.connectionId).short ?? null,
+      /** What "add money" does here first, or null when Sōba can't help. */
+      addMoney: input.moneyOf?.(c.connectionId).addMoney ?? null,
       quoteCoin: c.spot?.quote ?? null,
       spot: c.holdings
         .slice(0, 8)
@@ -374,8 +385,11 @@ export type VoiceTicket =
   /** One of the user's rules switched on or off by voice. */
   | { kind: 'ruleSwitch'; id: string; name: string; on: boolean }
 
+/** What an answer is about, so a surface can add its own picture or button (Telegram's Today card). */
+export type AnswerTopic = 'today' | 'money' | 'help' | 'pause'
+
 export type VoiceOutcome =
-  | { kind: 'answer'; lines: string[] }
+  | { kind: 'answer'; lines: string[]; topic?: AnswerTopic; connectionId?: string; help?: HelpTopic }
   /** A coin's price that wasn't in the snapshot: looked up live. */
   | { kind: 'price'; symbol: string }
   | {
@@ -406,6 +420,14 @@ export type VoiceOutcome =
       watched: { slug: string; tokenId: string } | null
       search: string | null
     }
+  /**
+   * Said from live state by the account itself (`refineVoice`), never by the
+   * model: the day's change, money readiness, pausing alerts, Add money.
+   */
+  | { kind: 'today' }
+  | { kind: 'money'; connectionId: string | null }
+  | { kind: 'pause'; on: boolean }
+  | { kind: 'addMoney'; connectionId: string }
 
 const refuse = (...lines: string[]): VoiceOutcome => ({ kind: 'refuse', lines })
 
@@ -440,6 +462,48 @@ function usdOf(value: number | null, fallback: number): number | null {
 }
 
 /**
+ * "How do I…", in fixed words, so the lens, the website and Telegram say the
+ * same thing. Two lines each, short enough for the lens.
+ */
+const HELP: Record<HelpTopic, [string, string]> = {
+  connect: ['Connect apps on usesoba.xyz', 'Home, then Connect an app'],
+  glasses: ['Link at usesoba.xyz/link', 'Type the code these glasses show'],
+  telegram: ['Link Telegram in Settings', 'On usesoba.xyz, then Start in the bot'],
+  add_money: ['Say “add money to” and the app', 'Or open the app, then Add money'],
+  shortcuts: ['Shortcuts watch and act for you', 'Say “when ETH liq is under 5%…”'],
+  calls: ['Forward a call to Sōba on Telegram', 'It shows here; tap to copy it'],
+  practice: ['Practice is test money, Real is yours', 'Switch in the menu or on the website'],
+  voice: ['Ask about PnL, prices or an app', 'Or say “close half my ETH”'],
+}
+
+/**
+ * Apps said by name in what was heard ("Bybit", "hyper liquid"). The reader
+ * matches words loosely and once took "Bybit" for the Binance account; the
+ * app someone names is checked here, never swapped for another.
+ */
+export function spokenApps(heard: string): VenueId[] {
+  const said = heard.toLowerCase()
+  const compact = said.replace(/[^a-z]/g, '')
+  return (Object.keys(VENUES) as VenueId[]).filter((id) => {
+    const name = VENUES[id].name.toLowerCase().replace(/ wallet$/, '')
+    return name.length >= 6
+      ? compact.includes(name.replace(/[^a-z]/g, ''))
+      : new RegExp(`\\b${name}\\b`).test(said)
+  })
+}
+
+/** Why the app the reader picked isn't the one they named, or null when it is (or none was named). */
+function wrongApp(heard: string | undefined, world: VoiceWorld, picked: VenueId | null): VoiceOutcome | null {
+  const named = heard ? spokenApps(heard) : []
+  if (!named.length || (picked && named.includes(picked))) return null
+  const here = new Set([...world.apps.values()].map((a) => a.venue))
+  const missing = named.find((id) => !here.has(id))
+  if (missing)
+    return refuse(`${VENUES[missing].name} isn’t connected here`, 'Connect it, or switch Real / Practice')
+  return picked ? refuse('Didn’t catch which app', 'Say it again with the app’s name') : null
+}
+
+/**
  * Checks the model's reading against the user's real accounts and turns it into
  * an answer, a ticket with its read-back, or a plain reason it can't be done.
  * `priceNow` gives a coin's live price, for the alert's read-back.
@@ -448,6 +512,8 @@ export function resolveIntent(
   intent: Intent,
   world: VoiceWorld,
   priceNow: (symbol: string) => number | null,
+  /** What was said, to check an app named in it against the one the reader picked. */
+  heard?: string,
 ): VoiceOutcome {
   switch (intent.kind) {
     case 'answer': {
@@ -467,10 +533,16 @@ export function resolveIntent(
       const lines = cleanLines(intent.lines)
       return refuse(...(lines.length ? lines : ['Didn’t get that', 'Try "close half my ETH"']))
     }
-    case 'action':
-      return world.readOnly
-        ? refuse('The demo is read-only', 'Link your own to trade')
-        : resolveAction(intent, world, priceNow)
+    case 'action': {
+      if (world.readOnly) return refuse('The demo is read-only', 'Link your own to trade')
+      const a = intent.action
+      // Verbs that act on a whole app: the one named is the one used.
+      if (a && ['add_money', 'open', 'swap', 'move'].includes(a.verb)) {
+        const wrong = wrongApp(heard, world, world.apps.get(a.ref)?.venue ?? null)
+        if (wrong) return wrong
+      }
+      return resolveAction(intent, world, priceNow)
+    }
     case 'alert':
       return world.readOnly
         ? refuse('The demo is read-only', 'Link your own to set alerts')
@@ -479,6 +551,25 @@ export function resolveIntent(
       return world.readOnly
         ? refuse('The demo is read-only', 'Link your own to make shortcuts')
         : resolveRule(intent.rule, world, priceNow)
+    case 'today':
+      return { kind: 'today' }
+    case 'money': {
+      const wrong = wrongApp(heard, world, (intent.app && world.apps.get(intent.app)?.venue) || null)
+      if (wrong) return wrong
+      if (!intent.app) return { kind: 'money', connectionId: null }
+      const app = world.apps.get(intent.app)
+      return app
+        ? { kind: 'money', connectionId: app.connectionId }
+        : refuse('Couldn’t find that app', 'Say its name, like “Bybit”')
+    }
+    case 'pause':
+      return world.readOnly
+        ? refuse('The demo is read-only', 'Link your own for alerts')
+        : { kind: 'pause', on: intent.pause !== false }
+    case 'help': {
+      const topic = intent.help ?? 'voice'
+      return { kind: 'answer', lines: [...HELP[topic]], topic: 'help', help: topic }
+    }
   }
 }
 
@@ -701,6 +792,12 @@ function resolveAction(
       mode: b.mode,
       ...predictionWords(b, exact, world.account(b.connectionId)),
     }
+  }
+
+  if (a.verb === 'add_money') {
+    const app = world.apps.get(a.ref)
+    if (!app) return refuse('Which app?', 'Say “add money to” and its name')
+    return { kind: 'addMoney', connectionId: app.connectionId }
   }
 
   if (a.verb === 'open') return resolveOpen(a, world, priceNow)

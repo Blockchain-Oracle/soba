@@ -11,6 +11,19 @@ import { readerAvailable, readStructured } from '../llm/reader'
 
 const TIMEOUT_MS = 20_000
 
+/** What "how do I…" can be about; each has fixed words on the server (`world.ts` HELP). */
+const HELP_TOPICS = [
+  'connect',
+  'glasses',
+  'telegram',
+  'add_money',
+  'shortcuts',
+  'calls',
+  'practice',
+  'voice',
+] as const
+export type HelpTopic = (typeof HELP_TOPICS)[number]
+
 /** A standing rule (a Sōba shortcut), as the model reads it; the server builds and checks the real one. */
 const RuleIntentSchema = z.object({
   /** make: a new rule from what they said. on / off: switch one of snapshot.rules (ref r…). */
@@ -60,7 +73,7 @@ const RuleIntentSchema = z.object({
 })
 
 const IntentSchema = z.object({
-  kind: z.enum(['answer', 'price', 'action', 'alert', 'rule', 'unclear']),
+  kind: z.enum(['answer', 'price', 'action', 'alert', 'rule', 'today', 'money', 'pause', 'help', 'unclear']),
   /** answer: one or two short lines. unclear: one short line on why, and what to say instead. */
   lines: z.array(z.string()),
   /** price: the coin's ticker, looked up live on the server. Else null. */
@@ -84,6 +97,7 @@ const IntentSchema = z.object({
         'swap',
         'move',
         'bet',
+        'add_money',
       ]),
       /**
        * A position (p…), bet (b…), order (o…) or shortcut (s…) ref from the
@@ -125,6 +139,12 @@ const IntentSchema = z.object({
     })
     .nullable(),
   rule: RuleIntentSchema.nullable(),
+  /** money: the app (a…) they asked about, or null for all of them. */
+  app: z.string().nullable(),
+  /** pause: true pauses alerts for a while, false turns them back on. */
+  pause: z.boolean().nullable(),
+  /** help: what they asked how to do in Sōba. */
+  help: z.enum(HELP_TOPICS).nullable(),
 })
 export type Intent = z.infer<typeof IntentSchema>
 export type RuleIntent = z.infer<typeof RuleIntentSchema>
@@ -151,12 +171,23 @@ action: a change to one position, bet or shortcut in the snapshot.
 - Shortcuts (ref s…): when they ask for one of the listed shortcuts, such as a send to a contact, copying or ignoring a call, or muting alerts, use verb shortcut with its ref.
 - Spot swaps (ref a…; preserve a named app even when canSwap is false): verb swap, symbol the coin bought or sold (never the app's quote coin), direction buy (spend the quote coin on it) or sell (turn it into the quote coin), and usd in dollars or percent of what's held ("half my ETH" is percent 50). "Swap ETH to USDC", "sell my ETH" and "cash out my HYPE" sell; "swap USDC to HYPE" and "buy $20 of HYPE" buy. USDC and USDT both mean the app's quote coin. Pick the app that holds the coin (or lists it) when they don't name one. Two coins that are both not the quote coin: unclear, saying to swap through the quote coin. Wallets (Trust, Gram) swap on one network at a time: put the network they name in network ("on Base" is Base, "Sepolia", "TON"), otherwise null; every other action leaves network null.
 - Moving money between spot and perps (or futures) on the same app (ref a…; preserve a named app even when canMove is false): verb move, to spot or perps, usd the amount (or null for their preset).
+- Adding money to an app ("add money to Bybit", "top up practice", "top up my demo", "get practice money", "move money from funding"): verb add_money, ref the app's a… ref. "Practice" or "demo" without an app is the one app whose addMoney says practice money; two such apps: unclear, asking which. addMoney on each app is what it would do. An app they name that isn't in apps: unclear, as for money.
 - The ref must come from the snapshot. If two match and they didn't say which (the same coin on two apps), use unclear and ask which app.
 - Sōba can't move money between apps or withdraw: use unclear for those.
 
+Winnings ("claim my winnings", "did I win anything"): answer from bets where won is true, their valueUsd as they are, then "Claim it on the website". None won: say that first.
+
 Earning questions ("how much am I earning", "what's my staking at"): answer from earning (each product's amount, value and yearly rate), as they are.
 
-Balance questions ("what's my balance", "how much can I trade"): answer from totals (valueUsd, freeUsd) and apps, as they are. Example: ["$12,430.20 total", "$3,210.50 free to trade"]. When apps is empty, any question about the account itself (balance, PnL, positions, bets) gets exactly ["No apps connected yet", "Connect one on the website"].
+Balance questions ("what's my balance", "what am I worth"): answer from totals (valueUsd, freeUsd) and apps, as they are. Example: ["$12,430.20 total", "$3,210.50 free to trade"]. When apps is empty, any question about the account itself (balance, PnL, positions, bets) gets exactly ["No apps connected yet", "Connect one on the website"].
+
+today: how their day is going ("how am I doing", "what's my PnL today", "am I up today", "how was today"). The server works out the day; lines is [].
+
+money: how much they can trade, or whether an app's money is where it trades ("how much can I trade on Bybit", "is Binance ready to trade", "where's my money on Binance", "what's free"). app is the named app's a… ref, or null for all apps. The server says it from the live balance; lines is []. An app they name that isn't in apps: unclear, ["{App} isn’t connected here", "Connect it, or switch Real / Practice"].
+
+pause: alerts quiet for a while ("mute alerts", "pause notifications", "quiet for a bit") is pause true; "unmute", "resume alerts", "alerts back on" is pause false. lines is [].
+
+help: how to do something in Sōba ("how do I connect Bybit", "how do I link Telegram", "how do I get practice money", "how do shortcuts work", "how do I copy a call", "what can I say"). help is the topic: connect (connecting an app, an exchange or a wallet), glasses (linking these glasses), telegram, add_money (adding, depositing or getting practice money), shortcuts (shortcuts, rules, automation), calls (trading calls, copying a call), practice (Real and Practice), voice (what they can say). lines is [].
 
 alert: tell them when a coin or a watched market reaches a price. For a coin, symbol is the uppercase ticker ("70k" is 70000) and ref is the watched coin's ref or null. For a watched market, ref is its ref, symbol is null, and price is the outcome's price in cents.
 
@@ -166,7 +197,7 @@ rule: a standing rule that watches for something and then acts or tells them, no
 
 unclear: anything else, or a request you can't place. lines: two lines, each at most 40 characters: why, then what they could say instead. Never guess at a trade.
 
-Fill fields that don't apply to the kind with null, and lines with [] for price, action, alert and rule.`
+Fill fields that don't apply to the kind with null, and lines with [] for price, action, alert, rule, today, money, pause and help.`
 
 /** Spoken commands can be read on this server: an OpenAI key is configured. */
 export function intentAvailable(): boolean {

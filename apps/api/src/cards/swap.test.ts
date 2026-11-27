@@ -160,6 +160,9 @@ const action = (more: Partial<NonNullable<Intent['action']>>): Intent => ({
   priceOf: null,
   rule: null,
   alert: null,
+  app: null,
+  pause: null,
+  help: null,
   action: {
     verb: 'swap',
     ref: '',

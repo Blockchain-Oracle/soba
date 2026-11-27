@@ -429,9 +429,27 @@ export function useUnfollowChannel() {
 
 // ── Ask Sōba and trading ────────────────────────────────────────────────
 
+/** What "how do I…" was about (the server's fixed help words). */
+export type AskHelpTopic =
+  | 'connect'
+  | 'glasses'
+  | 'telegram'
+  | 'add_money'
+  | 'shortcuts'
+  | 'calls'
+  | 'practice'
+  | 'voice'
+
 /** What Ask Sōba says back: an answer, a reason it can't, or a trade waiting for its confirm. */
 export type AskReply =
-  | { kind: 'answer'; lines: string[] }
+  /** topic: what it's about, for a follow-up button (Add money on that app, the help's own page). */
+  | {
+      kind: 'answer'
+      lines: string[]
+      topic?: 'today' | 'money' | 'help' | 'pause'
+      connectionId?: string
+      help?: AskHelpTopic
+    }
   | { kind: 'refuse'; lines: string[] }
   | { kind: 'ticket'; ticket: TicketView }
 

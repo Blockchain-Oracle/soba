@@ -189,7 +189,7 @@ export class VoiceSession {
       return
     }
     const outcome = await target.engine.refineVoice(
-      resolveIntent(read.intent, world, (symbol) => coins.quote(symbol).price),
+      resolveIntent(read.intent, world, (symbol) => coins.quote(symbol).price, heard),
     )
     if (run !== this.run) return
     this.show(outcome, heard, target)
@@ -255,6 +255,9 @@ export class VoiceSession {
         this.deps.send({ t: 'interrupt', card, open: actionId, voice: true })
         return
       }
+      // Said from live state in refineVoice; one that reaches here wasn't.
+      default:
+        this.leave(['Didn’t get that', 'Try again in a moment'], heard)
     }
   }
 

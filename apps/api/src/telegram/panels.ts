@@ -1,9 +1,8 @@
 import { formatUsd, type Portfolio, VENUES } from '@soba/core'
 import { InlineKeyboard, InputFile } from 'grammy'
 import { recentCalls, scorecards } from '../calls/repo'
-import { getConnection, liveConnections } from '../connections/repo'
+import { getConnection } from '../connections/repo'
 import { env } from '../env'
-import { portfolioHistory } from '../history/history'
 import { liveFor } from '../live/user-live'
 import { polymarketDeposit } from '../venues/polymarket/bridge'
 import { html } from './api'
@@ -45,36 +44,21 @@ const ago = (ms: number) => {
   return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`
 }
 const back = (k: InlineKeyboard) => k.row().text('← Home', 'p:home')
-/** How long a panel waits for the day's history before drawing without its line. */
-const HISTORY_WAIT_MS = 3000
 
 async function dayOf(userId: string): Promise<{ portfolio: Portfolio; data: DayData }> {
   const live = liveFor(userId)
   const portfolio = await live.readPortfolio()
-  // The day's line is a nice-to-have: a slow app's history never holds the panel up.
-  const history = await Promise.race([
-    portfolioHistory({
-      connections: await liveConnections(userId),
-      mode: portfolio.mode,
-      range: '1d',
-      live: live.liveValues(),
-    }).catch(() => null),
-    new Promise<null>((resolve) => setTimeout(() => resolve(null), HISTORY_WAIT_MS)),
-  ])
-  const worth = portfolio.totals.valueUsd
-  const first = history?.value.find((v) => v !== null) ?? null
-  // Today's change only when every app has a value now: a missing one would read as a loss.
-  const complete = portfolio.connections.every((c) => c.valueUsd !== null)
-  const todayUsd = complete && worth !== null && first !== null ? worth - first : null
+  // The same day figure as the lens and voice; a slow app's history never holds the panel up.
+  const day = await live.dayNow(portfolio)
   const calls = (await recentCalls(userId, 30)).filter((c) => c.status === 'armed')
   return {
     portfolio,
     data: {
       mode: portfolio.mode,
-      worthUsd: worth,
-      todayUsd,
-      todayPct: todayUsd !== null && first ? (todayUsd / first) * 100 : null,
-      day: history?.value ?? [],
+      worthUsd: day.worthUsd,
+      todayUsd: day.todayUsd,
+      todayPct: day.todayPct,
+      day: day.day,
       open: portfolio.totals.positions + portfolio.totals.predictions,
       callsWaiting: calls.length,
       glassesOn: live.glassesOn,
@@ -351,7 +335,13 @@ export async function moneyFor(userId: string, connectionId: string): Promise<Pa
 }
 
 /** Send a panel as a new message (/start, /settings, linking, the daily picture). */
-export async function sendPanel(chatId: string, userId: string, id: PanelId = 'home'): Promise<boolean> {
+export async function sendPanel(
+  chatId: string,
+  userId: string,
+  id: PanelId = 'home',
+  /** lead: an answer's own lines above the panel's caption (Ask). replyTo: the message it answers. */
+  opts: { lead?: string; replyTo?: number } = {},
+): Promise<boolean> {
   const api = telegramClient()?.api
   if (!api) return false
   // Drawing takes a moment: Telegram shows "sending photo…" meanwhile.
@@ -359,9 +349,12 @@ export async function sendPanel(chatId: string, userId: string, id: PanelId = 'h
   const panel = await panelFor(userId, id)
   try {
     await api.sendPhoto(chatId, new InputFile(await png(panel.picture), 'soba.png'), {
-      caption: panel.caption,
+      caption: opts.lead ? `${opts.lead}\n\n${panel.caption}` : panel.caption,
       parse_mode: 'HTML',
       reply_markup: panel.keyboard,
+      ...(opts.replyTo
+        ? { reply_parameters: { message_id: opts.replyTo, allow_sending_without_reply: true } }
+        : {}),
     })
     return true
   } catch (error) {

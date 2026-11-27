@@ -26,6 +26,7 @@ import { env } from '../env'
 import { liveFor } from '../live/user-live'
 import type { FundAction } from '../money/fund'
 import { html, send, setBotUsername } from './api'
+import { answerInChat, confirmInChat, hearVoiceNote, looksLikeCall } from './ask'
 import { telegramClient } from './client'
 import {
   DEPOSIT_NETWORKS,
@@ -83,7 +84,7 @@ const CONSENT_TEXT =
 
 /** /help's caption, under the picture of the three ways. */
 const HOW_TO = (bot: string) =>
-  `<b>Send me calls three ways</b>\nForward one here · reply to one in a group and mention @${bot} · add me to your channel as admin.\nEach reaches your glasses; copy it there or here.`
+  `<b>Send me calls three ways</b>\nForward one here · reply to one in a group and mention @${bot} · add me to your channel as admin.\nEach reaches your glasses; copy it there or here.\n\n<b>Or ask me</b>\nType it or send a voice note: “how am I doing”, “top up practice”.`
 
 const consentKeyboard = () => new InlineKeyboard().text('Allow', 'consent:yes').text('Not now', 'consent:no')
 
@@ -288,8 +289,21 @@ function build(b: Bot): Bot {
     }
     return link
   }
-  /** Show a panel in the tapped message: picture, caption and buttons together. */
+  /** The tapped message is a picture (a panel), not an answer's text. */
+  const onPicture = (ctx: CallbackQueryContext<Context>) => {
+    const msg = ctx.callbackQuery.message
+    return Boolean(msg && 'photo' in msg && msg.photo)
+  }
+  /** Show a panel in the tapped message: picture, caption and buttons together (a new one under text). */
   const show = async (ctx: CallbackQueryContext<Context>, panel: Panel) => {
+    if (!onPicture(ctx)) {
+      await ctx.replyWithPhoto(new InputFile(await png(panel.picture), 'soba.png'), {
+        caption: panel.caption,
+        parse_mode: 'HTML',
+        reply_markup: panel.keyboard,
+      })
+      return
+    }
     await ctx
       .editMessageMedia(
         {
@@ -341,7 +355,22 @@ function build(b: Bot): Bot {
     if (!link) return
     await ctx.answerCallbackQuery()
     const panel = await moneyFor(link.userId, ctx.match[1] ?? '')
-    if (panel) await words(ctx, panel.caption, panel.keyboard)
+    if (panel) await (onPicture(ctx) ? words(ctx, panel.caption, panel.keyboard) : show(ctx, panel))
+  })
+
+  // An asked trade's read-back (R6-11): Confirm sends it once, through the same path as the lens.
+  b.callbackQuery(/^ak(!|x):(.+)$/, async (ctx) => {
+    const link = await owner(ctx)
+    if (!link) return
+    const [, go, ticketId = ''] = ctx.match
+    if (go === '!') await ctx.answerCallbackQuery({ text: 'Sending…' }).catch(() => {})
+    const { toast } = await confirmInChat({
+      userId: link.userId,
+      ticketId,
+      go: go === '!',
+      edit: (text) => ctx.editMessageText(text, { parse_mode: 'HTML' }).catch(notModified),
+    })
+    if (go !== '!') await ctx.answerCallbackQuery({ text: toast }).catch(() => {})
   })
   b.callbackQuery(/^p(t|f)(?<go>!?):(.+)$/, async (ctx) => {
     const link = await owner(ctx)
@@ -626,6 +655,37 @@ function build(b: Bot): Bot {
         parse_mode: 'HTML',
         reply_markup: connectKeyboard(),
       })
+      return
+    }
+    // Ask (R6-11): a voice note, or typed words that aren't a call, get the lens's answers.
+    const ask = (text: string, heard?: boolean) =>
+      answerInChat({
+        chatId: String(ctx.chat.id),
+        userId: link.userId,
+        firstName: ctx.from.first_name,
+        text,
+        replyTo: msg.message_id,
+        heard,
+      })
+    if (msg.voice) {
+      await ctx.replyWithChatAction('typing').catch(() => {})
+      const heard = await hearVoiceNote({
+        fileId: msg.voice.file_id,
+        seconds: msg.voice.duration,
+        bytes: msg.voice.file_size,
+        keyterms: liveFor(link.userId).askKeyterms(ctx.from.first_name),
+      })
+      if (!heard.ok) {
+        await ctx.reply(`🤷 ${html(heard.reason)}. Try again, or type it.`, {
+          reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true },
+        })
+        return
+      }
+      await ask(heard.text, true)
+      return
+    }
+    if (msg.text && !originOf(msg).forwarded && !looksLikeCall(msg.text)) {
+      await ask(msg.text)
       return
     }
     if (!link.consentAt) {

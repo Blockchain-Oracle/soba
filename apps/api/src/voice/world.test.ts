@@ -4,7 +4,7 @@ import { DEFAULT_GLASSES_SETTINGS, type Portfolio, VOICE, type WatchItem } from 
 import type { Position, PredictionPosition } from '../venues/types'
 import type { Intent } from './intent'
 import { cleanKeyterms } from './stt'
-import { buildWorld, resolveIntent, type VoiceWorld } from './world'
+import { buildWorld, resolveIntent, spokenApps, type VoiceWorld } from './world'
 
 const NOW = Date.UTC(2026, 10, 25, 12)
 
@@ -121,6 +121,9 @@ const intent = (over: Partial<Intent>): Intent => ({
   action: null,
   rule: null,
   alert: null,
+  app: null,
+  pause: null,
+  help: null,
   ...over,
 })
 
@@ -363,5 +366,40 @@ describe('voice: opening, targets, leverage and cancelling', () => {
     const snap = world().snapshot as { totals: { freeUsd: number | null }; canOpen: boolean }
     assert.equal(snap.totals.freeUsd, 1_000)
     assert.equal(snap.canOpen, true)
+  })
+})
+
+describe('voice: the app someone names', () => {
+  it('hears app names loosely but never takes one app for another', () => {
+    assert.deepEqual(spokenApps('how much can I trade on bybit'), ['bybit'])
+    assert.deepEqual(spokenApps('long BTC on hyper liquid'), ['hyperliquid'])
+    assert.deepEqual(spokenApps('how do I link telegram'), [])
+  })
+
+  it('refuses an app that isn’t connected instead of using another one', () => {
+    const money = resolveIntent(
+      intent({ kind: 'money', app: 'a1' }),
+      world(),
+      prices,
+      'what can I trade on Bybit',
+    )
+    assert.deepEqual(money, {
+      kind: 'refuse',
+      lines: ['Bybit isn’t connected here', 'Connect it, or switch Real / Practice'],
+    })
+    const open = resolveIntent(
+      act('open', '', { symbol: 'BTC', side: 'long' }),
+      world(),
+      prices,
+      'long BTC on OKX',
+    )
+    assert.equal(open.kind, 'refuse')
+    const named = resolveIntent(
+      intent({ kind: 'money', app: 'a1' }),
+      world(),
+      prices,
+      'how much on Hyperliquid',
+    )
+    assert.equal(named.kind, 'money')
   })
 })

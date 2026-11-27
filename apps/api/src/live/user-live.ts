@@ -176,7 +176,6 @@ import {
 import { isDemoUser } from '../demo/constants'
 import { hub } from '../gateway/hub'
 import type { ActivityLookups } from '../glasses/activity'
-import { portfolioHistory } from '../history/history'
 import { recordValue } from '../history/store'
 import { betMarketOf, betQuote, listBets } from '../market/bets'
 import { coins } from '../market/coins'
@@ -354,12 +353,16 @@ const PRACTICE_TOP_UP_BELOW_USD = 1_000
 const MAX_SHARE = 0.98
 /** How often Home's "today" re-reads the day's history. */
 const LENS_TODAY_MS = 5 * 60_000
+/** How long an answer about the day waits for history before answering without its change. */
+const DAY_WAIT_MS = 3000
 
 /** A winner this close to its entry has nothing to lock yet. */
 const BULK_MIN_ENTRY_PCT = 0.1
 
+import type { HelpTopic } from '../voice/intent'
 import { speechAvailable } from '../voice/stt'
 import {
+  type AnswerTopic,
   buildWorld,
   resolveIntent,
   type VoiceOutcome,
@@ -395,6 +398,7 @@ import { quoteFor } from '../watchlist/quotes'
 import { addPriceAlert, addWatchItem, listWatchlist, markPriceAlertFired } from '../watchlist/repo'
 import { withProtection } from './protection'
 import { plainReason } from './reason'
+import { type DayFigures, dayLines, readDay } from './today'
 
 /** A viewer with no glasses: the public demo's deck as its glasses would show it. */
 const PREVIEW: GlassesSink = {
@@ -1394,15 +1398,31 @@ export class UserLive {
       // Another network's figure never stands in for this one's while it loads.
       const usd = this.today.mode === mode ? this.today.usd : null
       this.today = { usd, at: Date.now(), mode }
-      void portfolioHistory({ connections: this.connections, mode, range: '1d' })
-        .then((h) => {
+      void readDay({ portfolio: this.portfolio(), connections: this.connections, live: this.liveValues() })
+        .then((d) => {
           if (this.mode !== mode) return
-          this.today = { usd: h.change.usd, at: Date.now(), mode }
+          this.today = { usd: d.todayUsd, at: Date.now(), mode }
           this.scheduleDeckPush()
         })
         .catch(() => {})
     }
     return this.today.mode === this.mode ? this.today.usd : null
+  }
+
+  /**
+   * The day so far, read now (Telegram's Today, "how am I doing" by voice):
+   * the same figure the lens's Home header shows, which it also refreshes.
+   */
+  async dayNow(portfolio: Portfolio = this.portfolio()): Promise<DayFigures> {
+    const mode = this.mode
+    const day = await readDay({
+      portfolio,
+      connections: this.connections,
+      live: this.liveValues(),
+      waitMs: DAY_WAIT_MS,
+    })
+    if (day.todayUsd !== null && this.mode === mode) this.today = { usd: day.todayUsd, at: Date.now(), mode }
+    return day
   }
 
   /**
@@ -4015,11 +4035,18 @@ export class UserLive {
             (read as { ok: true; intent: Intent }).intent,
             world,
             (symbol) => coins.quote(symbol).price,
+            text,
           ),
         ))
       switch (outcome.kind) {
         case 'answer':
-          return { kind: 'answer', lines: outcome.lines }
+          return {
+            kind: 'answer',
+            lines: outcome.lines,
+            ...(outcome.topic ? { topic: outcome.topic } : {}),
+            ...(outcome.connectionId ? { connectionId: outcome.connectionId } : {}),
+            ...(outcome.help ? { help: outcome.help } : {}),
+          }
         case 'refuse':
           return { kind: 'refuse', lines: outcome.lines }
         case 'findBet':
@@ -4051,6 +4078,9 @@ export class UserLive {
             },
           }
         }
+        // Said from live state in refineVoice; one that reaches here wasn't.
+        default:
+          return { kind: 'refuse', lines: ['Didn’t get that', 'Try again in a moment'] }
       }
     } finally {
       release()
@@ -4101,12 +4131,111 @@ export class UserLive {
   }
 
   /**
+   * "How much can I trade on Bybit", "is Binance ready" (R6-11): what's free
+   * where the app trades, or where the money is and the fix, in readiness's
+   * own words. Without an app, what's free across the trading apps.
+   */
+  private moneyAnswer(connectionId: string | null): VoiceOutcome {
+    const answer = (lines: string[], id?: string): VoiceOutcome => ({
+      kind: 'answer',
+      topic: 'money',
+      lines,
+      ...(id ? { connectionId: id } : {}),
+    })
+    const portfolio = this.portfolio()
+    if (!portfolio.connections.length) return answer(['No apps connected yet', 'Connect one on the website'])
+    if (connectionId) {
+      const view = this.fundView(connectionId)
+      if (!view)
+        return { kind: 'refuse', lines: ['That app isn’t in this view', 'Switch Real / Practice first'] }
+      const r = view.readiness
+      if (r.state === 'checking')
+        return answer([`Still reading ${view.app}`, 'Ask again in a moment'], connectionId)
+      if (r.state !== 'ready')
+        return answer([r.copy, r.fixCopy ?? view.routes[0]?.title ?? 'Add money'], connectionId)
+      const total = view.totalUsd === null ? '' : `, ${formatUsd(view.totalUsd)} total`
+      if (view.free === null)
+        return answer(
+          [`${formatUsd(view.totalUsd ?? 0)} on ${view.app}`, 'Spends the coin you pick'],
+          connectionId,
+        )
+      return answer([`${formatUsd(r.freeUsd)} free on ${view.app}`, `Ready to trade${total}`], connectionId)
+    }
+    const views = portfolio.connections
+      .map((c) => this.fundView(c.connectionId))
+      .filter((v): v is FundView => v !== null && v.free !== null)
+    if (!views.length) return answer(['No trading apps connected', 'Wallets spend the coin you pick'])
+    const free = views.reduce((sum, v) => sum + (v.readiness.state === 'ready' ? v.readiness.freeUsd : 0), 0)
+    const off = views.find((v) => v.readiness.short !== null)
+    const where = views.length === 1 ? `on ${views[0]?.app}` : `on ${views.length} apps`
+    return answer([
+      `${formatUsd(free)} free to trade ${where}`,
+      off ? `${off.app}: ${off.readiness.short}` : 'All ready to trade',
+    ])
+  }
+
+  /**
+   * "Add money to Bybit", "top up practice" (R6-11): the first way Add money
+   * lists for that app, as a review to tap (a practice top-up, a move from
+   * Funding or spot), or in words when it's the user's own step (a deposit,
+   * a faucet), with Add money one tap away on the website and Telegram.
+   */
+  private async addMoneyOutcome(connectionId: string): Promise<VoiceOutcome> {
+    const view = this.fundView(connectionId)
+    if (!view)
+      return { kind: 'refuse', lines: ['That app isn’t in this view', 'Switch Real / Practice first'] }
+    const route = view.routes[0]
+    if (!route) return { kind: 'refuse', lines: [`No way to add money to ${view.app} here`] }
+    const request: TradeRequest | null =
+      route.kind === 'top-up'
+        ? { kind: 'topUp', connectionId }
+        : route.kind === 'move-funding'
+          ? { kind: 'fundMove', connectionId, coin: route.coin, amountUsd: route.amountUsd }
+          : route.kind === 'move-spot'
+            ? { kind: 'transfer', connectionId, to: 'perps', amountUsd: route.amountUsd }
+            : null
+    if (!request) {
+      // "On Binance Demo" is a button's title; said, it's where to go.
+      const title = route.kind === 'at-app' ? route.title.replace(/^On /, 'Add it on ') : route.title
+      return { kind: 'answer', topic: 'money', connectionId, lines: [title, route.detail] }
+    }
+    const worded = await this.wordRequest(request)
+    if ('refusal' in worded) return { kind: 'refuse', lines: worded.refusal }
+    const blocked = this.refusal(connectionId, actionForOrder(worded.order), 0, 'voice')
+    if (blocked) return { kind: 'refuse', lines: blocked }
+    return {
+      kind: 'ticket',
+      ticket: worded.order,
+      title: view.app,
+      mode: view.world === 'Real' ? 'live' : 'test',
+      label: worded.label,
+      confirm: worded.confirm,
+    }
+  }
+
+  /**
    * A spoken swap is worded again here, like the website's, with the venue's
    * own price and what the account holds now (Hyperliquid Testnet has prices
    * of its own), so the read-back is what will happen.
    */
   async refineVoice(outcome: VoiceOutcome): Promise<VoiceOutcome> {
     if (outcome.kind === 'findBet') return this.findBet(outcome)
+    if (outcome.kind === 'today') {
+      const portfolio = this.portfolio()
+      return { kind: 'answer', topic: 'today', lines: dayLines(await this.dayNow(portfolio), portfolio) }
+    }
+    if (outcome.kind === 'money') return this.moneyAnswer(outcome.connectionId)
+    if (outcome.kind === 'addMoney') return this.addMoneyOutcome(outcome.connectionId)
+    if (outcome.kind === 'pause') {
+      const until = await this.mute(outcome.on)
+      return {
+        kind: 'answer',
+        topic: 'pause',
+        lines: until
+          ? [`Alerts paused for ${Math.round(ALERTS.muteMs / 60_000)} min`, 'Say “alerts back on” to end it']
+          : ['Alerts are back on', 'New ones show as they come'],
+      }
+    }
     if (outcome.kind === 'ticket' && outcome.ticket.kind === 'open' && outcome.ticket.order.protectPct) {
       // A spoken open's stop and target are priced here, on its own network (Testnet has its own
       // prices), and printed as they're sent: the read-back's prices are the prices that run.
@@ -5838,6 +5967,10 @@ export class UserLive {
       marketOf: cachedContext,
       account: (connectionId) => this.accountName(connectionId),
       earn: this.earnForLens(),
+      moneyOf: (connectionId) => {
+        const view = this.fundView(connectionId)
+        return { short: view?.readiness.short ?? null, addMoney: view?.routes[0]?.title ?? null }
+      },
     })
   }
 
@@ -6717,7 +6850,8 @@ export class UserLive {
 
 /** What Ask Sōba says back: an answer, a reason it can't, or a ticket waiting for its confirm. */
 export type AskReply =
-  | { kind: 'answer'; lines: string[] }
+  /** topic and connectionId let a surface add its own button or picture (Add money, Telegram's Today). */
+  | { kind: 'answer'; lines: string[]; topic?: AnswerTopic; connectionId?: string; help?: HelpTopic }
   | { kind: 'refuse'; lines: string[] }
   | { kind: 'ticket'; ticket: TicketView }
 
