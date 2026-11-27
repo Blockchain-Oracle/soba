@@ -37,6 +37,10 @@ interface PhoneState {
   lens: GlassView | null
   /** Shortcuts, each with its switch (made and edited on the website or by voice). */
   shortcuts: ShortcutSummary[]
+  /** The glasses themselves, from the Even app's sensor: worn, off the face, or in their case. */
+  glasses: 'on' | 'off' | 'case' | null
+  /** When this page last had Sōba, for "Offline · since 14:05". */
+  lastOnlineAt: number | null
 }
 
 const state: PhoneState = {
@@ -49,6 +53,8 @@ const state: PhoneState = {
   prefs: null,
   lens: null,
   shortcuts: [],
+  glasses: null,
+  lastOnlineAt: null,
 }
 
 /** Sōba's mark, as on the website: a tiny lit lens, three lines of green light on black glass. */
@@ -145,6 +151,7 @@ export function mountPhone(handlers: PhoneHandlers): void {
 }
 
 export function setPhoneStatus(conn: ConnState): void {
+  if (state.conn === 'open' && conn !== 'open') state.lastOnlineAt = Date.now()
   state.conn = conn
   if (conn !== 'open') {
     state.pairing = null
@@ -153,6 +160,12 @@ export function setPhoneStatus(conn: ConnState): void {
     pending = null
     phoneError = ''
   }
+  render()
+}
+
+/** The glasses' own state, so the page says where they are, not only whether Sōba answers. */
+export function setGlasses(glasses: PhoneState['glasses']): void {
+  state.glasses = glasses
   render()
 }
 
@@ -241,6 +254,13 @@ async function copyLink(button: HTMLElement, text: string): Promise<void> {
   }, 2_500)
 }
 
+/** A link inside a line (a fix, Add money): copied, like every link here, never opened. */
+function inlineCopy(url: string, label: string): string {
+  return `<button type="button" class="inline-copy" data-copy="${escapeHtml(url)}">${
+    copied === url ? 'Copied' : `Copy ${escapeHtml(label.charAt(0).toLowerCase() + label.slice(1))} link`
+  }</button>`
+}
+
 /** A button that copies a link; it says "Copied" for a moment after. */
 function copyButton(url: string, label: string, primary = false): string {
   const done = copied === url
@@ -283,10 +303,10 @@ function appRows(): string {
       const c = app.condition
       const href = c && fixHref(c)
       const status = c
-        ? `<small>${escapeHtml(c.copy)}${href && c.fixCopy ? ` · <a href="${escapeHtml(new URL(href, config.webOrigin).href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(c.fixCopy)}</a>` : ''}</small>`
+        ? `<small>${escapeHtml(c.copy)}${href && c.fixCopy ? ` · ${inlineCopy(new URL(href, config.webOrigin).href, c.fixCopy)}` : ''}</small>`
         : app.money
-          ? // Money isn't where it trades: the line, and Add money on the app's page (links copy here).
-            `<small>${escapeHtml(app.money.copy)} · <a href="${escapeHtml(new URL(`/app/${venue}`, config.webOrigin).href)}" target="_blank" rel="noopener noreferrer">Add money</a></small>`
+          ? // Money isn't where it trades: the line, and Add money on the app's page.
+            `<small>${escapeHtml(app.money.copy)} · ${inlineCopy(new URL(`/app/${venue}`, config.webOrigin).href, 'Add money')}</small>`
           : ''
       const warnings = (app.warnings ?? []).map((w) => `<small>${escapeHtml(w)}</small>`).join('')
       return `<li class="app"><span class="app-name">${logo}<span>${escapeHtml(name)}${status}${warnings}</span></span>${right}</li>`
@@ -359,13 +379,30 @@ function disabledMember(): string {
   return state.conn === 'open' && memberReady && !pending ? '' : 'disabled'
 }
 
+/** "14:05", in the phone's own clock. */
+const clock = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+
+/**
+ * Two facts, not one "Online": whether Sōba answers (and since when it hasn't),
+ * and where the glasses are. A pair in its case can still be managed from here.
+ */
 function header(): string {
-  const label = state.conn === 'open' ? 'Online' : state.conn === 'connecting' ? 'Connecting' : 'Offline'
+  const since = state.conn === 'closed' && state.lastOnlineAt ? ` · since ${clock(state.lastOnlineAt)}` : ''
+  const label =
+    state.conn === 'open' ? 'Online' : state.conn === 'connecting' ? 'Connecting' : `Offline${since}`
   const tone = state.conn === 'open' ? 'ok' : state.conn === 'closed' ? 'bad' : ''
+  const glasses =
+    state.glasses === 'on'
+      ? 'Glasses on'
+      : state.glasses === 'off'
+        ? 'Glasses off'
+        : state.glasses === 'case'
+          ? 'In the case'
+          : ''
   return `
     <header class="header">
       <h1 class="brand">${MARK}Sōba</h1>
-      <span class="status"><span class="dot ${tone}"></span>${label}</span>
+      <span class="status"><span class="dot ${tone}"></span>${label}${glasses ? `<span class="sep">·</span>${glasses}` : ''}</span>
     </header>`
 }
 
@@ -392,6 +429,7 @@ function render(): void {
             : copyButton(`${WEBSITE}/app?connect=apps`, 'Copy link to connect an app', true)
         }
       </section>
+      ${state.conn === 'open' ? '' : '<p class="dim offline-note">Switches wait until Sōba is back. This page reconnects by itself.</p>'}
       ${alertsRow()}
       ${shortcutsCard()}
       <footer class="foot">

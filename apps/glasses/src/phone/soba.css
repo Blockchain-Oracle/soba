@@ -231,7 +231,21 @@ body {
   gap: 10px;
   font-weight: 500;
 }
+/* The name, then its reason or warning on lines of their own. */
+.app-name > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.app-name small {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--muted);
+}
 .app-name img {
+  flex-shrink: 0;
   width: 28px;
   height: 28px;
   border-radius: 8px;
@@ -476,4 +490,29 @@ body {
 button:disabled {
   opacity: 0.55;
   cursor: default;
+}
+
+/* A link inside a line (a fix, Add money): copied, never opened. */
+.inline-copy {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent-ink);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.inline-copy:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+.status .sep {
+  opacity: 0.5;
+}
+.offline-note {
+  margin: 0;
+  color: var(--muted);
+  padding: 0 4px;
+  font-size: 13px;
 }

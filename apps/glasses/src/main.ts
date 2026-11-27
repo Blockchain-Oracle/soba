@@ -25,6 +25,7 @@ import { VoiceControl } from './glasses/voice'
 import {
   mountPhone,
   setApps,
+  setGlasses,
   setLensView,
   setLinked,
   setPairing,
@@ -76,6 +77,16 @@ const wearing = (status?: { isWearing?: boolean; isInCase?: boolean } | null): b
   status?.isInCase !== true && status?.isWearing !== false
 const device = await bridge.getDeviceInfo().catch(() => null)
 let worn = wearing(device?.status)
+/** Where the glasses are, for the phone page: unknown when the host doesn't say. */
+const whereGlasses = (status?: { isWearing?: boolean; isInCase?: boolean } | null) =>
+  status?.isInCase === true
+    ? 'case'
+    : status?.isWearing === true
+      ? 'on'
+      : status?.isWearing === false
+        ? 'off'
+        : null
+setGlasses(whereGlasses(device?.status))
 console.log(
   `[soba] worn: ${worn} (wearing ${device?.status?.isWearing}, in case ${device?.status?.isInCase})`,
 )
@@ -456,6 +467,7 @@ const ticker = setInterval(render, 1_000)
 // The Even app's wearing sensor: off the face, the server stops reading the apps for these glasses
 // and sends alerts to Telegram; back on, a fresh Home and "While away" with what happened meanwhile.
 const unwatchDevice = bridge.onDeviceStatusChanged((status) => {
+  setGlasses(whereGlasses(status))
   const now = wearing(status)
   if (now === worn) return
   worn = now
