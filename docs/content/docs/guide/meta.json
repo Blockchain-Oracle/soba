@@ -1,0 +1,18 @@
+{
+  "title": "Guide",
+  "description": "What Sōba is, and how to start",
+  "icon": "Compass",
+  "root": true,
+  "pages": [
+    "index",
+    "quickstart",
+    "real-and-practice",
+    "---The website---",
+    "website",
+    "markets-and-trading",
+    "ask",
+    "settings",
+    "---Trust---",
+    "safety"
+  ]
+}

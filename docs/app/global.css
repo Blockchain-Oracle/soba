@@ -1,0 +1,266 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+
+/*
+ * Sōba's own look, the same tokens as the app (apps/web/app/globals.css): one dark theme, a near-black fog
+ * stepping up into raised cards, pale ink, one pale filled action with dark text, and the G2's phosphor green
+ * for the lens and the lit paths of the figures (the lens is a display, so its green is light, not paint).
+ * Up/down green and red only for money. Geist for reading, Geist Mono for amounts and the "FIG" lines,
+ * Public Sans for text on the lens (the closest open face to the G2 firmware font).
+ */
+
+@source "../components/**/*.tsx";
+@source "../lib/**/*.tsx";
+@source "../content/**/*.mdx";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Light: the same fog turned to paper. The lens panels stay black glass with green light in both themes. */
+:root {
+  color-scheme: light;
+  --canvas: #f6f7f9;
+  --surface: #ffffff;
+  --raised: #eff1f4;
+  --sunken: #eceef2;
+  --control: #e6e8ec;
+  --control-hover: #dcdfe4;
+  --line: rgb(9 10 13 / 0.09);
+  --rule: rgb(9 10 13 / 0.16);
+  --ink: #0b0c0f;
+  --body: #2b2e34;
+  --muted: #5b5f66;
+  --faint: #767a82;
+  --accent: #0b0c0f;
+  --accent-fill: linear-gradient(180deg, #2a2c31 0%, #0b0c0f 100%);
+  --on-accent: #f6f7f9;
+  --up: #0f9a62;
+  --down: #d3343c;
+  --warn: #a86d00;
+  --practice: #6a57d6;
+  /* The G2's light, for lens panels only. */
+  --lens: #7dffb4;
+  --lens-dim: #3d9b6b;
+  --lens-ground: #010604;
+  --lens-glow:
+    0 0 0 1px rgb(16 140 84 / 0.28), 0 0 34px -10px rgb(16 160 96 / 0.45),
+    0 24px 60px -30px rgb(9 10 13 / 0.45);
+  /* Lit paths, step numbers and links on paper: the lens green, deep enough to read. */
+  --lit: #0b8a52;
+  --on-lit: #ffffff;
+  --lit-soft: rgb(11 138 82 / 0.1);
+  --link: #0b7a49;
+  --grid-dot: rgb(9 10 13 / 0.09);
+  --top-wash: radial-gradient(60% 80% at 78% 0%, rgb(11 138 82 / 0.06) 0%, transparent 70%);
+  --shadow-md: 0 8px 22px -12px rgb(9 10 13 / 0.25), 0 0 0 1px rgb(9 10 13 / 0.06);
+  --shadow-lg: 0 24px 54px -22px rgb(9 10 13 / 0.3), 0 0 0 1px rgb(9 10 13 / 0.07);
+}
+
+/* Night: the app's own tokens (apps/web/app/globals.css). */
+.dark {
+  color-scheme: dark;
+  --canvas: #090a0d;
+  --surface: #101214;
+  --raised: #18191c;
+  --sunken: #040507;
+  --control: #1f2023;
+  --control-hover: #282a2d;
+  --line: rgb(255 255 255 / 0.08);
+  --rule: rgb(255 255 255 / 0.14);
+  --ink: #f2f3f6;
+  --body: #d2d4d8;
+  --muted: #a2a5aa;
+  --faint: #888b90;
+  --accent: #e6e8eb;
+  --accent-fill: linear-gradient(180deg, #f6f7f9 0%, #e6e8eb 100%);
+  --on-accent: #090a0d;
+  --up: #52db9c;
+  --down: #f8535a;
+  --warn: #f4b93c;
+  --practice: #a99bff;
+  --lens: #7dffb4;
+  --lens-dim: #3d9b6b;
+  --lens-ground: #010604;
+  --lens-glow:
+    0 0 0 1px rgb(125 255 180 / 0.22), 0 0 42px -6px rgb(125 255 180 / 0.32),
+    0 30px 80px -30px rgb(0 0 0 / 0.9);
+  --lit: #7dffb4;
+  --on-lit: #010604;
+  --lit-soft: rgb(125 255 180 / 0.08);
+  --link: #9ff5c4;
+  --grid-dot: rgb(255 255 255 / 0.07);
+  --top-wash:
+    radial-gradient(60% 80% at 78% 0%, rgb(125 255 180 / 0.045) 0%, transparent 70%),
+    linear-gradient(180deg, #000 0%, transparent 100%);
+  --shadow-md: 0 8px 22px -10px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(255 255 255 / 0.07);
+  --shadow-lg: 0 24px 54px -18px rgb(0 0 0 / 0.9), 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+
+@theme {
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", monospace;
+  --font-lens: var(--font-public-sans), var(--font-geist), sans-serif;
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-sunken: var(--sunken);
+  --color-control: var(--control);
+  --color-line: var(--line);
+  --color-rule: var(--rule);
+  --color-ink: var(--ink);
+  --color-body: var(--body);
+  --color-muted-ink: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --color-warn: var(--warn);
+  --color-practice: var(--practice);
+  --color-lens: var(--lens);
+  --color-lens-dim: var(--lens-dim);
+  --color-lens-ground: var(--lens-ground);
+  --color-lit: var(--lit);
+  --color-on-lit: var(--on-lit);
+}
+
+/* Fumadocs' palette on Sōba's tokens (they switch with the .dark class). */
+:root,
+.dark {
+  --color-fd-background: var(--canvas);
+  --color-fd-foreground: var(--ink);
+  --color-fd-muted: var(--raised);
+  --color-fd-muted-foreground: var(--muted);
+  --color-fd-popover: var(--surface);
+  --color-fd-popover-foreground: var(--ink);
+  --color-fd-card: var(--surface);
+  --color-fd-card-foreground: var(--ink);
+  --color-fd-border: var(--line);
+  --color-fd-primary: var(--accent);
+  --color-fd-primary-foreground: var(--on-accent);
+  --color-fd-secondary: var(--control);
+  --color-fd-secondary-foreground: var(--ink);
+  --color-fd-accent: var(--raised);
+  --color-fd-accent-foreground: var(--ink);
+  --color-fd-ring: var(--lit);
+  /* Callouts: info in the lens's light, the rest by meaning. */
+  --color-fd-info: var(--lit);
+  --color-fd-warning: var(--warn);
+  --color-fd-error: var(--down);
+  --color-fd-success: var(--up);
+  --color-fd-idea: var(--practice);
+}
+
+body {
+  background: var(--canvas);
+  color: var(--body);
+  -webkit-font-smoothing: antialiased;
+}
+
+html {
+  scrollbar-gutter: stable;
+}
+
+/* The page's top: the render's black falling into the fog, as on the landing. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 520px;
+  pointer-events: none;
+  z-index: -1;
+  background: var(--top-wash);
+}
+
+/* Titles as the app sets them: Geist 600, tight. */
+#nd-page h1 {
+  font-weight: 600;
+  font-size: clamp(2rem, 3.8vw, 2.6rem);
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  color: var(--ink);
+}
+.prose {
+  --tw-prose-body: var(--body);
+  --tw-prose-headings: var(--ink);
+}
+.prose h2 {
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.prose h3 {
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.prose a:not([data-card]) {
+  color: var(--link);
+  text-decoration-color: color-mix(in oklab, var(--link) 35%, transparent);
+}
+.prose code {
+  font-family: var(--font-mono);
+}
+.prose table td {
+  font-variant-numeric: tabular-nums;
+}
+.prose kbd {
+  font-family: var(--font-mono);
+  font-size: 0.78em;
+  border: 1px solid var(--rule);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  padding: 0.05em 0.4em;
+  color: var(--ink);
+  background: var(--raised);
+}
+
+/* The active tab and the active sidebar item carry the lens's light. */
+#nd-sidebar a[data-active="true"] {
+  color: var(--ink);
+}
+
+/* The mono caption line: "FIG · HOW SŌBA WORKS". */
+@utility label-mono {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* The pale filled action, top-lit like the app's buttons. */
+@utility accent-fill {
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+/* Lit lens text: the G2's phosphor with a soft bloom. */
+@utility lens-glow {
+  text-shadow: 0 0 10px rgb(125 255 180 / 0.45);
+}
+
+/* The logo row's endless drift (components/logo-cloud.tsx). */
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* A lens frame fading in when its turn comes (components/lens.tsx). */
+@keyframes lens-in {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+  }
+}
+
+/* Scanlines over a lens, very faint, as the waveguide shows them. */
+.lens-scan {
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgb(0 0 0 / 0) 0px,
+    rgb(0 0 0 / 0) 2px,
+    rgb(0 0 0 / 0.22) 3px
+  );
+  mix-blend-mode: multiply;
+}

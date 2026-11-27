@@ -1,0 +1,83 @@
+---
+title: The read-back
+description: Before any money moves, the lens shows the exact terms with "Not sent", and only your tap (or a spoken yes) sends them, once.
+icon: ShieldCheck
+---
+
+<ReadbackFigure />
+
+<Lens
+  src="/lens/review-close.png"
+  alt="Review · close ETH short, header right: not sent. Size chips 10%, 25%, ▶50%, 100%. Size 6,984 → 3,492 ETH in bold. Close 50% of ETH short; 3,492.2069 ETH · ~$11.9M at market; Est. P/L +$1,015,237 before fees; Near 3,412.6 · Hyperliquid market order. Hint: Tap: send · Double-tap: cancel."
+  label="Review"
+  caption="A close, read back: the size before → after, the price, the estimate and the app (sample account)."
+  size="lg"
+/>
+
+## What you see
+
+| Part | Shows |
+|---|---|
+| Header | `Review BTC · Real`, and on the right **`Not sent`** (a proposal adds its time left, `Not sent · 24s`) |
+| Terms | 1–4 exact lines: quantity at the app's own precision, the $ value, estimated P/L, the account |
+| Lens 3.0 | Size chips, the change **before → after** in bold (`Size 6,984 → 3,492 ETH`), the price faint (`Near $59,820 · may move`) |
+| Hint | The verb you're about to do: `Tap: send`, `Tap: set stop`, `Tap: add stops`, `Tap: apply`, `Tap: remove` · `Double-tap: cancel` |
+
+**Swipe changes the size, never the action.** It steps through preset values (a close %, a margin amount, a stop distance, a limit price). Line 4 says `Swipe up/down: <unit>`, or the hint says `Swipe: size`.
+
+Everything up to here runs on the plugin. Only the final tap reaches Sōba's server.
+
+## What happens when you tap
+
+<Steps>
+<Step>
+**The terms are frozen.** The review sends its exact terms with the tap. The server sealed those terms when it made the review, and runs nothing else.
+</Step>
+<Step>
+**If anything changed, nothing is sent.** A new review comes back: `Order changed · review again`, header `Changed`, hint `Read changes · Double-tap: cancel`. Tap stays blocked until it has been on the lens for **1 s**.
+</Step>
+<Step>
+**Sending.** `Sending order...` (or `Applying change...`), the summary and the account, then `Wait for the result`. Every gesture is ignored while it sends.
+</Step>
+<Step>
+**Result.** Header `Result BTC · Real`, a status word on the right, up to 3 lines and `Saved in Activity`. It stays until you leave. `Tap: activity` opens the record.
+</Step>
+</Steps>
+
+| Result word | Means |
+|---|---|
+| `Done` | The app filled or applied it |
+| `Partly done` | Some of it went through |
+| `Accepted` / `Waiting` | The app took it and is working on it |
+| `Not sent` / `Rejected` | Nothing went out, or the app refused, with the reason |
+| `Unknown` | No answer in **15 s**: `Status unknown / Order may have been sent / Check Activity before trying again / Do not send a second order yet` |
+| `Skipped` | A proposal you passed on |
+
+Sōba never invents a result. A late answer still arrives later as a notice, and Activity keeps checking the app until it settles.
+
+## Say "yes" instead
+
+With a review on the lens, saying **"yes"**, **"ok"**, **"confirm"**, **"send it"** or **"go ahead"** (the whole thing, nothing else) starts a **5 s draining bar** in the hint: `━━━━──── Sends in 5s · Double-tap: stop`. Tap sends now; any other gesture stops it. It never works on a review that is unsafe or still settling.
+
+## Several positions at once
+
+**Protect**, **Add entry stops** and **Close all positions** use one read-back that names every position (`BTC short, ETH long, NEAR short`), each tagged with its account, and adds `N other positions stay unchanged`. If the list needs more than 3 lines, the lens hands it to the website. If any part is refused, nothing at all is sent.
+
+You reach them from an app's `Protect N without a stop` row, the **Needs you** row, or a [shortcut](/docs/automate) (a rule, or a phrase you say).
+
+## Honest refusals
+
+A blocked action is never a dead tap. It shows why, and where to fix it.
+
+| Situation | The lens says |
+|---|---|
+| Too long for the lens | `Review this trade on the website / Its terms are too long for the lens / Nothing was sent` (body lines over 40 characters, headers over 32) |
+| Offline | `Not sent / You are offline / Nothing went out` |
+| Switched Real ⇄ Practice mid-review | Back to Home: `Switched to Practice / Nothing was sent / You're on Practice now` |
+| The choice went stale | `This action is no longer available / Go back to refresh your choices` |
+| Nothing to protect | `Not sent: Every position has a stop` (or `No open positions`, `The set of positions changed`) |
+| Can't act here | The reason as the hint, with the fix: `… in the menu` or `… on the website` |
+
+<Callout type="info">
+Double-tap on a review always cancels. A shortcut proposal's back is **Skip**, and Home is always one menu item away.
+</Callout>

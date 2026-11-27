@@ -1,0 +1,99 @@
+---
+title: Trade from the lens
+description: Open, close and protect positions, bet, swap and copy calls from the glasses, each one ending in a read-back you tap to send.
+icon: ChartCandlestick
+---
+
+<Lens
+  src="/lens/position.png"
+  alt="ETH short 25x · Hyperliquid, Real. A ring at 4.8% to liquidation in dot digits. Facts: ETH short 25x; Mark 3,412.6; Liquidation 3,576.0; Funding in 41:12. Hint: Tap: actions · Double-tap: home."
+  label="A position close to liquidation"
+  caption="Under 20% from liquidation the detail turns into a ring that empties toward it (sample account)."
+  size="lg"
+  eager
+/>
+
+Everything on this page ends in a [read-back](/docs/glasses/read-back): the lens shows the exact terms with `Not sent`, and only your tap sends them.
+
+## New trade
+
+| Step | Screen | What you do |
+|---|---|---|
+| Start | An app's **New trade** row, or **Menu ▸ New trade** (it picks the app in view; with several apps a chooser opens) | Tap |
+| 1 | `New trade · Hyperliquid · Real`: up to **6 coins**, rows like `BTC · $63,050 · long held` | Tap a coin |
+| 2 | `Long BTC 5x`, `Short BTC 5x`, `Limit long BTC 5x`, `Limit short BTC 5x` | Tap one |
+| 3 | The review: `Long BTC 5x · $10 of $48 free`, size, price, stop and target, where | Swipe for the amount, or a limit **1 / 2 / 3 / 5%** from the market (2% to start); Tap: send |
+
+Three taps from an open coin list: coin, side, send. From Home it is app → New trade → coin → side → send. With one app, Home shows that app's rows directly and saves a tap.
+
+## A position
+
+<Lens
+  src="/lens/chart.png"
+  alt="BTC short 40x · Binance, Real: a one-hour chart with labelled level lines, then Mark 91,230, P/L +$24.1K, Size 4.2 BTC, To liq +19.8%. Hint: Tap: actions · Double-tap: home."
+  label="Detail"
+  caption="A position's Detail: the last hour as a chart with its level lines, and four facts under it."
+/>
+
+Open any holding to see its **Detail**: the header (`BTC long 6x · Hyperliquid`), the risk in words (`Stop $59,307 (2% away) · 13% from liquidation`) and a chart. Swipe moves to the next holding in the same app.
+
+| Detail | Drawn as |
+|---|---|
+| Under 20% from liquidation | A ring with the % in dot digits and four facts |
+| Otherwise | The last hour of 1-minute closes as two image tiles, with entry, stop, liquidation and target lines, over Mark, P/L, Size and To liq |
+| Polymarket bets | One day, hourly |
+
+Charts are drawn for the 6 most urgent holdings.
+
+**Tap: actions** opens the list, up to 8 rows:
+
+| Action | Notes |
+|---|---|
+| Close 25% · 50% · … · Close position | Close sizes are presets you can change on the website |
+| Set stop / Move stop · Remove stop | Swipe the distance in the review |
+| Set target / Move target · Remove target | |
+| Add margin · Remove margin | Isolated positions only (they share one row when the list would pass 8) |
+| Change leverage | Swipe through the nearest steps, the one below first |
+
+<Lens
+  src="/lens/review-stop.png"
+  alt="Review · set stop · BTC short, not sent. A price ladder with rungs LIQ 109.3K, STOP 96K, ENTRY 91.8K, TARGET 85.6K and a mark arrow. Beside it: Set stop 96,000; Mark 91,230; Stop to liq 13.9%; Risk if hit −$20.0K. Hint: Tap: set stop · Double-tap: cancel."
+  label="Review · set stop"
+  caption="Stops and targets show as a ladder of liquidation, entry, stop and target, with the exact terms beside it."
+/>
+
+## Orders, bets, swaps and calls
+
+| What | On the lens |
+|---|---|
+| **Orders (n)** | From an app's home. Each row is `Cancel <what> <SYM> <price>` with its own read-back. A resting order's Activity record has `View order` |
+| **New bet** (Polymarket) | Watched markets as `Bet $X on Yes`, or `… at Nc` for a limit |
+| A held bet | `Sell N%`, `Sell all`, `Buy $X more` |
+| A won bet | `Claim $X`: the lens sends the claim link to Telegram, which opens the website's Claim tab for your wallet |
+| **Send or swap** (Gram Wallet, Trust Wallet) | `Swap $10 USDC to ETH / About 0.0031 ETH / Approve in Trust Wallet`. Your wallet signs on your phone |
+| **Receive** (Gram Wallet, Trust Wallet) | The address in two lines and its network; with Telegram linked, **Send it to Telegram** delivers the deposit card with its QR and watches for the money |
+| A Telegram call | `Skip this call / Review this call`. Review offers `Copy $25 on Bybit` (one per app that can trade) and `Ignore this call` |
+
+<LensFlow
+  columns={2}
+  steps={[
+    {
+      src: '/lens/wallet-swap.png',
+      alt: 'Trust Wallet · Base, not sent. Swap 0.1 ETH -> 341.20 USDC in bold; rate 3,412 · network fee ~$0.04; Your wallet asks you to approve. Hint: Tap: send to wallet · Double-tap: back.',
+      title: 'A wallet swap',
+      gesture: 'Tap',
+      does: 'Sends it to your wallet to approve',
+    },
+    {
+      src: '/lens/call.png',
+      alt: 'Call · @alpha_desk, 2m ago. LONG SOL 5X in bold; entry 182-184 · stop 176 · target 198; Your size: $2,000 · Bybit · Practice. Choices ▶ Skip this call, ▷ Review copy (a sample frame; live, it reads Review this call). Hint: Tap: skip · Double-tap: back.',
+      title: 'A trade call from Telegram',
+      gesture: 'Swipe down',
+      does: 'Then Tap to review the copy',
+    },
+  ]}
+/>
+
+<Callout type="warn">
+Claiming winnings finishes on the website with your own wallet, and connecting apps and editing the watchlist happen there too. Nothing on the lens withdraws money.
+</Callout>

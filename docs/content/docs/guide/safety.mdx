@@ -1,0 +1,35 @@
+---
+title: Safety
+description: "Sōba never withdraws, never moves money between apps, and never sends anything you haven't read back and confirmed."
+icon: ShieldCheck
+---
+
+<KeysFigure />
+
+## Before anything is sent
+
+| Rule | How it holds |
+|---|---|
+| **A read-back, always** | The lens shows the exact terms with "Not sent"; the website shows a ticket with **Confirm**; Telegram shows "✅ …" / Cancel. A spoken trade always ends in a tap or a spoken "yes" with a 5 s bar you can stop. |
+| **Sealed terms** | The server signs the plan it showed you and runs only that plan, for that action, within 15 minutes, and only if the position still matches. Changed terms come back as a new review. |
+| **Free money first** | Opening, adding margin, betting and copying a call are checked against your free money before review and send. |
+| **Most per order** | Every order is capped ($1,000 by default, from $100 to $5,000). Closing is never capped. |
+| **Trading paused** | Each login has its own switch: numbers still show, every order is refused. |
+| **Shortcuts propose** | A rule that fires proposes the trade; it runs only on your yes. |
+
+## While it's sent
+
+Sōba writes the Activity row first, with its own order id, then waits up to 10 s for the app's answer. No answer means **Unknown**, never "failed": the order is checked every 4 s for up to 2 minutes, even after a restart. The lens says "Do not send a second order yet".
+
+## Keys
+
+| | |
+|---|---|
+| Exchanges | A key that can withdraw is refused (Real); Coinbase keys with Transfer are always refused |
+| Hyperliquid | An agent key your wallet approves; valid 180 days; it can't withdraw |
+| Polymarket | A session key you authorise; 180 days; it can't withdraw |
+| Wallets | A TON Connect or WalletConnect session, never a key; your wallet approves every send |
+| The vault | AES-256-GCM, a random data key per secret, wrapped by a master key that is never in the database; each secret is bound to its owner |
+| The plugin | No keys; only its own session token, one per pair of glasses |
+
+<Callout type="warn" title="What Sōba will not do">No withdrawals from an exchange, Hyperliquid or Polymarket. No moving money between apps. A wallet send from the glasses goes only to a contact you saved, for its preset amount; on the website you can send to an address. Your wallet approves every send.</Callout>

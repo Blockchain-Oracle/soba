@@ -1,0 +1,7 @@
+{
+  "title": "Apps",
+  "description": "The eight apps Sōba connects, and what it can do in each",
+  "icon": "LayoutGrid",
+  "root": true,
+  "pages": ["index", "hyperliquid", "polymarket", "exchanges", "wallets"]
+}

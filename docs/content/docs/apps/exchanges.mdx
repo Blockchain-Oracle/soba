@@ -1,0 +1,91 @@
+---
+title: Exchanges
+description: Binance, Bybit, OKX and Coinbase with keys Sōba checks live, refuses if they can withdraw, and keeps locked on its server.
+icon: Building2
+---
+
+<Lens src="/lens/chart.png" label="On the lens · a Binance position" alt="Lens 3.0 detail of a BTC short 40x on Binance: a one-hour price line with dashed entry and liquidation levels, and Mark 91,230, P/L +$24.1K, Size 4.2 BTC and To liq +19.8% below; hint Tap: actions · Double-tap: home" caption="An exchange position on the lens: the last hour as a chart with entry and liquidation lines. Drawn by Sōba's Lens 3.0 renderer on a sample account." />
+
+## The key wizard
+
+All four exchanges connect the same way, in four steps: **Make a key · Paste · Check · Done**.
+
+<Steps>
+<Step>
+
+**Make a key.** Choose which account the key is from, **Demo Trading** or **Real account**. Sōba links to the exchange's own key page, says where to click, and shows chips for what to **Tick** and what to **Leave off**. Where an IP lock applies, **Lock it to Sōba** shows Sōba's server address with **Copy**.
+
+</Step>
+<Step>
+
+**Paste** the key fields (each with a **Paste** button), then **Check and connect**.
+
+</Step>
+<Step>
+
+**Check.** Sōba asks the exchange itself, live: *Key works · Real or Demo Trading · Can trade · Can't withdraw*. A problem shows its fix and "Nothing was saved." Sōba files the key under Real or Practice by which exchange host accepts it, whatever you picked.
+
+</Step>
+<Step>
+
+**Done.** "Binance Real account connected" (or Demo Trading), the checks as chips, and **Open Binance**. A second key for the same account asks "Replace it with this key? The old one is deleted."
+
+</Step>
+</Steps>
+
+## Each exchange
+
+<Tabs items={['Binance', 'Bybit', 'OKX', 'Coinbase']}>
+<Tab value="Binance">
+
+| | |
+|---|---|
+| Key | Tick **Enable Reading**, **Enable Futures**, **Enable Spot & Margin Trading**. Leave off **Enable Withdrawals**. Binance only lets a key trade when it is **IP-locked**, so lock it to Sōba. |
+| Reads | USDT-M positions with their stops and targets, equity, open orders, fills (live), spot coins |
+| Trades | Market, limit and stop entries, isolated margin allowed; take-profit and stop ride with market entries only. Close, margin (isolated), stop and target, leverage, cancel. Spot swap against USDT. |
+| Real only | Spot ⇄ futures transfer (key needs universal transfer), Simple Earn flexible, deposit addresses (USDT, USDC on Tron, Ethereum, Arbitrum, Solana, BNB Chain) |
+| Practice | **Demo Trading**. Moving money in Demo happens in Binance Demo itself. |
+
+</Tab>
+<Tab value="Bybit">
+
+| | |
+|---|---|
+| Key | Tick **Read-Write**, **Contracts: Orders, Positions**, **Spot trade**. Leave off **Withdrawal**, **P2P**, **Pay** and **Card**. The IP lock is optional; an unlocked Real key expires after 90 days. A Demo key is made inside Demo Trading. |
+| Reads | Positions, stops and targets, equity, open orders, fills (live), spot coins and, on Real, the Funding wallet |
+| Trades | Market, limit and stop entries; take-profit and stop on every entry. Close, margin, stop and target, leverage, cancel. Spot swap. |
+| Real only | Funding → trading (key needs transfer), Flexible Saving (key needs Earn) |
+| Practice | **Demo Trading**, starting with 50,000 USDT. **Get practice money** adds 10,000 USDT, one a minute. |
+
+</Tab>
+<Tab value="OKX">
+
+| | |
+|---|---|
+| Key | Tick **Read** and **Trade**, leave off **Withdraw**, and paste the **Passphrase**. The IP lock is optional; an unlocked Real key may be deleted after 14 idle days. OKX needs ID level 2. Sōba tries the global, EEA and US hosts. An account in Spot mode is refused (no futures). |
+| Reads | Positions, stops and targets, equity, open orders, fills (live), spot coins and, on Real, the Funding wallet |
+| Trades | Market, limit and stop entries, isolated margin allowed; take-profit and stop on every entry. Close, margin, stop and target, leverage, cancel. Spot swap. |
+| Real only | Funding → trading |
+| Practice | **Demo Trading**. **Get practice money** adds 5,000 USDT, three a day. |
+
+</Tab>
+<Tab value="Coinbase">
+
+| | |
+|---|---|
+| Key | A **Coinbase Developer Platform** secret key: **Key name or ID** and **Private key** (or paste the whole key file). Tick **View**, **Trade** and **ECDSA**. Leave off **Transfer**: a key with Transfer is always refused. **Trade** is optional; without it Coinbase is read-only. |
+| Reads | Portfolio total and coins, every 30 s |
+| Trades | Spot **Buy or sell**, paid in USD or USDC (whichever you hold more of) |
+| Add money | "Add cash on Coinbase" links to Coinbase |
+| Practice | None: "Coinbase has no Demo Trading: this is your real account." |
+
+</Tab>
+</Tabs>
+
+## How Sōba keeps up
+
+Binance, Bybit and OKX stream positions and trades to Sōba as they change. On top of the streams, Sōba reconciles positions every 20 s and orders and spot coins every 60 s. A fill you make on the exchange itself shows up as **Orders filled** on the lens. Coinbase has no fills feed.
+
+<Callout type="warn" title="Limits">
+Sōba never withdraws, and a Real key that can withdraw is refused at the **Check** step. OKX has no Earn in Sōba. Coinbase is spot only, Real only, with no deposit address and no trade calls. Practice (Demo Trading) has no transfers and no Earn.
+</Callout>

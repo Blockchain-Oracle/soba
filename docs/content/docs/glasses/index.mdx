@@ -1,0 +1,80 @@
+---
+title: The lens
+description: Your trading day on a 576 × 288 green display, four lines at a time, with every screen telling you what a tap does.
+icon: Glasses
+---
+
+<Lens
+  src="/lens/overview.png"
+  alt="Lens Home: header Real · $5.28M, page 1/5. Rows Hyperliquid $2.67M (selected), Polymarket $2.62M, Bybit $41.2K, Binance no stop. On the right +12.4K in dot-matrix digits, today · all apps, up 0.24% since 06:00. Hint: Tap: open · Double-tap: exit."
+  label="Home · Lens 3.0"
+  caption="Home on the G2 simulator (sample account): today's P/L in big digits, every app beside it, riskiest first."
+  size="lg"
+  eager
+/>
+
+Sōba's plugin runs inside the Even App on your phone and draws on the G2's lens: **576 × 288 pixels per eye, green on black**. A page holds a header, four body lines and a hint. That is the whole screen, so every word on it earns its place.
+
+**Lens 3.0** adds pictures beside the words: dot-matrix digits, rings, bars, charts and app logos. Each picture has a text twin. If the glasses refuse an image, the same screen comes back as plain text for 60 s.
+
+## Read any screen
+
+| Part | What it says | Example |
+|---|---|---|
+| Header, left | The screen's title and the network | `Real · $5.28M`, `Bybit · Practice`, `Try · Practice` |
+| Header, right | How old the numbers are, or the page | `now`, `5s`, `1m`, `1/5` |
+| Freshness | Words, not guesses, when data is late | `STALE` after 15 s, `OFFLINE` after 45 s or when the socket is down |
+| Body | Four lines; lists show 4 rows a page with a `1-4/9` label | `▶ BTC long 6x · −$222 · stop $59,307` |
+| Hint (last line) | What Tap does here, and the way back | `Tap: open · Double-tap: exit` |
+| Waiting frames | A blinking `▲N` when an alert waits behind a busy screen | `▲2` |
+
+<Callout type="info">
+Every screen ends with what Tap does and how to go back. On a screen that can send money, the way back is always on it.
+</Callout>
+
+## The gestures
+
+<Gestures
+  items={[
+    { gesture: 'Tap', does: 'Open the row under ▶, or confirm a review' },
+    { gesture: 'Double-tap', does: 'Back to where you came from; on Home it exits' },
+    { gesture: 'Hold', does: 'Hold the temple to talk to Sōba; release to finish' },
+    { gesture: 'Swipe', does: 'Swipe up or down to move the ▶ pointer; lists stop at their ends' },
+  ]}
+/>
+
+**Tap, then hold** opens the Even menu, which Sōba fills with Home, New trade, Activity, Ask Soba, Pause alerts and the Real/Practice switch. See [The menu](/docs/glasses/menu).
+
+<Lens
+  src="/lens/help.png"
+  alt="How to use, page 1/3: Every screen ends with what Tap does and the way back. A legend box: Tap ▶ open or confirm; Double-tap × back · exit on Home; Hold ● talk to Soba; Tap, hold ≡ menu. Hint: Swipe: next page · Double-tap: back."
+  label="More ▸ How to use"
+  caption="The three help pages live under More ▸ How to use."
+  size="md"
+/>
+
+## Where things are
+
+| You want | Go |
+|---|---|
+| How am I doing, and what's at risk | [Home and your apps](/docs/glasses/home) |
+| Open, close or protect a position | [Trade from the lens](/docs/glasses/trade) |
+| See exactly what a tap will send | [The read-back](/docs/glasses/read-back) |
+| Know when to look | [Alerts and While away](/docs/glasses/alerts) |
+| Just say it | [Voice](/docs/glasses/voice) |
+| Switch Real/Practice, pause alerts, link | [The menu](/docs/glasses/menu) |
+
+<Cards>
+  <Card title="Home and your apps" href="/docs/glasses/home" icon={<Icon name="House" />}>
+    Today's P/L, Needs you, each app's home, More.
+  </Card>
+  <Card title="Trade from the lens" href="/docs/glasses/trade" icon={<Icon name="ChartCandlestick" />}>
+    New trade, positions, stops, bets, swaps, calls.
+  </Card>
+  <Card title="The read-back" href="/docs/glasses/read-back" icon={<Icon name="ShieldCheck" />}>
+    Nothing moves until you've seen the exact terms.
+  </Card>
+  <Card title="Voice" href="/docs/glasses/voice" icon={<Icon name="Mic" />}>
+    Hold the temple, say "close half my ETH".
+  </Card>
+</Cards>

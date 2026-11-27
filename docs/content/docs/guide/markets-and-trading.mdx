@@ -1,0 +1,38 @@
+---
+title: Markets and trading
+description: Browse every Hyperliquid perp and Polymarket bet, then trade perps on Hyperliquid, Binance, Bybit or OKX from one ticket with a read-back.
+icon: CandlestickChart
+---
+
+<Shot src="/shots/trade-btc.webp" alt="The BTC-USD trade page: market header with Mark, Oracle, 24h volume, Open interest, Funding and Next funding; a 15m candle chart; the order book; and the ticket with Long/Short, Market/Limit/Stop, Cross margin, 5x leverage and a size field." url="usesoba.xyz/app/markets/BTC" eager caption="The trade page for BTC, on a Binance Practice login, so its prices are Hyperliquid Mainnet's. Real capture." />
+
+## Markets
+
+**Markets** has three tabs: **Coins · Bets · Watchlist**.
+
+<Shots>
+<Shot src="/shots/markets.webp" alt="Markets, Coins tab: Hyperliquid perps with a 24h trend column (still loading in this capture), price, 24h change, volume, funding and open interest." url="usesoba.xyz/app/markets" caption="Coins: every Hyperliquid perp." className="my-0" />
+<Shot src="/shots/markets-bets.webp" alt="Markets, Bets tab: Polymarket events as cards with each outcome's chance and Yes/No buttons, filters Trending, Ending soon, New and categories." url="usesoba.xyz/app/markets?tab=bets" caption="Bets: Polymarket, by category." className="my-0" />
+</Shots>
+
+| Tab | What it does |
+|---|---|
+| **Coins** | Every Hyperliquid perp: 24h trend, price, 24h, volume, funding (1h), open interest; **On my apps** filter; a star to **Watch it (lens and alerts)**; logos of your apps that can trade it |
+| **Bets** | Polymarket: Trending / Ending soon / New, 10 categories, search; refreshes every 60 s |
+| **Watchlist** | Coins and bets you follow, with their one-time price alerts |
+
+## The ticket
+
+| Field | Choices |
+|---|---|
+| **Trade on** | Any connected app that can open trades (Hyperliquid first) |
+| Side | **Long / Short** |
+| Order type | **Market · Limit · Stop · TWAP** (TWAP on Hyperliquid only, 5 min to 4 h) |
+| Margin | Cross / Isolated (Bybit opens in cross) |
+| Leverage | 1× up to the coin's cap |
+| Size | US dollars, at least $10; Max fits your free money and your **Most per order** |
+| **Take profit and stop** | With market, limit and stop entries on Hyperliquid, Bybit and OKX (not TWAP); Binance adds them only to market entries |
+
+Then the button (for example **Long BTC**) shows **Checking…** while the server prepares the order, and a read-back card lists amount, quantity, price, leverage, margin, take profit and stop, and fee. **Confirm long** sends it once; the result rail runs **Review → Sending → Placed → Done**. A ticket lasts 2 minutes.
+
+<Callout type="info">The chart, order book and trades come straight from Hyperliquid. On a Hyperliquid login they're from its network (Mainnet for Real, Testnet for Practice); when the ticket's app is an exchange, they're from Hyperliquid Mainnet, even in Practice.</Callout>

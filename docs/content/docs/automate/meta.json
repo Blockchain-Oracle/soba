@@ -1,0 +1,7 @@
+{
+  "title": "Automate",
+  "description": "Shortcuts, alerts, Telegram and trade calls",
+  "icon": "Zap",
+  "root": true,
+  "pages": ["index", "alerts", "telegram", "calls"]
+}

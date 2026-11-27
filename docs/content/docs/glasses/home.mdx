@@ -1,0 +1,127 @@
+---
+title: Home and your apps
+description: One glance answers "how am I doing?" across every app, with the riskiest thing first and each app's home one tap away.
+icon: House
+---
+
+<Lens
+  src="/lens/overview.png"
+  alt="Lens Home: Real · $5.28M, page 1/5. Rows Hyperliquid $2.67M (selected), Polymarket $2.62M, Bybit $41.2K, Binance no stop. +12.4K in dot-matrix digits, today · all apps, up 0.24% since 06:00. Hint: Tap: open · Double-tap: exit."
+  label="Home"
+  caption="Home on the G2 simulator (sample account)."
+  size="lg"
+  eager
+/>
+
+## Home
+
+Home is where the plugin opens. Its header reads like `Real · $4.73M · today +$212K`. With one app it reads that app's own line, like `Hyperliquid · Real · $9,963 · today +$12`.
+
+| Row, in order | When it shows | Tap |
+|---|---|---|
+| `Alerts paused · resume` | While alerts are paused | Review the resume |
+| **Needs you** | Only when something is urgent | Open the list |
+| Each connected app | Always (with one app, its own rows sit right on Home) | Open the app's home |
+| **Watchlist** | Always | Open it |
+| **Activity** | Always | Open it |
+| **More** | Always | Open it |
+
+On Lens 3.0, today's P/L (or the total) sits on the right in **dot-matrix digits**, with `today · N apps` and `N need you` or `nothing urgent` under it. Each app row carries the app's logo. A holding row can carry a text sparkline of eight block glyphs (▁▂▃▄▅▆▇█).
+
+With no apps connected Home says `No apps connected / Connect one at usesoba.xyz/app`. If your apps are all on the other network, it says how many are there and points to **Menu → Switch to Practice** (or Real).
+
+## Needs you
+
+<Lens
+  src="/lens/needs-you.png"
+  alt="Needs you · Real, page 1/2. Rows with segmented bars: ETH short 25x 4.8%, BTC short 40x 19% · no stop (selected), SOL long 5x 31%, HYPE long 3x 46%. Hint: Tap: open · Double-tap: home."
+  label="Needs you"
+  caption="Bars fill as a position nears liquidation."
+/>
+
+One list, in order of harm, across every app. Each row opens its fix. The hint reads `Tap: fix · Double-tap: back`.
+
+1. Positions near liquidation with no stop
+2. Approvals or keys that have gone
+3. `Protect N without a stop · App`
+4. `Claim $X · App` (won bets)
+5. Shortcut proposals waiting for your answer
+6. Trade calls waiting
+
+## An app's home
+
+Every connected app has its own home, headed like `Hyperliquid · Real · $9,963`. Rows run top to bottom:
+
+| Row | What it is |
+|---|---|
+| `Claim $X` | Won Polymarket bets. Tap opens that app's winnings and sends the claim link to Telegram, which opens the website's **Claim** tab for your wallet |
+| The reason it can't act, or the money row | e.g. `Trading is off` (Tap: why) |
+| **New trade** / **New bet** / **Send or swap** / **Buy or sell** | Perps apps / Polymarket / wallets / Coinbase |
+| `Get practice money` | Practice top-up, where the app has one |
+| `Protect N without a stop` | One read-back that stops every unprotected position |
+| Holdings | Riskiest first |
+| Coins | |
+| `Swap or move` | |
+| `Orders (n)` | Resting orders, each with a Cancel read-back |
+| **History** | This app's activity only |
+
+On Lens 3.0 a perps app draws a **segmented bar per position**: 16 cells, fuller the closer it is to liquidation, empty at 50% away, with a `no stop` tag. Polymarket draws an **odds meter** per bet:
+
+<Lens
+  src="/lens/polymarket.png"
+  alt="Polymarket · Real · $2.62M, 1-3/12. Fed cuts in December? (selected) YES 98c · +6c with a full meter; BTC above $100K by Dec 31? YES 27c · -4c; ETH ETF inflow this week? YES 71c · +2c. Hint: Tap: open · Double-tap: back."
+  label="An app's home · Polymarket"
+  caption="Three bets a page, each with its Yes price and how far it moved."
+/>
+
+## More
+
+More holds **Apps, Today, Accounts**, then **Trade calls** and **Earn** (when you have them; Earn puts money in and takes it out, 25%, 50% or All, each through a read-back), **Shortcuts**, **Glasses** and **How to use**. An item shows only when it has something in it. The hint reads `Tap: open · Double-tap: home`.
+
+<LensFlow
+  columns={2}
+  steps={[
+    {
+      src: '/lens/apps.png',
+      alt: 'Your apps · Real, 1/8. A strip of eight app logos with state pills (act, ok, ok, watch, ok, read, ok, ok) and a caret under Hyperliquid. Below: Hyperliquid · $2.67M · act; ETH short is 4.8% from liquidation. Hint: Tap: open Hyperliquid · Double-tap: back.',
+      title: 'More ▸ Apps',
+      gesture: 'Swipe',
+      does: 'Move along the strip; Tap opens that app',
+    },
+    {
+      src: '/lens/today.png',
+      alt: 'Today · +$12,410 and a 2:41:07 clock. A P/L arc with sample trade marks (ETH 1/2, Fed +50, swap) over a dotted zero line; ticks 06:00, 12:00, 18:40. Hint: Tap: trades · Double-tap: back.',
+      title: 'More ▸ Today',
+      gesture: 'Tap',
+      does: 'Opens Activity',
+    },
+    {
+      src: '/lens/account.png',
+      alt: 'Bybit · Practice. Bracketed panels: MONEY Total $41.2K, Free $12.0K; RISK SOL L5x 31%, Margin $8.1K. Ready: to trade $12.0K · on futures.',
+      title: 'More ▸ Accounts',
+      gesture: 'Swipe',
+      does: 'Next app',
+    },
+    {
+      src: '/lens/watchlist.png',
+      alt: 'Watchlist: a ticker line HYPE 38.21 ▲4.1%, SOL 182.4 ▲0.8%. Rows BTC 91,230 +0.4% (selected), ETH 3,412 -1.2%, HYPE 38.21 +4.1%, SOL 182.4 +0.8%. Hint: Tap: open BTC · Double-tap: back.',
+      title: 'Watchlist (on Home)',
+      gesture: 'Tap',
+      does: "A coin opens its New trade; a bet opens its card",
+    },
+  ]}
+/>
+
+| Page | Shows | Tap |
+|---|---|---|
+| **Apps** (`Your apps`) | Each app's 32 px logo with a state pill (`ok`, `act`, `off`, or `...` while its balances are still being read), a ▲ under the chosen one, its money and holdings | Open that app |
+| **Today** | `Today +$212K`, the last day's P/L as an arc (up to 48 points) over a dotted zero line, 3 time ticks | Activity |
+| **Accounts** | Per app, in bracketed panels: **Money** (Total, Ready to trade) and **Positions** (Open with P/L, Risk: the nearest liquidation and how many have no stop) | Open that app |
+| **Shortcuts** | Each shortcut with ■/□ and its whole rule, 2 a page | Nothing: switch them on the phone page or the website |
+| **Glasses** | `Linked to <email> / Since <date> / Unlink on the phone page` | |
+| **How to use** | Three help pages with the gesture legend | |
+| **Watchlist** (on Home) | Coins as `BTC · $63,050 · +2.1%`, a ticker line of every coin's move, bets and markets | Coin → its New trade |
+
+<Callout type="info">
+The frames above come from a sample account, and some of what they show isn't drawn live: on a live account the Today arc carries no trade marks yet, the Apps strip's pills read only `ok`, `act`, `off` or `...`, and Accounts shows **Money** and **Positions** panels. The Shortcuts page on the lens is read-only. Add coins to the Watchlist, and edit shortcuts, on the website.
+</Callout>

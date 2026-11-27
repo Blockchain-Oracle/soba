@@ -1,0 +1,7 @@
+{
+  "title": "Glasses",
+  "description": "Sōba on the G2 lens",
+  "icon": "Glasses",
+  "root": true,
+  "pages": ["index", "home", "trade", "read-back", "alerts", "voice", "menu"]
+}
