@@ -48,8 +48,8 @@ function statusLine(row: CallRow, onGlasses: boolean, conditions: Condition[]): 
       if (conditions.length)
         return conditions.map((c) => [c.copy, c.fixCopy].filter(Boolean).join(' · ')).join('\n')
       return onGlasses
-        ? '📥 On your glasses now. Tap there to copy it.'
-        : '📥 Waiting on your glasses. Open Sōba on them to copy it.'
+        ? '📥 On your glasses now. Copy it there, or here.'
+        : '📥 Your glasses are off. Copy it here, or later on them.'
     case 'copied': {
       const venue = row.copyVenue ? VENUES[row.copyVenue as VenueId].name : 'your app'
       const mode =

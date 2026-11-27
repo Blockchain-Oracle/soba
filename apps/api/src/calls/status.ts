@@ -7,9 +7,9 @@ import { callConditions } from './availability'
 import type { CallRow } from './repo'
 import { statusMessage } from './text'
 
-/** Telegram's own button under a waiting call: ignore it (copying happens only on the glasses). */
+/** The buttons under a waiting call: copy it here (R6-10) or ignore it, and each fix that's needed. */
 export function ignoreKeyboard(callId: string, conditions: Condition[] = []): InlineKeyboard {
-  const keyboard = new InlineKeyboard().text('Ignore', `ignore:${callId}`)
+  const keyboard = new InlineKeyboard().text('📋 Copy…', `cc:${callId}`).text('Ignore', `ignore:${callId}`)
   for (const c of conditions) {
     const href = fixHref(c)
     if (href && c.fixCopy && c.fix !== 'lens:copy')

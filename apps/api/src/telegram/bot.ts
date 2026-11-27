@@ -398,6 +398,90 @@ function build(b: Bot): Bot {
     await ctx.answerCallbackQuery({ text: settled ? 'Ignored' : 'It already moved on' })
   })
 
+  // Copying a call here (R6-10): pick the app, read it back word for word as the lens does,
+  // then the same copy path as the glasses. Everything is re-checked when you confirm.
+  const ownCall = async (ctx: CallbackQueryContext<Context>, callId: string) => {
+    const link = await owner(ctx)
+    if (!link) return null
+    const call = await getCall(callId)
+    if (!call || call.userId !== link.userId) {
+      await ctx.answerCallbackQuery({ text: 'That call isn’t yours.' })
+      return null
+    }
+    return { link, call }
+  }
+  b.callbackQuery(/^cc:(.+)$/, async (ctx) => {
+    const own = await ownCall(ctx, ctx.match[1] ?? '')
+    if (!own) return
+    const found = await liveFor(own.link.userId).callOffers(own.call.id)
+    if (!found || found.offers.length === 0) {
+      await ctx.answerCallbackQuery({
+        text: found?.reason ? `Can’t copy it: ${found.reason}` : 'That call moved on.',
+        show_alert: true,
+      })
+      return
+    }
+    await ctx.answerCallbackQuery()
+    const keyboard = new InlineKeyboard()
+    for (const offer of found.offers.slice(0, 3))
+      keyboard.text(offer.label, `cv:${own.call.id}:${offer.venue}`).row()
+    await ctx
+      .editMessageReplyMarkup({ reply_markup: keyboard.text('← Back', `cb:${own.call.id}`) })
+      .catch(notModified)
+  })
+  b.callbackQuery(/^c(v|y):(.+):([a-z]+)$/, async (ctx) => {
+    const [, step, callId = '', venue] = ctx.match
+    const own = await ownCall(ctx, callId)
+    if (!own) return
+    const live = liveFor(own.link.userId)
+    const offer = (await live.callOffers(callId))?.offers.find((o) => o.venue === venue)
+    if (!offer) {
+      await ctx.answerCallbackQuery({ text: 'That copy isn’t available any more.', show_alert: true })
+      await refreshStatus(own.call)
+      return
+    }
+    if (step === 'v') {
+      await ctx.answerCallbackQuery()
+      await ctx
+        .editMessageText(
+          [
+            '<b>Copy this call?</b>',
+            ...offer.confirm.map(html),
+            '',
+            '<i>The price is checked again when you confirm.</i>',
+          ].join('\n'),
+          {
+            parse_mode: 'HTML',
+            reply_markup: new InlineKeyboard()
+              .text('✅ Copy it', `cy:${callId}:${venue}`)
+              .text('← Back', `cb:${callId}`),
+          },
+        )
+        .catch(notModified)
+      return
+    }
+    await ctx.answerCallbackQuery({ text: `Sending to ${offer.label.replace(/^Copy \$[\d.]+ on /, '')}…` })
+    const { result } = await live.copyFromTelegram(callId, offer.connectionId)
+    const now = await getCall(callId)
+    if (result.ok && now) await refreshStatus(now)
+    else
+      await ctx
+        .editMessageText(
+          `❌ <b>Not copied:</b> ${html(result.headline)}${result.detail ? `\n${html(result.detail)}` : ''}\nNothing was sent.`,
+          {
+            parse_mode: 'HTML',
+            reply_markup: new InlineKeyboard().text('← Back to the call', `cb:${callId}`),
+          },
+        )
+        .catch(notModified)
+  })
+  b.callbackQuery(/^cb:(.+)$/, async (ctx) => {
+    const own = await ownCall(ctx, ctx.match[1] ?? '')
+    if (!own) return
+    await ctx.answerCallbackQuery()
+    await refreshStatus(own.call)
+  })
+
   // A shortcut's proposal while the glasses are off. Do it runs the same proposal the lens would,
   // re-planned and checked at confirm (cap, pause, the position read again); Skip drops it. Only
   // the linked user's own engine holds their proposals, so another account's button finds nothing.

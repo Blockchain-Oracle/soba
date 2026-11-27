@@ -2800,6 +2800,58 @@ export class UserLive {
     if (card) for (const sink of this.looking()) sink.pushInterrupt(card)
   }
 
+  /**
+   * A call's copy offers for Telegram (R6-10): the lens card's own copy actions,
+   * so the sizes and the read-back are word for word the glasses'. Null when
+   * the call moved on; no offers comes with the card's reason ("too late…").
+   */
+  async callOffers(callId: string): Promise<{
+    offers: { connectionId: string; venue: VenueId; label: string; confirm: string[] }[]
+    reason: string | null
+  } | null> {
+    const release = this.retain()
+    try {
+      await this.syncing
+      await this.settle(LIVE.firstReadWaitMs)
+      this.calls = await armedCalls(this.userId)
+      this.syncWatchFeeds()
+      const call = this.calls.find((c) => c.id === callId)
+      const card = call && this.callCards().find((c) => c.id === `call:${callId}`)
+      if (!call || !card) return null
+      const venues = this.copyVenues(call)
+      const offers = card.actions.flatMap((a) => {
+        const copy = decodeCopy(a.id)
+        const venue = copy && venues.find((v) => v.connectionId === copy.connectionId)
+        return copy && venue
+          ? [
+              {
+                connectionId: copy.connectionId,
+                venue: venue.venue,
+                label: a.label,
+                confirm: (a.confirm ?? []).map((l) => l.text),
+              },
+            ]
+          : []
+      })
+      return { offers, reason: offers.length ? null : (card.body[3]?.text ?? null) }
+    } finally {
+      release()
+    }
+  }
+
+  /** Copy a call from Telegram: the same path, checks and receipts as a copy on the glasses. */
+  async copyFromTelegram(callId: string, connectionId: string): Promise<Executed> {
+    const release = this.retain()
+    try {
+      await this.syncing
+      await this.settle(LIVE.firstReadWaitMs)
+      this.calls = await armedCalls(this.userId)
+      return await this.executeCopy(callId, connectionId)
+    } finally {
+      release()
+    }
+  }
+
   /** Copy a call on one app: margin and leverage from the presets, the call's stop and first target. */
   private async executeCopy(callId: string, connectionId: string): Promise<Executed> {
     const call = this.calls.find((c) => c.id === callId)
