@@ -165,4 +165,6 @@ test('agent rechecks use confirmed poll time and remain due when a poll failed',
   c.meta.agentCheck = { checkedAt: now - 86400000 + 1 }
   assert.equal(agentCheckDue(c, now), false)
   assert.equal(agentCheckDue(c, now + 1), true)
+  // A login that never recorded its key is still checked (its key's address comes from the key).
+  assert.equal(agentCheckDue(conn('seeded', 'hyperliquid', {}), now), true)
 })

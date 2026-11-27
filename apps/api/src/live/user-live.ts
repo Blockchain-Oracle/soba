@@ -255,6 +255,7 @@ import { houseSecret } from '../try/house'
 import { readSecret } from '../vault'
 import { PRACTICE_TOP_UP } from '../venues/cex/fund'
 import { info, midPrice } from '../venues/hyperliquid/clients'
+import { HL_NOT_APPROVED } from '../venues/hyperliquid/open'
 import { marketHistory } from '../venues/hyperliquid/swap'
 import { odds } from '../venues/polymarket/odds'
 import { currentTradingAvailability } from '../venues/polymarket/region'
@@ -1566,6 +1567,9 @@ export class UserLive {
       broken: this.health.get(connectionId)?.regionBlocked ? null : this.health.get(connectionId)?.saved,
       walletReady: this.walletReady.get(connectionId),
       walletSwapReady: conn ? walletSwapsOff(conn) === null : false,
+      // Hyperliquid unified and portfolio-margin accounts: spot and perps are one balance.
+      oneBalance:
+        conn?.venue === 'hyperliquid' && this.snapshots.get(connectionId)?.wallets?.canMove === false,
     })
   }
 
@@ -1689,6 +1693,18 @@ export class UserLive {
     return {
       money: { state: ready.state, short: readinessShort(ready), copy: ready.copy, fixCopy: ready.fixCopy },
     }
+  }
+
+  /**
+   * Hyperliquid said Sōba's key isn't approved on the wallet: check the wallet's
+   * approvals now, so the next try gives the reason (removed or expired) and
+   * "Approve again", instead of a day later at the daily sweep.
+   */
+  private notApproved(connectionId: string, result: ActionResult): void {
+    if (result.ok || ![result.headline, result.detail].some((line) => line?.startsWith(HL_NOT_APPROVED)))
+      return
+    const conn = this.connections.find((c) => c.id === connectionId && c.venue === 'hyperliquid')
+    if (conn) void recheckAgent(conn).catch(() => {})
   }
 
   /** Money free to trade with on this app, for a read-back ("$10 of $48 free"), or null. */
@@ -4144,11 +4160,21 @@ export class UserLive {
     })
     const portfolio = this.portfolio()
     if (!portfolio.connections.length) return answer(['No apps connected yet', 'Connect one on the website'])
+    /** Why this app can't do its main job now (the graph's words), whatever money it has. */
+    const blocked = (id: string, venue: VenueId) => {
+      const main = (['open', 'bet', 'swap'] as const).find((a) => PROVIDER[venue].actions.includes(a))
+      const decision = main ? this.can(id, main, 'voice') : null
+      return decision && !decision.allowed ? decision.condition.copy : null
+    }
     if (connectionId) {
       const view = this.fundView(connectionId)
       if (!view)
         return { kind: 'refuse', lines: ['That app isn’t in this view', 'Switch Real / Practice first'] }
       const r = view.readiness
+      const stop = blocked(connectionId, view.venue as VenueId)
+      if (stop && view.free !== null)
+        return answer([`${formatUsd(r.freeUsd)} on ${view.app}`, stop], connectionId)
+      if (stop) return answer([`${formatUsd(view.totalUsd ?? 0)} on ${view.app}`, stop], connectionId)
       if (r.state === 'checking')
         return answer([`Still reading ${view.app}`, 'Ask again in a moment'], connectionId)
       if (r.state !== 'ready')
@@ -4164,13 +4190,18 @@ export class UserLive {
     const views = portfolio.connections
       .map((c) => this.fundView(c.connectionId))
       .filter((v): v is FundView => v !== null && v.free !== null)
+      .map((v) => ({ ...v, stop: blocked(v.connectionId, v.venue as VenueId) }))
     if (!views.length) return answer(['No trading apps connected', 'Wallets spend the coin you pick'])
-    const free = views.reduce((sum, v) => sum + (v.readiness.state === 'ready' ? v.readiness.freeUsd : 0), 0)
-    const off = views.find((v) => v.readiness.short !== null)
+    // Only money an app can trade with now counts as free to trade.
+    const free = views.reduce(
+      (sum, v) => sum + (v.readiness.state === 'ready' && !v.stop ? v.readiness.freeUsd : 0),
+      0,
+    )
+    const off = views.find((v) => v.stop !== null) ?? views.find((v) => v.readiness.short !== null)
     const where = views.length === 1 ? `on ${views[0]?.app}` : `on ${views.length} apps`
     return answer([
       `${formatUsd(free)} free to trade ${where}`,
-      off ? `${off.app}: ${off.readiness.short}` : 'All ready to trade',
+      off?.stop ?? (off ? `${off.app}: ${off.readiness.short}` : 'All ready to trade'),
     ])
   }
 
@@ -4306,17 +4337,7 @@ export class UserLive {
           detail: decision.condition.fixCopy ?? undefined,
         },
       })
-    return this.dispatchOrder(order, extra).then((executed) => {
-      // Hyperliquid says the approval is gone: check it now, so the graph says "Approve again"
-      // before the next try instead of a day later (the daily sweep).
-      if (
-        conn?.venue === 'hyperliquid' &&
-        !executed.result.ok &&
-        /^Approval expired/.test(executed.result.detail ?? '')
-      )
-        void recheckAgent(conn).catch(() => {})
-      return executed
-    })
+    return this.dispatchOrder(order, extra)
   }
 
   private dispatchOrder(order: TradeOrder, extra: Record<string, unknown>): Promise<Executed> {
@@ -6267,9 +6288,13 @@ export class UserLive {
       clientRef: input.clientRef ?? newClientRef(),
       detail: input.detail,
       // An app's "not enough money" is said as Sōba says it, with the fix (`36-` §5, C50).
-      send: SPENDING_KINDS.has(input.kind)
-        ? async () => this.inPlainWords(input.conn.id, await input.send())
-        : input.send,
+      send: async () => {
+        const result = SPENDING_KINDS.has(input.kind)
+          ? this.inPlainWords(input.conn.id, await input.send())
+          : await input.send()
+        this.notApproved(input.conn.id, result)
+        return result
+      },
       after: input.after,
       evidence: input.evidence,
     })

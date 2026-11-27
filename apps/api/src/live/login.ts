@@ -10,6 +10,8 @@ export interface LoginEvidence {
   restriction?: Login['restriction']
   walletReady?: boolean
   walletSwapReady?: boolean
+  /** Hyperliquid unified or portfolio margin: spot and perps are one balance, nothing to move between. */
+  oneBalance?: boolean
   now?: number
 }
 
@@ -41,7 +43,10 @@ export function loginOf(
     (!watch && tradingKey && (meta.spot === true || conn.venue === 'hyperliquid'))
   )
     allows.push('swap')
-  if (watch?.transfer || (!watch && tradingKey && (meta.transfer === true || conn.venue === 'hyperliquid')))
+  if (
+    evidence.oneBalance !== true &&
+    (watch?.transfer || (!watch && tradingKey && (meta.transfer === true || conn.venue === 'hyperliquid')))
+  )
     allows.push('move')
   if (watch?.earnMove || (wallet && evidence.walletReady === true)) allows.push('earn')
   if (watch?.depositAddress || wallet) allows.push('deposit')
@@ -99,6 +104,7 @@ export function loginOf(
     allows,
     warnings,
     ...(evidence.restriction ? { restriction: evidence.restriction } : {}),
+    ...(evidence.oneBalance ? { oneBalance: true } : {}),
   }
 }
 

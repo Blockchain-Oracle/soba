@@ -17,7 +17,7 @@ import { fetchOpenOrders, twapIdOf } from './orders'
  * docs recommend; prices and sizes go through the SDK's tick/lot formatters.
  */
 
-/** Hyperliquid's refusal in the same plain words as opening ("Approval expired: approve on the website"). */
+/** Hyperliquid's refusal in the same plain words as opening ("Sōba isn’t approved on this wallet"). */
 function failure(error: unknown): ActionResult {
   if (noAnswer(error)) return { ok: false, unknown: true, headline: 'No answer from Hyperliquid' }
   const message = error instanceof HyperliquidError ? error.message : String(error)

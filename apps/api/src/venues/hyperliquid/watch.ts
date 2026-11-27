@@ -60,6 +60,11 @@ export function watchHyperliquid(
   let total: { totalUsd: number; perpUsd: number } | null = null
   let holdings: Holding[] = []
   let freeSpotUsd: number | null = null
+  /**
+   * Spot and perps are one balance (unified account, portfolio margin), or two
+   * (standard: money moves between them). Null until read: read as one, as before.
+   */
+  let oneBalance: boolean | null = null
   let stopped = false
   /** Hold the first snapshot until the total was read: a perp-only value would be wrong. */
   let ready = false
@@ -87,15 +92,19 @@ export function watchHyperliquid(
     })
     const perpNow = Number(latest.marginSummary.accountValue)
     const withdrawable = Number(latest.withdrawable ?? 0)
+    const spotUsd = freeSpotUsd ?? 0
+    // One balance: free counts spot USDC, and there's nothing elsewhere to move. Two: perps trade
+    // only with what's in perps, and spot USDC is a move away (`36-money-readiness.md`).
+    const free = oneBalance === false ? withdrawable : Math.max(withdrawable, spotUsd)
     events.onSnapshot({
       ...snapshot,
       accountValueUsd: total ? total.totalUsd + (perpNow - total.perpUsd) : perpNow,
-      freeUsd: Math.max(withdrawable, freeSpotUsd ?? 0),
-      // Free already counts spot USDC (unified accounts share one balance): nothing elsewhere to move.
+      freeUsd: free,
       wallets: {
-        free: { name: 'perps', usd: Math.max(withdrawable, freeSpotUsd ?? 0), coin: 'USDC' },
-        elsewhere: [],
-        canMove: false,
+        free: { name: 'perps', usd: free, coin: 'USDC' },
+        elsewhere:
+          oneBalance === false && spotUsd >= 0.01 ? [{ name: 'spot', usd: spotUsd, coin: 'USDC' }] : [],
+        canMove: oneBalance === false,
       },
       holdings,
       positionsAt: latestAt,
@@ -205,11 +214,15 @@ export function watchHyperliquid(
 
   const readTotal = async () => {
     try {
-      const [next, spot, prices] = await Promise.all([
+      const [next, spot, prices, mode] = await Promise.all([
         hyperliquidTotal(conn.mode, user),
         info[conn.mode].spotClearinghouseState({ user }),
         spotPrices(conn.mode),
+        info[conn.mode].userAbstraction({ user }).catch(() => null),
       ])
+      // Unanswered: Hyperliquid lists available-after-maintenance only for one-balance accounts.
+      if (mode) oneBalance = mode === 'unifiedAccount' || mode === 'portfolioMargin'
+      else oneBalance ??= 'tokenToAvailableAfterMaintenance' in spot
       // The perp value at the moment the total was taken, so live moves can be added on top.
       if (next) total = { totalUsd: next.totalUsd, perpUsd: next.perpUsd }
       holdings = toHoldings(spot, prices)
@@ -352,11 +365,17 @@ function toHoldings(spot: SpotClearinghouseStateResponse, prices: Map<string, nu
 }
 
 /** USDC free to use after maintenance margin (unified accounts keep perp collateral in spot). */
+/**
+ * Spot USDC free to use: what Hyperliquid says is available after maintenance
+ * (unified and portfolio accounts), else the balance less what's on hold.
+ */
 function usdcAvailable(spot: SpotClearinghouseStateResponse): number | null {
   const entry = (spot as { tokenToAvailableAfterMaintenance?: [number, string][] })
     .tokenToAvailableAfterMaintenance
   const usdc = entry?.find(([token]) => token === 0)
-  return usdc ? Number(usdc[1]) : null
+  if (usdc) return Number(usdc[1])
+  const balance = spot.balances.find((b) => b.coin === 'USDC')
+  return balance ? Math.max(0, Number(balance.total) - Number(balance.hold)) : null
 }
 
 /**

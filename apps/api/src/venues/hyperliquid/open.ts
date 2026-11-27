@@ -30,13 +30,21 @@ export type Status =
   | 'waitingForFill'
   | 'waitingForTrigger'
 
+/**
+ * Hyperliquid's "User or API Wallet 0x… does not exist": the key signing isn't
+ * approved on this wallet. Never approved, removed, or expired all read the same
+ * at Hyperliquid, so the first answer says only that; the check that runs right
+ * after it tells which, and the next try gives that reason with its fix.
+ */
+export const HL_NOT_APPROVED = 'Sōba isn’t approved on this wallet'
+
 /** Hyperliquid's own words for the common refusals, said plainly. */
 export function plain(message: string): string {
   if (/could not immediately match/i.test(message)) return 'No one to trade with at that price'
   if (/insufficient margin/i.test(message)) return 'Not enough free margin for that size'
   if (/minimum value of \$?10/i.test(message)) return 'Hyperliquid needs at least $10'
   // Short enough for one lens line: the Result and the record carry it whole.
-  if (/does not exist/i.test(message)) return 'Approval expired: approve on the website'
+  if (/(user|api wallet).*does not exist/i.test(message)) return HL_NOT_APPROVED
   if (/cross.*isolated|isolated.*cross|leverage type/i.test(message))
     return 'Close it before switching cross/isolated'
   if (/reduce only/i.test(message)) return 'No position left to reduce'

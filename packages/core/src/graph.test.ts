@@ -95,3 +95,18 @@ test('surface asymmetries are explicit; exact Telegram proposal confirmation is 
     'paused',
   )
 })
+
+test('a one-balance account says why it has no Move, on every surface', () => {
+  const one: Login = {
+    ...ready,
+    connectionId: 'hl',
+    allows: ACTIONS.filter((a) => a !== 'move'),
+    oneBalance: true,
+  }
+  for (const surface of surfaces) {
+    const result = availability('hyperliquid', 'practice', 'move', one, surface)
+    assert.equal(result.allowed, false)
+    assert.equal(result.condition?.id, 'one-balance')
+    assert.equal(result.condition?.copy, 'Spot and perps share one balance here')
+  }
+})

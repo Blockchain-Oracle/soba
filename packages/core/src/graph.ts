@@ -56,6 +56,8 @@ export interface Condition {
 }
 export interface Login {
   restriction?: 'region-unverified' | 'service-unconfigured'
+  /** Spot and perps are one balance here (Hyperliquid unified or portfolio margin): no Move between them. */
+  oneBalance?: boolean
   state: LoginState
   connectionId?: string
   /** Verified adapter/session permissions; no secret or session token crosses the wire. */
@@ -225,6 +227,7 @@ export function condition(id: string, app: VenueId, network: Network, connection
     'agent-removed': [`${name} approval was removed`, edit, 'Approve again'],
     'read-only': [`Trading is off on ${name}`, edit, 'Enable trading'],
     'permission-missing': [`${name} permission is missing`, edit, 'Check permissions'],
+    'one-balance': ['Spot and perps share one balance here', null, null],
     'claim-needs-wallet': ['Claim with your wallet on the website', 'web:action', 'Open website'],
     'connect-on-web': [`Connect ${name} on the website`, edit, 'Open website'],
     'copy-on-lens': ['Review this call on your glasses', 'lens:copy', 'Open glasses'],
@@ -263,6 +266,7 @@ export function availability(
   else if (network === 'practice' && p.practiceOff.includes(action)) id = 'practice-action'
   else if (login.restriction && !['read', 'connect', 'claim'].includes(action)) id = login.restriction
   else if (!LOGIN_ALLOWS[login.state].includes(action)) id = login.state
+  else if (action === 'move' && login.oneBalance) id = 'one-balance'
   else if (!['read', 'connect'].includes(action) && !login.allows.includes(action)) id = 'permission-missing'
   else if (!(operation === 'confirm' && surface === 'telegram' && TELEGRAM_CONFIRM.includes(action)))
     id = (SURFACE_GAPS[surface] as Partial<Record<Action, string>>)[action]

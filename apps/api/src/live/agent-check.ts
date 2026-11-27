@@ -1,29 +1,43 @@
 import { and, eq, inArray, sql } from 'drizzle-orm'
+import { privateKeyToAccount } from 'viem/accounts'
 import { allLiveConnections, type ConnectionRow } from '../connections/repo'
 import { db } from '../db/client'
 import { connection } from '../db/schema'
+import { readSecret } from '../vault'
 import { info } from '../venues/hyperliquid/clients'
 import { peekLive } from './user-live'
 
 const DAY = 86_400_000
+/**
+ * Every Hyperliquid login with a key is checked daily, including one that
+ * never recorded which key it approved (older and seeded logins): its key's
+ * address is worked out from the key itself and saved with the check.
+ */
 export function agentCheckDue(conn: ConnectionRow, now: number): boolean {
   const checked = (conn.meta.agentCheck as { checkedAt?: number } | undefined)?.checkedAt
   return (
     conn.venue === 'hyperliquid' &&
     Boolean(conn.secretId) &&
-    typeof conn.meta.agentAddress === 'string' &&
     (typeof checked !== 'number' || now - checked >= DAY)
   )
+}
+
+/** The approved key's address: as recorded at approval, else from the stored key (never logged). */
+async function agentAddressOf(conn: ConnectionRow): Promise<string> {
+  if (typeof conn.meta.agentAddress === 'string') return conn.meta.agentAddress.toLowerCase()
+  const key = await readSecret(conn.userId, conn.secretId as string)
+  return privateKeyToAccount((key.startsWith('0x') ? key : `0x${key}`) as `0x${string}`).address.toLowerCase()
 }
 
 /** Compare credential identity AND query start. A delayed result cannot revoke a replacement. */
 export async function recheckAgent(conn: ConnectionRow): Promise<boolean> {
   const checkedAt = Date.now()
-  const address = String(conn.meta.agentAddress).toLowerCase()
+  const address = await agentAddressOf(conn)
   // Failure throws: absence and an unreachable provider are never the same evidence.
   const agents = await info[conn.mode].extraAgents({ user: conn.accountRef as `0x${string}` })
   const agent = agents.find((a) => a.address.toLowerCase() === address)
   const patch = {
+    agentAddress: address,
     agentCheck: { address, checkedAt, present: Boolean(agent), validUntil: agent?.validUntil ?? null },
   }
   const updated = await db
@@ -38,7 +52,7 @@ export async function recheckAgent(conn: ConnectionRow): Promise<boolean> {
         eq(connection.accountRef, conn.accountRef),
         eq(connection.secretId, conn.secretId!),
         inArray(connection.status, ['active', 'error']),
-        sql`lower(${connection.meta}->>'agentAddress') = ${address}`,
+        sql`coalesce(lower(${connection.meta}->>'agentAddress'), ${address}) = ${address}`,
         sql`coalesce((${connection.meta}->'agentCheck'->>'checkedAt')::bigint, 0) <= ${checkedAt}`,
       ),
     )

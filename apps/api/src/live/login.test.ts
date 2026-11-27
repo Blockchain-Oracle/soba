@@ -76,3 +76,11 @@ test('a confirmed private recovery overrides a saved geographic block; a price t
   assert.equal(loginOf(c, null, { broken: null }).state, 'region-blocked')
   assert.equal(loginOf(c, null, { broken: null, regionBlocked: false }).state, 'trading')
 })
+
+test('a one-balance Hyperliquid account has nothing to move between spot and perps', () => {
+  const login = loginOf(row(), null, { now, oneBalance: true })
+  assert.equal(login.state, 'trading')
+  assert.equal(login.allows.includes('move'), false)
+  assert.equal(login.oneBalance, true)
+  assert.equal(loginOf(row(), null, { now }).allows.includes('move'), true)
+})
