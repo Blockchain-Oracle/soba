@@ -147,15 +147,19 @@ function startTalking(how: 'hold' | 'tap'): void {
   voice.begin(how)
 }
 
+/** The OS overlay is gone (its own event may never come): the lens is ours again, drawn whole. */
+function overlayGone(): void {
+  if (!overlayOpen) return
+  overlayOpen = false
+  navigator.overlay(false)
+  renderer.invalidate()
+  renderer.resume()
+}
+
 const input = new InputFilter({
   gesture: (gesture) => {
     // A gesture reaching us means the OS overlay is gone, even if its event never came.
-    if (overlayOpen) {
-      overlayOpen = false
-      navigator.overlay(false)
-      renderer.invalidate()
-      renderer.resume()
-    }
+    overlayGone()
     // While talking: release (or a tap, for tap-to-talk) sends; double-tap drops it.
     if (voice.mode || navigator.inVoice) {
       if (gesture === 'double') voice.cancel()
@@ -171,6 +175,10 @@ const input = new InputFilter({
     navigator.gesture(gesture)
   },
   menu: (itemId) => {
+    // Picking an item closes the OS menu. The glasses say so later; the simulator never does,
+    // so without this the pick only showed on the next gesture.
+    overlayGone()
+    render()
     if (!lensMenu(access).some((item) => item.id === itemId)) return
     // Try from the code screen; Link my glasses from Try (the server answers both).
     if (itemId === MENU.openTry || itemId === MENU.linkGlasses) {
