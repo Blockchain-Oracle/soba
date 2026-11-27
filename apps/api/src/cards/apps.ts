@@ -110,7 +110,8 @@ function holds(input: AppHomeInput): string {
 /** "liq 4.8% · 2 no stop": the nearest liquidation among an app's positions, and how many have no stop. */
 function riskOf(holdings: Card[]): string {
   const liq = holdings.flatMap((c) => (c.row?.gauge?.kind === 'liq' ? [c.row.gauge] : []))
-  if (!liq.length) return holdings.length ? '—' : 'none'
+  // Some venues give no liquidation price for a cross position: say so rather than a dash.
+  if (!liq.length) return holdings.some((c) => c.kind === 'position') ? 'liq unknown' : 'none'
   const nearest = Math.min(...liq.map((g) => g.pct))
   const bare = liq.filter((g) => !g.stop).length
   return [`liq ${nearest.toFixed(nearest < 10 ? 1 : 0)}%`, bare ? `${bare} no stop` : null]
@@ -312,7 +313,7 @@ export function appCard(input: AppHomeInput): Card {
       ],
       [
         'Open',
-        (typeof input.pnlUsd === 'number' && input.holdings.length
+        (typeof input.pnlUsd === 'number' && Math.abs(input.pnlUsd) >= 0.5 && input.holdings.length
           ? `${what} ${input.pnlUsd >= 0 ? '+' : '−'}${compactUsd(Math.abs(input.pnlUsd))}`
           : what
         ).slice(0, 20),
