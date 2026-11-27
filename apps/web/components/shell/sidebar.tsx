@@ -163,6 +163,7 @@ function YourApps() {
                     <span className="truncate group-data-[collapsible=icon]:hidden">{name}</span>
                     <LiveNumber
                       value={app.valueUsd}
+                      checking={app.health === 'connecting'}
                       compact
                       className="ml-auto text-xs text-muted-ink group-data-[collapsible=icon]:hidden"
                     />

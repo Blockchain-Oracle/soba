@@ -732,3 +732,12 @@ html {
     transition: none;
   }
 }
+
+/* An app on its first read (bug 46): "Checking…" with a slow sheen, never $0 or a bare dash. */
+@utility checking-text {
+  background:
+    linear-gradient(90deg, var(--soba-faint) 0%, var(--soba-body) 45%, var(--soba-faint) 90%) 0 0 / 200% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: var(--animate-shimmer);
+}

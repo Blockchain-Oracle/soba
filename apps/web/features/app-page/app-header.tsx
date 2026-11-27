@@ -59,6 +59,7 @@ export function AppHeader({ connection }: { connection: PortfolioConnection }) {
         <div className="flex flex-col items-end gap-1 max-sm:items-start">
           <LiveNumber
             value={c.valueUsd}
+            checking={c.health === 'connecting'}
             className="text-4xl font-semibold tracking-tight text-ink max-sm:text-3xl"
           />
           <span className="flex items-center gap-1 text-sm text-muted-ink">
@@ -66,6 +67,8 @@ export function AppHeader({ connection }: { connection: PortfolioConnection }) {
               <>
                 <LiveNumber value={c.freeUsd} className="text-body" /> free to trade
               </>
+            ) : c.health === 'connecting' ? (
+              'Reading the balance'
             ) : (
               'Value now'
             )}

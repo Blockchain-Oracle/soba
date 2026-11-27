@@ -70,22 +70,23 @@ function Balances() {
   const portfolio = usePortfolio(source)
   const history = useHistory(source, '1d')
   const total = portfolio.data?.totals.valueUsd ?? null
-  // Apps still on their first read aren't $0: unknown until they answer.
-  const free = portfolio.data ? sumKnown(portfolio.data.connections.map((c) => c.freeUsd)) : null
   const apps = portfolio.data?.totals.apps ?? 0
+  const checking = Boolean(portfolio.data?.connections.some((c) => c.health === 'connecting'))
+  // Apps still on their first read aren't $0, and a sum without them isn't the total: Checking until they answer.
+  const free = portfolio.data && !checking ? sumKnown(portfolio.data.connections.map((c) => c.freeUsd)) : null
   if (!portfolio.data || apps === 0) return null
   return (
     <div className="hidden items-center gap-5 lg:flex">
       <div className="text-right">
         <div className="flex items-center justify-end gap-1.5">
-          <Money value={total} className="text-md font-semibold text-ink" />
+          <Money value={total} checking={checking} className="text-md font-semibold text-ink" />
           <ChangePill value={history.data?.change.pct ?? null} size="xs" />
         </div>
         <p className="text-2xs text-muted-ink">Total · {apps === 1 ? '1 app' : `${apps} apps`}</p>
       </div>
       <div className="h-8 w-px bg-hairline" aria-hidden />
       <div className="text-right">
-        <Money value={free} className="text-md font-semibold text-ink" />
+        <Money value={free} checking={checking} className="text-md font-semibold text-ink" />
         <p className="text-2xs text-muted-ink">Free to trade</p>
       </div>
     </div>

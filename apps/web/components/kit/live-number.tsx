@@ -16,12 +16,15 @@ export function LiveNumber({
   format = 'usd',
   signed = false,
   compact = false,
+  checking = false,
   className,
 }: {
   value: number | null | undefined
   format?: 'usd' | 'percent' | 'plain'
   signed?: boolean
   compact?: boolean
+  /** Still on its first read: says "Checking…" instead of a dash while there's no value. */
+  checking?: boolean
   className?: string
 }) {
   const { hidden } = usePrivacy()
@@ -39,7 +42,12 @@ export function LiveNumber({
     last.current = value
   }, [value])
 
-  if (value === null || value === undefined) return <span className={cn('num text-faint', className)}>—</span>
+  if (value === null || value === undefined)
+    return checking ? (
+      <span className={cn('checking-text', className)}>Checking…</span>
+    ) : (
+      <span className={cn('num text-faint', className)}>—</span>
+    )
   if (hidden && format !== 'percent') return <span className={cn('num', className)}>••••</span>
 
   return (

@@ -52,7 +52,11 @@ export function Total() {
         </span>
         <WorldPill mode={p.mode} />
       </div>
-      <LiveNumber value={now} className="text-5xl font-semibold tracking-tight text-ink max-sm:text-4xl" />
+      <LiveNumber
+        value={now}
+        checking={p.connections.some((c) => c.health === 'connecting')}
+        className="text-5xl font-semibold tracking-tight text-ink max-sm:text-4xl"
+      />
       <p className="flex items-center gap-1.5 text-sm">
         {change === null ? (
           <span className="text-muted-ink">Your change shows once there is a day of history.</span>

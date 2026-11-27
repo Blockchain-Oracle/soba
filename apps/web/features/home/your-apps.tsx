@@ -54,7 +54,11 @@ export function YourApps({ connections }: { connections: PortfolioConnection[] }
                 ) : null}
               </span>
               <span className="flex flex-col items-end gap-0.5">
-                <LiveNumber value={c.valueUsd} className="text-md font-semibold text-ink" />
+                <LiveNumber
+                  value={c.valueUsd}
+                  checking={c.health === 'connecting'}
+                  className="text-md font-semibold text-ink"
+                />
                 {c.pnlUsd ? (
                   <span className={cn('num text-xs', c.pnlUsd >= 0 ? 'text-up' : 'text-down')}>
                     <LiveNumber value={c.pnlUsd} signed /> open

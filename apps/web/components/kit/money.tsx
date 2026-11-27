@@ -19,6 +19,7 @@ export function Money({
   compact,
   always,
   tone,
+  checking,
   className,
 }: {
   value: number | null | undefined
@@ -28,11 +29,17 @@ export function Money({
   always?: boolean
   /** Colour by sign (PnL). */
   tone?: boolean
+  /** Still on its first read: says "Checking…" instead of a dash while there's no value. */
+  checking?: boolean
   className?: string
 }) {
   const { hidden } = usePrivacy()
   if (value === null || value === undefined || !Number.isFinite(value)) {
-    return <span className={cn('num text-faint', className)}>—</span>
+    return checking ? (
+      <span className={cn('checking-text', className)}>Checking…</span>
+    ) : (
+      <span className={cn('num text-faint', className)}>—</span>
+    )
   }
   const format = signed ? (compact ? signedCompactMoney : signedMoney) : compact ? compactMoney : money
   const text = hidden && !always ? MASK : format(value)
