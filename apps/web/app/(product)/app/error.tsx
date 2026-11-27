@@ -1,13 +1,12 @@
 'use client'
 
-import { RefreshCw } from 'lucide-react'
 import Link from 'next/link'
+import { LensStage } from '@/components/lens/lens-stage'
 import { Button, buttonClasses } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
-import { EmptyState } from '@/components/ui/empty-state'
+import { linesView } from '@/lib/lens-view'
 import { ROUTES } from '@/lib/routes'
 
-/** A page broke: the sidebar and top bar stay, so everything else is one press away. */
+/** A page broke: the sidebar and top bar stay, the lens says it, and everything else is one press away. */
 export default function AppError({
   error,
   reset,
@@ -16,22 +15,29 @@ export default function AppError({
   reset: () => void
 }) {
   return (
-    <Card className="mx-auto mt-10 max-w-lg">
-      <EmptyState
-        icon={RefreshCw}
-        title="This page didn’t load"
-        body={`Your accounts are untouched. Try again, or go Home.${error.digest ? ` Reference ${error.digest}.` : ''}`}
-        action={
-          <>
-            <Button size="sm" onClick={reset}>
-              Try again
-            </Button>
-            <Link href={ROUTES.app} className={buttonClasses('secondary', 'sm')}>
-              Home
-            </Link>
-          </>
-        }
+    <div className="mx-auto mt-10 flex max-w-md flex-col items-center gap-6 text-center">
+      <LensStage
+        view={linesView('Error', [
+          { text: 'This page didn’t load', tone: 'bright' },
+          { text: 'Your accounts are untouched', tone: 'normal' },
+        ])}
+        light="error"
+        className="max-w-[400px]"
       />
-    </Card>
+      <div>
+        <h1 className="text-heading text-ink">This page didn’t load</h1>
+        <p className="mt-1 text-support text-muted-ink">
+          Try again, or go Home.{error.digest ? ` Reference ${error.digest}.` : ''}
+        </p>
+      </div>
+      <div className="flex gap-2">
+        <Button size="sm" onClick={reset}>
+          Try again
+        </Button>
+        <Link href={ROUTES.app} className={buttonClasses('secondary', 'sm')}>
+          Home
+        </Link>
+      </div>
+    </div>
   )
 }

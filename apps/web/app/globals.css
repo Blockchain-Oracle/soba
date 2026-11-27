@@ -741,3 +741,39 @@ html {
   color: transparent;
   animation: var(--animate-shimmer);
 }
+
+/* Loading: the mark wakes up, its three lines drawing in one after another. */
+.logo-boot {
+  filter: drop-shadow(0 0 10px color-mix(in oklab, var(--soba-lens) 35%, transparent));
+}
+.logo-boot .bar {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: logo-bar 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.logo-boot .bar:nth-of-type(4) {
+  animation-delay: 0.15s;
+}
+.logo-boot .bar:nth-of-type(5) {
+  animation-delay: 0.3s;
+}
+@keyframes logo-bar {
+  0% {
+    transform: scaleX(0);
+    opacity: 0.3;
+  }
+  45%,
+  75% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-boot .bar {
+    animation: none;
+  }
+}
