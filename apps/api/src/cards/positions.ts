@@ -228,6 +228,7 @@ export function venueWords(
       const value = `~${formatUsd(size * p.markPrice)}`
       return {
         label,
+        tag: `${action.percent}%`,
         summary: `${label} ${GLYPH.dot} ${qty} ${GLYPH.dot} ${value}`,
         verb: 'send',
         terms,
@@ -393,10 +394,11 @@ function positionActions(p: Position, presets: Presets, account?: string): CardA
     return { id, ...venueWords(p, action, account), terms: sealTerms(id, positionTerms(p, action)) }
   }
   // A part too small for the venue's lot size isn't offered (it would send nothing).
-  const actions: CardAction[] = [...presets.closePercents]
+  const percents = [...presets.closePercents]
     .sort((a, b) => a - b)
     .filter((percent) => closeSize(p, percent) > 0)
-    .map((percent) => make({ ...targetOf(p), kind: 'close', percent }))
+  const close = (percent: number) => make({ ...targetOf(p), kind: 'close', percent })
+  const actions: CardAction[] = []
   // Set a stop, or once there is one, move it (swipe the distance) or remove it.
   actions.push(
     withVariants(
@@ -420,8 +422,21 @@ function positionActions(p: Position, presets: Presets, account?: string): CardA
     actions.push(make({ ...targetOf(p), kind: 'margin', deltaUsd: presets.marginStepUsd }))
     actions.push(make({ ...targetOf(p), kind: 'margin', deltaUsd: -presets.marginStepUsd }))
   }
-  return actions.slice(0, 8)
+  // A card holds 8. When everything is offered (isolated, with a stop and a target), the part
+  // closes share one row and a swipe picks the part, so nothing falls off the end.
+  const parts = percents.filter((percent) => percent < 100)
+  if (percents.length + actions.length > CARD_ACTIONS && parts.length > 1) {
+    const shared = withVariants({ values: parts.slice(0, 4), index: 0 }, close, 'part to close')
+    return [shared, ...percents.filter((percent) => percent >= 100).map(close), ...actions].slice(
+      0,
+      CARD_ACTIONS,
+    )
+  }
+  return [...percents.map(close), ...actions].slice(0, CARD_ACTIONS)
 }
+
+/** Actions a card carries at most (the card schema's limit). */
+const CARD_ACTIONS = 8
 
 /**
  * A holding's Detail (final spec, "Detail"): its risk in words on the first

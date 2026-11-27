@@ -356,6 +356,16 @@ const PRACTICE_TOP_UP_BELOW_USD = 1_000
 const MAX_SHARE = 0.98
 /** How often Home's "today" re-reads the day's history. */
 const LENS_TODAY_MS = 5 * 60_000
+/** One swap at the preset sizes up to `cap`, the smallest first, the rest as swipe variants. */
+function sizedOffer(
+  sizes: number[],
+  cap: number,
+  make: (amountUsd: number) => CardAction,
+): CardAction | null {
+  const [first, ...rest] = sizes.filter((usd) => usd <= cap).map(make)
+  return first ? { ...first, variants: rest.slice(0, 3) } : null
+}
+
 /** At most this many points on the lens's day arc. */
 const DAY_POINTS = 48
 
@@ -1285,7 +1295,12 @@ export class UserLive {
         fund = this.fundCard(conn, name)
         if (fund) extra.push(fund.card)
         if (conn.venue === 'polymarket') {
-          main = { kind: 'bet', picks: betPicks }
+          // New bet from this app bets from this account: the shared picks only when it is the one they use.
+          const betFrom = this.betConnection()
+          main = {
+            kind: 'bet',
+            picks: !betFrom || betFrom.id === conn.id ? betPicks : this.betPicksFor(conn.id, extra),
+          }
           money = this.moneyRow(conn, swap, spot, fund)
         } else if (conn.venue === 'coinbase') main = { kind: 'spot', card: swap ?? null }
         else {
@@ -1322,12 +1337,7 @@ export class UserLive {
           holdings,
           coins:
             kind === 'wallet' || conn.venue === 'coinbase'
-              ? (s?.holdings ?? [])
-                  .slice(0, 6)
-                  .map(
-                    (h) =>
-                      `${h.asset} ${formatQty(h.amount)}${h.valueUsd === null ? '' : ` ${GLYPH.dot} ${formatUsd(h.valueUsd)}`}`,
-                  )
+              ? this.coinRows(conn, name, s, main.kind === 'wallet' ? (main.card ?? undefined) : swap, extra)
               : undefined,
           protect,
           claimUsd,
@@ -1343,6 +1353,77 @@ export class UserLive {
       )
     })
     return { apps, extra, protects, claims }
+  }
+
+  /**
+   * A wallet's or Coinbase's coins as rows, each opening a card of that coin's
+   * own actions: on Coinbase, buy more of it and sell it; on a wallet, the swaps
+   * that name it. A coin with none opens the app's own swap or send card.
+   */
+  private coinRows(
+    conn: ConnectionRow,
+    name: string,
+    s: AccountSnapshot | undefined,
+    fallback: string | undefined,
+    into: Card[],
+  ): { text: string; card?: string }[] {
+    const wallet = VENUES[conn.venue].kind === 'wallet' ? into.find((c) => c.id === fallback) : undefined
+    return (s?.holdings ?? []).slice(0, 6).map((h) => {
+      const text = `${h.asset} ${formatQty(h.amount)}${h.valueUsd === null ? '' : ` ${GLYPH.dot} ${formatUsd(h.valueUsd)}`}`
+      const actions = wallet
+        ? wallet.actions.filter((a) => a.label.split(/\s+/).includes(h.asset))
+        : s
+          ? this.coinActions(s, h.asset)
+          : []
+      if (!actions.length) return { text, ...(fallback ? { card: fallback } : {}) }
+      const id = `coin:${conn.id}:${h.asset}`
+      into.push({
+        id,
+        kind: 'account',
+        title: `${h.asset} ${GLYPH.dot} ${name}`,
+        mode: conn.mode,
+        app: conn.id,
+        body: [{ text, tone: 'bright' }],
+        actions: actions.slice(0, 8),
+      })
+      return { text, card: id }
+    })
+  }
+
+  /** Buy more of one coin with the quote coin, and sell it back (a Coinbase coin row's own card). */
+  private coinActions(s: AccountSnapshot, asset: string): CardAction[] {
+    const entry = this.watches.get(s.connectionId)
+    const watch = entry?.watch
+    if (!entry || !watch?.swap) return []
+    const { conn } = entry
+    const quote = watch.quoteCoin ?? 'USDC'
+    const listed = watch.swapCoins?.()
+    if (asset === quote || (listed && !listed.includes(asset))) return []
+    const sizes = nearChoices(PRESET_CHOICES.swapUsd, this.prefs.settings.presets.swapUsd)
+    const held = s.holdings ?? []
+    const quoteOnSpot = held.find((h) => h.asset === quote)?.valueUsd ?? 0
+    const ctx = { quote, venue: conn.venue, mode: conn.mode }
+    const out: CardAction[] = []
+    const price = this.cachedSpotPrice(conn.id, asset)
+    if (price) {
+      const buy = sizedOffer(sizes, quoteOnSpot, (amountUsd) => {
+        const order = { sell: quote, buy: asset, amountUsd }
+        return { id: encodeSwap(conn.id, order), ...swapWords(order, { ...ctx, price }) }
+      })
+      if (buy) out.push(buy)
+    }
+    const coin = held.find((h) => h.asset === asset && h.amount > 0 && h.valueUsd >= SWAP.minUsd)
+    if (coin) {
+      const sell = sizedOffer(sizes, coin.valueUsd, (amountUsd) => {
+        const order = { sell: asset, buy: quote, amountUsd }
+        return {
+          id: encodeSwap(conn.id, order),
+          ...swapWords(order, { ...ctx, price: coin.valueUsd / coin.amount }),
+        }
+      })
+      if (sell) out.push(sell)
+    }
+    return out
   }
 
   /**
@@ -4608,19 +4689,38 @@ export class UserLive {
    * lists the coin (Hyperliquid first), sized by the presets. Each carries the
    * other margin choices as swipe variants on the read-back.
    */
-  /** The Polymarket account that bets from the lens (the first one here that can). */
-  private betConnection(): ConnectionRow | null {
+  /** The Polymarket account that bets from the lens (the first one here that can), or the one named. */
+  private betConnection(from?: string): ConnectionRow | null {
     if (this.readOnly) return null
     return (
       [...this.watches.values()].find(
-        ({ conn, watch }) => conn.venue === 'polymarket' && watch?.placeBet && !this.refusal(conn.id, 'bet'),
+        ({ conn, watch }) =>
+          conn.venue === 'polymarket' &&
+          (from === undefined || conn.id === from) &&
+          watch?.placeBet &&
+          !this.refusal(conn.id, 'bet'),
       )?.conn ?? null
     )
   }
 
+  /**
+   * One Polymarket app's New bet picks, betting from that account: the watched
+   * markets as cards it owns (so the Watchlist doesn't list them twice).
+   */
+  private betPicksFor(connectionId: string, into: Card[]): string[] {
+    const cards = betWatchCards(this.watchlist, this.watchQuotes(), Date.now(), (item) => {
+      const found = this.betMarkets.get(item.tokenId)
+      return found ? this.betActions(found.event, found.market, false, connectionId) : []
+    })
+      .filter((c) => c.id.startsWith('watch:m:') && c.actions.length > 0)
+      .map((c): Card => ({ ...c, id: `${c.id}@${connectionId}`, app: connectionId, mode: this.mode }))
+    into.push(...cards)
+    return cards.map((c) => c.id)
+  }
+
   /** Bet Yes and Bet No on a market, each sized by the bet preset and its neighbours. */
-  private betActions(event: BetEvent, market: BetMarket, named = false): CardAction[] {
-    const conn = this.betConnection()
+  private betActions(event: BetEvent, market: BetMarket, named = false, from?: string): CardAction[] {
+    const conn = this.betConnection(from)
     if (!conn || !market.acceptingOrders) return []
     const spread = presetSpread(PRESET_CHOICES.buyMoreUsd, this.prefs.settings.presets.buyMoreUsd)
     const account = this.accountName(conn.id)

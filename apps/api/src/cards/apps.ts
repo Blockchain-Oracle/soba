@@ -50,8 +50,8 @@ export interface AppHomeInput {
   main: AppMain
   /** Its holdings' cards, in the order to show (positions, bets), each with its Home row. */
   holdings: Card[]
-  /** Coins a wallet holds, as plain rows ("TON 12.4 · $68"). */
-  coins?: string[]
+  /** Coins held, as rows ("TON 12.4 · $68"), each opening that coin's own buy, sell or swap card. */
+  coins?: { text: string; card?: string }[]
   /** "Protect N without a stop": the action that adds them, when it can trade. */
   protect?: { count: number; card: string; action: string }
   /** Won bets waiting, in dollars: Claim comes first (it needs the owner's wallet, on the website). */
@@ -219,14 +219,15 @@ export function appCard(input: AppHomeInput): Card {
         go: { to: 'card', id: card.id },
       }),
     ),
-    // A coin opens the swap (buy more, sell, or move it), so its row is never a dead tap.
-    ...(input.coins ?? []).map(
-      (text, i): CardEntry => ({
+    // A coin opens its own actions (buy more, sell, swap), else the app's swap: never a dead tap.
+    ...(input.coins ?? []).map((coin, i): CardEntry => {
+      const card = coin.card ?? input.swap
+      return {
         id: `coin:${conn.id}:${i}`,
-        text,
-        ...(input.swap ? { go: { to: 'card' as const, id: input.swap } } : {}),
-      }),
-    ),
+        text: coin.text,
+        ...(card ? { go: { to: 'card' as const, id: card } } : {}),
+      }
+    }),
     ...(input.swap && !input.blocked
       ? [{ id: `swap:${conn.id}`, text: 'Swap or move', go: { to: 'card' as const, id: input.swap } }]
       : []),

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { lensSafe } from '@soba/glass-format'
 import { liquidationDistancePct, type Position } from '../venues/types'
-import { decodeAction, encodeAction, venueWords } from './positions'
+import { decodeAction, encodeAction, positionCard, venueWords } from './positions'
 
 describe('liquidation distance', () => {
   it('measures a long against a falling price', () => {
@@ -107,5 +107,31 @@ describe('reviews answer the wearer in dollars (round 3)', () => {
     assert.equal(lines(w)[2], 'Hyperliquid · …4f2a9c')
     assert.equal(lines(w)[3], 'If hit: est. P/L +$16.80')
     for (const line of lines(w)) assert.ok(lensSafe(line).length <= 40, line)
+  })
+})
+
+describe('a position card keeps every action within 8', () => {
+  it('isolated, with a stop and a target: the part closes share a row, margin stays both ways', () => {
+    const card = positionCard(near({ marginMode: 'isolated', stopPrice: 3.2, takeProfitPrice: 2.5 }))
+    const ids = card.actions.flatMap((a) => [a.id, ...(a.variants ?? []).map((v) => v.id)])
+    assert.ok(card.actions.length <= 8)
+    assert.ok(
+      ids.some((id) => /\|margin\|.*\|-/.test(id)),
+      'remove margin is offered',
+    )
+    assert.ok(
+      ids.some((id) => /\|margin\|.*\|\d/.test(id) && !/\|-/.test(id)),
+      'add margin is offered',
+    )
+    for (const kind of ['clearStop', 'clearTarget'])
+      assert.ok(
+        ids.some((id) => id.includes(`|${kind}|`)),
+        kind,
+      )
+    assert.equal(ids.filter((id) => id.includes('|close|')).length, 3, 'all three closes reachable')
+  })
+  it('a cross position keeps one row per close', () => {
+    const card = positionCard(near())
+    assert.equal(card.actions.filter((a) => a.id.includes('|close|')).length, 3)
   })
 })
