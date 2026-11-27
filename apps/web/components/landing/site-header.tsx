@@ -5,10 +5,11 @@ import { motion, useMotionValueEvent, useScroll } from 'motion/react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { GithubMark } from '@/components/brand/github-mark'
 import { LogoMark } from '@/components/brand/logo'
 import { buttonClasses } from '@/components/ui/button'
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer'
-import { DOCS_URL } from '@/lib/config'
+import { DOCS_URL, GITHUB_URL } from '@/lib/config'
 import { LANDING_SECTIONS, ROUTES } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import { TickerStrip } from './ticker-strip'
@@ -112,6 +113,13 @@ export function SiteHeader() {
           </ul>
 
           <div className="flex items-center gap-1.5">
+            <a
+              href={GITHUB_URL}
+              aria-label="Sōba on GitHub"
+              className="inline-flex size-10 items-center justify-center rounded-full text-on-stage-dim transition-colors hover:text-on-stage max-md:hidden"
+            >
+              <GithubMark className="size-[18px]" />
+            </a>
             <Link
               href={ROUTES.signIn}
               className="inline-flex h-10 items-center rounded-full px-4 text-sm font-medium text-on-stage-dim transition-colors hover:text-on-stage max-md:hidden"

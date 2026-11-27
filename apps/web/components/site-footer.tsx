@@ -3,10 +3,11 @@
 import { motion } from 'motion/react'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
+import { GithubMark } from '@/components/brand/github-mark'
 import { LogoMark } from '@/components/brand/logo'
 import { NansenCredit } from '@/components/nansen-credit'
 import { buttonClasses } from '@/components/ui/button'
-import { API_ORIGIN, DOCS_URL } from '@/lib/config'
+import { API_ORIGIN, DOCS_URL, GITHUB_URL, TELEGRAM_BOT_URL } from '@/lib/config'
 import { LANDING_SECTIONS, ROUTES } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 
@@ -30,7 +31,14 @@ const COLUMNS = [
       { label: 'Privacy', href: ROUTES.privacy },
     ],
   },
-  { title: 'Elsewhere', links: [{ label: 'Even Realities G2', href: 'https://www.evenrealities.com' }] },
+  {
+    title: 'Elsewhere',
+    links: [
+      { label: 'GitHub', href: GITHUB_URL },
+      { label: 'Telegram bot', href: TELEGRAM_BOT_URL },
+      { label: 'Even Realities G2', href: 'https://www.evenrealities.com' },
+    ],
+  },
 ]
 
 /**
@@ -110,7 +118,16 @@ export function SiteFooter() {
 
         <div className="mt-12 flex flex-wrap items-center justify-between gap-3 text-xs text-on-stage-dim">
           <p>Built for the Heads Up hackathon. Not financial advice. Sōba never holds your money.</p>
-          <NansenCredit className="" />
+          <div className="flex items-center gap-4">
+            <NansenCredit className="" />
+            <a
+              href={GITHUB_URL}
+              aria-label="Sōba on GitHub"
+              className="inline-flex size-8 items-center justify-center rounded-full border border-white/10 text-on-stage-dim transition-colors hover:text-on-stage"
+            >
+              <GithubMark className="size-4" />
+            </a>
+          </div>
         </div>
       </div>
 

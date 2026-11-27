@@ -1,26 +1,17 @@
-import { ArrowUpRight, Play } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import type { Metadata } from 'next'
-import Image from 'next/image'
 import Link from 'next/link'
+import { GithubMark } from '@/components/brand/github-mark'
+import { LensWalk } from '@/components/demo/lens-walk'
+import { TestnetFills } from '@/components/demo/testnet-fills'
 import { DemoFeedProvider } from '@/components/landing/demo-feed'
 import { SiteHeader } from '@/components/landing/site-header'
 import { SiteFooter } from '@/components/site-footer'
 import { buttonClasses } from '@/components/ui/button'
-import { DOCS_URL } from '@/lib/config'
-import {
-  clock,
-  type Film,
-  JOURNEY,
-  PUBLISHED,
-  shortHash,
-  TESTNET_ACCOUNT,
-  TESTNET_FILLS,
-  testnetAddressUrl,
-  testnetTxUrl,
-} from '@/lib/demo'
+import { DOCS_URL, GITHUB_URL, TELEGRAM_BOT_URL } from '@/lib/config'
+import { clock, type Film, PUBLISHED } from '@/lib/demo'
 import { loadDemo } from '@/lib/demo-data'
 import { ROUTES } from '@/lib/routes'
-import { cn } from '@/lib/utils'
 
 const DESCRIPTION =
   'Watch Sōba on Even G2: an alert, a read-back, one tap. Then open every Hyperliquid Testnet transaction the walk made.'
@@ -47,10 +38,13 @@ const seconds = (length: string) => {
 const filmHref = (film: Film, at?: number) =>
   `/demo?film=${film.key}${at === undefined ? '' : `&t=${at}`}#watch`
 
+const outline =
+  'inline-flex h-12 items-center gap-1.5 rounded-full border border-white/12 bg-white/5 px-5 font-medium transition-colors hover:bg-white/10'
+
 /**
- * /demo: the walkthrough, played from YouTube's no-cookie player once it is
- * published (chapters are links, so a moment can be shared), the lens frames
- * from the simulator walks, and every Hyperliquid Testnet transaction they made.
+ * /demo: the walkthrough film (YouTube's no-cookie player, chapters as links)
+ * once it is published; the lens itself playing the walk, chapter by chapter;
+ * and every Hyperliquid Testnet fill, each opening its transaction.
  */
 export default async function DemoPage({
   searchParams,
@@ -61,6 +55,7 @@ export default async function DemoPage({
   const film = PUBLISHED.find((f) => f.key === asked.film) ?? PUBLISHED[0]
   const t = Number(asked.t)
   const start = film && Number.isInteger(t) && t > 0 && t < seconds(film.length) ? t : null
+  const n = (i: number) => String(film ? i + 1 : i).padStart(2, '0')
 
   return (
     <DemoFeedProvider initial={initial}>
@@ -74,39 +69,26 @@ export default async function DemoPage({
             </h1>
             <div className="flex flex-col gap-5 lg:pb-2">
               <p className="max-w-[44ch] text-lg leading-relaxed text-on-stage-dim">
-                Recorded in the Even Hub simulator on practice accounts. Every Hyperliquid Testnet transaction
-                is linked below.
+                A trade, a limit and a cancel, each read back and sent with one tap. Then every Hyperliquid
+                Testnet fill, linked.
               </p>
               <div className="flex flex-wrap gap-2.5">
                 <Link href={ROUTES.try} className={buttonClasses('primary', 'lg', 'rounded-full px-5')}>
                   Try free
                 </Link>
-                <a
-                  href={`${DOCS_URL}/docs/build/judges`}
-                  className="inline-flex h-12 items-center gap-1.5 rounded-full border border-white/12 bg-white/5 px-5 font-medium transition-colors hover:bg-white/10"
-                >
+                <a href={`${DOCS_URL}/docs/build/judges`} className={outline}>
                   Judges’ guide <ArrowUpRight className="size-4" aria-hidden />
                 </a>
-                <Link
-                  href={ROUTES.app}
-                  className="inline-flex h-12 items-center rounded-full border border-white/12 bg-white/5 px-5 font-medium transition-colors hover:bg-white/10"
-                >
-                  Open the app
-                </Link>
+                <a href={GITHUB_URL} className={outline}>
+                  <GithubMark className="size-4" /> Code
+                </a>
               </div>
             </div>
           </div>
 
-          <div
-            id="watch"
-            className="relative isolate mt-10 scroll-mt-24 overflow-hidden rounded-[2rem] border border-white/8 bg-[#050807] p-3 sm:p-5"
-          >
-            <div
-              aria-hidden
-              className="absolute -bottom-48 left-1/2 -z-10 h-96 w-[130%] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(125_255_180/0.22),transparent)] blur-2xl"
-            />
+          <div id="watch" className="mt-12 scroll-mt-24">
             {film ? (
-              <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6">
+              <div className="grid gap-5 rounded-[2rem] border border-white/8 bg-[#050807] p-3 sm:p-5 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6">
                 <figure className="flex min-w-0 flex-col gap-3">
                   {/* YouTube refuses an embed that arrives without a referrer; the site sends its origin. */}
                   <iframe
@@ -128,111 +110,65 @@ export default async function DemoPage({
                     </a>
                   </figcaption>
                 </figure>
-                <nav aria-label="Chapters" className="flex flex-col gap-1">
+                <nav aria-label="Chapters" className="flex flex-col">
+                  <span className="px-2 pb-2 font-mono text-[11px] tracking-[0.08em] text-on-stage-dim uppercase">
+                    Chapters · {film.length}
+                  </span>
                   {film.chapters.map((c) => (
                     <Link
                       key={c.at}
                       href={filmHref(film, c.at)}
                       scroll={false}
-                      className="flex items-baseline gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-white/6"
+                      replace
+                      className="flex items-baseline gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-white/6"
                     >
-                      <span className="font-mono text-xs text-on-stage-dim tabular-nums">{clock(c.at)}</span>
+                      <span className="w-11 shrink-0 font-mono text-xs text-lens tabular-nums">
+                        {clock(c.at)}
+                      </span>
                       <span className="text-[0.9375rem]">{c.title}</span>
                     </Link>
                   ))}
                 </nav>
               </div>
             ) : (
-              <figure className="flex flex-col gap-3">
-                <div className="relative overflow-hidden rounded-[1.25rem]">
-                  <Image
-                    src="/demo/cover.png"
-                    alt="A liquidation warning on the G2 lens: ETH short 25x, 4.8% from liquidation, with Done selected first."
-                    width={2560}
-                    height={1440}
-                    className="h-auto w-full"
-                    priority
-                  />
-                  <span className="absolute top-4 left-4 inline-flex items-center gap-2 rounded-full bg-black/70 px-3.5 py-1.5 text-sm text-on-stage">
-                    <Play className="size-3.5" aria-hidden /> The walkthrough is being recorded
-                  </span>
-                </div>
-                <figcaption className="px-1 text-sm text-on-stage-dim">
-                  The three-minute film plays here once it is on YouTube. The frames below are from the same
-                  simulator, on a Bybit Demo account.
-                </figcaption>
-              </figure>
+              <LensWalk />
             )}
           </div>
         </section>
 
-        <section aria-labelledby="demo-lens" className="mx-auto w-full max-w-[1180px] px-5 pt-24 md:px-10">
-          <p className="font-mono text-sm text-on-stage-dim">01 / On the lens</p>
-          <h2 id="demo-lens" className="mt-3 text-heading-lg">
-            A trade, a limit and a cancel, three taps each.
-          </h2>
-          <p className="mt-3 max-w-[60ch] text-on-stage-dim">
-            Bybit Demo, practice money, 27 November 2026. Each frame is the 576 × 288 lens exactly as the Even
-            Hub simulator drew it.
-          </p>
-          <ol className="mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-            {JOURNEY.map((frame, i) => (
-              <li key={frame.src} className="flex flex-col gap-3">
-                <div className="overflow-hidden rounded-2xl border border-white/8 bg-black p-1.5 shadow-[0_18px_60px_rgb(125_255_180/0.12)]">
-                  <Image src={frame.src} alt={frame.alt} width={576} height={288} className="h-auto w-full" />
-                </div>
-                <p className="flex items-baseline gap-3">
-                  <span className="font-mono text-xs text-on-stage-dim tabular-nums">
-                    {String(i + 1).padStart(2, '0')}
-                  </span>
-                  <span className="font-medium">{frame.title}</span>
-                </p>
-              </li>
-            ))}
-          </ol>
-        </section>
+        {film ? (
+          <section aria-labelledby="demo-lens" className="mx-auto w-full max-w-[1180px] px-5 pt-24 md:px-10">
+            <p className="font-mono text-sm text-on-stage-dim">01 / On the lens</p>
+            <h2 id="demo-lens" className="mt-3 text-heading-lg">
+              The same walk, frame by frame.
+            </h2>
+            <div className="mt-8">
+              <LensWalk />
+            </div>
+          </section>
+        ) : null}
 
         <section aria-labelledby="demo-chain" className="mx-auto w-full max-w-[1180px] px-5 pt-24 md:px-10">
-          <p className="font-mono text-sm text-on-stage-dim">02 / On Hyperliquid Testnet</p>
-          <h2 id="demo-chain" className="mt-3 text-heading-lg">
-            Every fill, open it yourself.
-          </h2>
-          <p className="mt-3 max-w-[64ch] text-on-stage-dim">
-            Sent through Sōba’s own trade path: a BTC long with its stop and target, both moved, an ETH short,
-            two limits resting and cancelled, leverage 5x to 3x, half closed, then all closed. The orders that
-            didn’t fill are on the account page.
-          </p>
-          <a
-            href={testnetAddressUrl(TESTNET_ACCOUNT)}
-            className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/5 px-4 py-2 font-mono text-sm transition-colors hover:bg-white/10"
-          >
-            {shortHash(TESTNET_ACCOUNT)} on the Testnet explorer{' '}
-            <ArrowUpRight className="size-4" aria-hidden />
-          </a>
-          <ul className="mt-6 divide-y divide-white/8 overflow-hidden rounded-2xl border border-white/8">
-            {TESTNET_FILLS.map((fill) => (
-              <li key={fill.hash}>
-                <a
-                  href={testnetTxUrl(fill.hash)}
-                  className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-4 transition-colors hover:bg-white/5"
-                >
-                  <span className="w-14 font-mono text-sm text-on-stage-dim tabular-nums">{fill.at}</span>
-                  <span className="min-w-0 flex-1">{fill.what}</span>
-                  <span className="inline-flex items-center gap-1 font-mono text-sm text-on-stage-dim">
-                    {shortHash(fill.hash)} <ArrowUpRight className="size-3.5" aria-hidden />
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 text-sm text-on-stage-dim">27 November 2026, UTC.</p>
+          <p className="font-mono text-sm text-on-stage-dim">{n(1)} / On Hyperliquid Testnet</p>
+          <div className="mt-3 flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
+            <h2 id="demo-chain" className="text-heading-lg">
+              Don’t trust the frames. Open the fills.
+            </h2>
+            <p className="max-w-[46ch] text-sm text-on-stage-dim">
+              Sent through Sōba’s own trade path on a funded Testnet account. The orders that didn’t fill
+              (stops, targets, limits and their cancels) are on the account page.
+            </p>
+          </div>
+          <div className="mt-8">
+            <TestnetFills />
+          </div>
         </section>
 
         <section
           aria-labelledby="demo-yours"
           className="mx-auto w-full max-w-[1180px] px-5 pt-24 pb-28 md:px-10"
         >
-          <p className="font-mono text-sm text-on-stage-dim">03 / Your turn</p>
+          <p className="font-mono text-sm text-on-stage-dim">{n(2)} / Your turn</p>
           <h2 id="demo-yours" className="mt-3 text-heading-lg">
             Try it with nothing to set up.
           </h2>
@@ -246,12 +182,12 @@ export default async function DemoPage({
               },
               {
                 href: `${DOCS_URL}/docs/build/run-locally`,
-                kicker: 'On your glasses or the simulator',
+                kicker: 'In the simulator or on G2',
                 title: 'Run the plugin',
-                body: 'The Even Hub plugin and the simulator, from a fresh clone, in a few commands.',
+                body: 'From a fresh clone in a few commands, or install soba.ehpk from the latest release.',
               },
               {
-                href: 'https://t.me/soba1_bot',
+                href: TELEGRAM_BOT_URL,
                 kicker: 'In Telegram',
                 title: '@soba1_bot',
                 body: 'Ask “how much can I trade on Bybit?”, or forward a trade call to copy.',
@@ -260,9 +196,7 @@ export default async function DemoPage({
               <a
                 key={card.title}
                 href={card.href}
-                className={cn(
-                  'group flex flex-col gap-2 rounded-2xl border border-white/8 bg-white/[0.03] p-6 transition-colors hover:bg-white/[0.06]',
-                )}
+                className="group flex flex-col gap-2 rounded-2xl border border-white/8 bg-white/[0.03] p-6 transition-colors hover:bg-white/[0.06]"
               >
                 <span className="text-sm text-on-stage-dim">{card.kicker}</span>
                 <span className="flex items-center gap-1.5 text-lg font-semibold">
