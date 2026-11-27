@@ -19,6 +19,7 @@ import { AssetIcon, VenueLogo } from '@/components/kit/asset-icon'
 import { DataList, DataRow } from '@/components/kit/data-list'
 import { Money } from '@/components/kit/money'
 import { OrderList } from '@/components/kit/order-list'
+import { SharePnl } from '@/components/kit/share-pnl'
 import { TradeActions } from '@/components/kit/trade-actions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -498,6 +499,7 @@ function Detail({ row, readOnly }: { row: Row; readOnly: boolean }) {
           </DataRow>
         </DataList>
         <TradeActions conn={row.conn} target={{ kind: 'perp', p }} readOnly={readOnly} />
+        <SharePnl p={p} app={row.conn.venue} mode={row.conn.mode} />
         <MarketContext symbol={p.symbol} />
       </>
     )

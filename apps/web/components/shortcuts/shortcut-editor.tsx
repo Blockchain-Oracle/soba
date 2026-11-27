@@ -1,27 +1,60 @@
 'use client'
 
 import {
+  type Card,
   type DoKind,
+  describeDo,
   describeShortcut,
+  describeWhen,
+  type GlassView,
+  type Mode,
   SHORTCUTS,
   type ShortcutDo,
   type ShortcutRule,
   ShortcutRuleSchema,
   type ShortcutTemplate,
   type ShortcutWhen,
-  TEMPLATE_GROUP_NAMES,
-  TEMPLATE_GROUPS,
   type WhenKind,
 } from '@soba/core'
+import { alertView } from '@soba/glass-format/screens'
 import { Zap } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
+import { GlassesDisplay } from '@/components/glasses/glasses-display'
 import { Button } from '@/components/ui/button'
 import { type Choice, ChoiceMenu } from '@/components/ui/choice-menu'
 import { InlineAlert } from '@/components/ui/inline-alert'
 import { Input } from '@/components/ui/input'
 import { ResponsiveSheet } from '@/components/ui/responsive-sheet'
+import { WizardSteps } from '@/components/ui/wizard-steps'
+import { useMe } from '@/lib/queries'
 import { cn } from '@/lib/utils'
 import { DO_ICON, DO_LABEL, doDefault, WHEN_ICON, WHEN_LABEL, whenDefault } from './words'
+
+const STEPS = [
+  { id: 'when', label: 'When' },
+  { id: 'do', label: 'Do' },
+  { id: 'name', label: 'Name' },
+] as const
+
+/** The frame the glasses show when this rule fires: drawn by the lens's own `alertView`. */
+function previewFrame(rule: ShortcutRule, mode: Mode): GlassView {
+  const now = Date.now()
+  const trade = rule.do.k !== 'notify'
+  const card = {
+    id: 'preview',
+    kind: 'alert',
+    title: rule.name || 'Shortcut',
+    mode,
+    body: [
+      { text: describeWhen(rule.when), tone: 'bright' },
+      { text: trade ? describeDo(rule.do) : 'Tells you', tone: 'normal' },
+    ],
+    actions: [],
+    asOf: now,
+    ...(trade ? { skip: 'preview', expiresAt: now + 60_000 } : {}),
+  } as unknown as Card
+  return alertView(card, 0, { now, connected: true, tips: 'full' })
+}
 
 /** What the user holds now, so the pickers offer real coins, bets and apps first. */
 export interface Held {
@@ -72,11 +105,14 @@ export function ShortcutEditor({
   const [draft, setDraft] = useState<ShortcutRule>(editing ?? FIRST)
   const [fromTemplate, setFromTemplate] = useState(false)
   const [local, setLocal] = useState<string | null>(null)
+  const [step, setStep] = useState(0)
+  const mode = useMe().data?.viewMode ?? 'live'
   useEffect(() => {
     if (open) {
       setDraft(editing ?? FIRST)
       setFromTemplate(false)
       setLocal(null)
+      setStep(0)
     }
   }, [open, editing])
 
@@ -103,151 +139,160 @@ export function ShortcutEditor({
     onSave(checked.data, fromTemplate)
   }
 
+  const trade = draft.do.k !== 'notify'
+  const last = step === STEPS.length - 1
   return (
     <ResponsiveSheet
       open={open}
       onOpenChange={onOpenChange}
       title={editing ? 'Edit shortcut' : 'New shortcut'}
-      description="Trade shortcuts ask before sending, on your glasses or in Telegram. Notice shortcuts only notify."
       icon={<Zap className="size-5 text-accent-ink" aria-hidden />}
       width="lg"
       footer={
         <div className="flex w-full flex-col gap-2">
           {(local ?? error) && <InlineAlert tone="error">{local ?? error}</InlineAlert>}
           <div className="flex items-center justify-end gap-2">
-            <Button variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
+            <Button variant="ghost" onClick={() => (step === 0 ? onOpenChange(false) : setStep(step - 1))}>
+              {step === 0 ? 'Cancel' : 'Back'}
             </Button>
-            <Button onClick={save} disabled={saving}>
-              {saving ? 'Saving…' : 'Save shortcut'}
-            </Button>
+            {last ? (
+              <Button onClick={save} disabled={saving}>
+                {saving ? 'Saving…' : 'Save shortcut'}
+              </Button>
+            ) : (
+              <Button onClick={() => setStep(step + 1)}>Next</Button>
+            )}
           </div>
         </div>
       }
     >
-      <div className="flex flex-col gap-6">
-        {!editing && (
-          <section aria-labelledby="templates-title" className="flex flex-col gap-3">
-            <h3 id="templates-title" className="text-sm font-medium text-muted-ink">
-              Start from one
-            </h3>
-            <div className="flex flex-col gap-3">
-              {TEMPLATE_GROUPS.map((group) => {
-                const inGroup = templates.filter((t) => t.group === group)
-                if (inGroup.length === 0) return null
-                return (
-                  <div key={group} className="flex flex-wrap items-center gap-2">
-                    <span className="w-24 shrink-0 text-xs font-semibold tracking-wide text-faint uppercase">
-                      {TEMPLATE_GROUP_NAMES[group]}
-                    </span>
-                    {inGroup.map((t) => {
-                      // A notice shows what it watches; anything else shows what it does.
-                      const Icon = t.rule.do.k === 'notify' ? WHEN_ICON[t.rule.when.k] : DO_ICON[t.rule.do.k]
-                      const on = draft.name === t.rule.name && fromTemplate
-                      return (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => {
-                            const rule =
-                              t.rule.when.k === 'price'
-                                ? { ...t.rule, when: whenDefault('price', held.price(t.rule.when.coin)) }
-                                : t.rule
-                            setDraft(rule)
-                            setFromTemplate(true)
-                            setLocal(null)
-                          }}
-                          aria-pressed={on}
-                          className={cn(
-                            'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors',
-                            on
-                              ? 'border-accent bg-accent-soft text-accent-ink'
-                              : 'border-hairline text-body hover:bg-control',
-                          )}
-                        >
-                          <Icon className="size-3.5" aria-hidden />
-                          {t.rule.name}
-                        </button>
-                      )
-                    })}
-                  </div>
-                )
-              })}
+      <div className="flex flex-col gap-5">
+        {/* The rule as one sentence (Asana's "Add rule"), whatever step you're on. */}
+        <p className="text-lg font-semibold text-ink">{describeShortcut(draft)}</p>
+        <WizardSteps steps={STEPS} index={step}>
+          {step === 0 ? (
+            <div className="flex flex-col gap-5">
+              {!editing && (
+                <fieldset className="flex min-w-0 flex-wrap gap-2" aria-label="Start from one">
+                  {templates.slice(0, 8).map((t) => {
+                    const Icon = t.rule.do.k === 'notify' ? WHEN_ICON[t.rule.when.k] : DO_ICON[t.rule.do.k]
+                    const on = draft.name === t.rule.name && fromTemplate
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          const rule =
+                            t.rule.when.k === 'price'
+                              ? { ...t.rule, when: whenDefault('price', held.price(t.rule.when.coin)) }
+                              : t.rule
+                          setDraft(rule)
+                          setFromTemplate(true)
+                          setLocal(null)
+                        }}
+                        aria-pressed={on}
+                        className={cn(
+                          'inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm transition-colors',
+                          on ? 'accent-fill' : 'text-body ring-1 ring-hairline ring-inset hover:bg-control',
+                        )}
+                      >
+                        <Icon className="size-3.5" aria-hidden />
+                        {t.rule.name}
+                      </button>
+                    )
+                  })}
+                </fieldset>
+              )}
+              <div className="flex flex-col gap-3 rounded-lg bg-raised p-4">
+                <ChoiceMenu
+                  label="When"
+                  lead="When"
+                  value={draft.when.k}
+                  options={(Object.keys(WHEN_LABEL) as WhenKind[]).map((k) => ({
+                    value: k,
+                    label: WHEN_LABEL[k],
+                  }))}
+                  onChange={(v) => pickWhen(v as WhenKind)}
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <WhenFields when={draft.when} held={held} setWhen={setWhen} />
+                </div>
+              </div>
             </div>
-          </section>
-        )}
-
-        <section aria-label="The rule" className="flex flex-col gap-3 rounded-lg border border-hairline p-4">
-          <Line word="When">
-            <ChoiceMenu
-              label="Condition"
-              value={draft.when.k}
-              options={(Object.keys(WHEN_LABEL) as WhenKind[]).map((k) => ({
-                value: k,
-                label: WHEN_LABEL[k],
-              }))}
-              onChange={(v) => pickWhen(v as WhenKind)}
-            />
-          </Line>
-          <Line word="">
-            <WhenFields when={draft.when} held={held} setWhen={setWhen} />
-          </Line>
-          <Line word="Do">
-            <ChoiceMenu
-              label="Action"
-              value={draft.do.k}
-              options={allowed.map((k) => ({ value: k, label: DO_LABEL[k] }))}
-              onChange={(v) => setDraft((d) => ({ ...d, do: doDefault(v as DoKind) }))}
-            />
-            <DoFields action={draft.do} setDo={setDo} />
-          </Line>
-          <Line word="How often">
-            <ChoiceMenu
-              label="How often"
-              value={draft.repeat ? 'repeat' : 'once'}
-              options={[
-                { value: 'repeat', label: 'Every time' },
-                { value: 'once', label: 'Once, then off' },
-              ]}
-              onChange={(v) => setDraft((d) => ({ ...d, repeat: v === 'repeat' }))}
-            />
-            {draft.repeat && (
-              <ChoiceMenu
-                label="At most every"
-                lead="at most every"
-                value={String(draft.cooldownMin)}
-                options={SHORTCUTS.cooldownChoicesMin.map((m) => ({
-                  value: String(m),
-                  label: m % 60 === 0 ? `${m / 60} h` : `${m} min`,
-                }))}
-                onChange={(v) => setDraft((d) => ({ ...d, cooldownMin: Number(v) }))}
-              />
-            )}
-          </Line>
-          <p className="rounded-md bg-control px-3 py-2 text-sm text-body">
-            {describeShortcut(draft)}
-            {draft.do.k !== 'notify' && <span className="text-muted-ink"> · you confirm each time</span>}
-          </p>
-        </section>
-
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="shortcut-name" className="text-sm font-medium text-muted-ink">
-            Name
-          </label>
-          <Input
-            id="shortcut-name"
-            className="font-sans"
-            value={draft.name}
-            maxLength={40}
-            onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
-          />
-        </div>
+          ) : step === 1 ? (
+            <div className="flex flex-col gap-3 rounded-lg bg-raised p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <ChoiceMenu
+                  label="Do"
+                  lead="Do"
+                  value={draft.do.k}
+                  options={allowed.map((k) => ({ value: k, label: DO_LABEL[k] }))}
+                  onChange={(v) => setDraft((d) => ({ ...d, do: doDefault(v as DoKind) }))}
+                />
+                <DoFields action={draft.do} setDo={setDo} />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <ChoiceMenu
+                  label="How often"
+                  value={draft.repeat ? 'repeat' : 'once'}
+                  options={[
+                    { value: 'repeat', label: 'Every time' },
+                    { value: 'once', label: 'Once, then off' },
+                  ]}
+                  onChange={(v) => setDraft((d) => ({ ...d, repeat: v === 'repeat' }))}
+                />
+                {draft.repeat && (
+                  <ChoiceMenu
+                    label="At most every"
+                    lead="at most every"
+                    value={String(draft.cooldownMin)}
+                    options={SHORTCUTS.cooldownChoicesMin.map((m) => ({
+                      value: String(m),
+                      label: m % 60 === 0 ? `${m / 60} h` : `${m} min`,
+                    }))}
+                    onChange={(v) => setDraft((d) => ({ ...d, cooldownMin: Number(v) }))}
+                  />
+                )}
+              </div>
+              {trade && (
+                <p className="text-xs text-muted-ink">You confirm each time before anything is sent.</p>
+              )}
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_260px]">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="shortcut-name" className="text-sm font-medium text-muted-ink">
+                  Name
+                </label>
+                <Input
+                  id="shortcut-name"
+                  className="font-sans"
+                  value={draft.name}
+                  maxLength={40}
+                  onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
+                />
+                <p className="mt-2 text-xs text-muted-ink">
+                  It asks on your glasses when you wear them, in Telegram when you don’t.
+                </p>
+              </div>
+              <div>
+                <GlassesDisplay
+                  view={previewFrame(draft, mode)}
+                  pose="lens"
+                  flatSwitch
+                  stageClassName="aspect-[16/10] rounded-lg"
+                />
+                <p className="mt-1.5 text-center text-xs text-faint">When it fires</p>
+              </div>
+            </div>
+          )}
+        </WizardSteps>
       </div>
     </ResponsiveSheet>
   )
 }
 
-function Line({ word, children }: { word: string; children: ReactNode }) {
+function _Line({ word, children }: { word: string; children: ReactNode }) {
   return (
     // The label is a real column, so parts that wrap stay under the sentence, not under "WHEN".
     <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-start gap-2">
