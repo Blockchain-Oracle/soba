@@ -27,6 +27,7 @@ import {
   voiceView,
 } from './index'
 import {
+  arcLayout,
   awayLayout,
   callLayout,
   checklistLayout,
@@ -36,6 +37,7 @@ import {
   homeLayout,
   legendLayout,
   listLayout,
+  panelsLayout,
   pulseLayout,
   reviewLayout,
   stripLayout,
@@ -66,6 +68,7 @@ import {
   moreView,
   recordChoice,
   recordView,
+  signedCompactUsd,
 } from './screens'
 
 /**
@@ -124,6 +127,12 @@ type Screen =
   | { k: 'help'; page: number }
   /** More → Shortcuts: the account's shortcuts, on or off, each with its rule. */
   | { k: 'shortcuts'; index: number; id?: string }
+  /** More → Apps: every app in one strip, its state under its mark; Tap opens one. */
+  | { k: 'apps'; index: number; id?: string }
+  /** More → Accounts: one app's money and what's open in it, as panels; swipe for the next app. */
+  | { k: 'accounts'; index: number; id?: string }
+  /** More → Today: the day's P/L as it went. */
+  | { k: 'today' }
   /** A card's actions. Deck cards are looked up live; a notice's card is kept as it came. */
   | { k: 'actions'; card: Card; live: boolean; sel: number; id?: string }
   /**
@@ -166,6 +175,9 @@ const PASSIVE = new Set<Screen['k']>([
   'activity',
   'cards',
   'shortcuts',
+  'apps',
+  'accounts',
+  'today',
 ])
 
 /** A holding: it opens as Detail, with its chart and its risk in words. */
@@ -332,6 +344,11 @@ export class Navigator {
   }
 
   /** The apps that can start a trade now, for New trade from the menu. */
+  /** Apps with their money on the card (More ▸ Accounts). */
+  private accountApps(): Card[] {
+    return appsOf(this.deck).filter((a) => (a.facts?.length ?? 0) >= 4)
+  }
+
   private tradeApps(): Card[] {
     return appsOf(this.deck).filter((a) =>
       a.entries?.some((e) => e.id.startsWith('new:') || e.id.startsWith('spot:') || e.id.startsWith('swap:')),
@@ -342,7 +359,13 @@ export class Navigator {
     const groups = groupsOf(this.deck).filter((g) => g.key !== 'watch')
     const head = groups.filter((g) => g.key !== 'glasses')
     const glasses = groups.find((g) => g.key === 'glasses')
+    const apps = appsOf(this.deck)
+    const session = this.deck.find((c) => c.kind === 'session')
     return [
+      // Lens 3.0 (48 §More): Apps, Today and Accounts first, then the groups, Shortcuts, Glasses, help.
+      ...(apps.length ? [{ key: 'apps', label: 'Apps' }] : []),
+      ...(session?.day ? [{ key: 'today', label: 'Today' }] : []),
+      ...(apps.some((a) => a.facts?.length) ? [{ key: 'accounts', label: 'Accounts' }] : []),
       ...head.map((g) => ({ key: g.key, label: g.label, group: g })),
       ...(this.shortcuts.length ? [{ key: 'shortcuts', label: 'Shortcuts' }] : []),
       ...(glasses ? [{ key: glasses.key, label: glasses.label, group: glasses }] : []),
@@ -1167,6 +1190,27 @@ export class Navigator {
         else if (gesture === 'double') this.pop()
         else return false
         return true
+      case 'apps':
+      case 'accounts': {
+        // Swipe through the apps; Tap opens the one in front, as Home's row does.
+        const apps = top.k === 'apps' ? appsOf(this.deck) : this.accountApps()
+        if (step) {
+          const index = clamp(top.index + step, apps.length)
+          if (index === top.index) return false
+          this.replaceTop({ ...top, index, id: apps[index]?.id })
+        } else if (gesture === 'double') this.pop()
+        else if (gesture === 'tap') {
+          const app = apps[clamp(top.index, apps.length)]
+          if (!app) return false
+          this.push({ k: 'app', card: app.id, index: 0, id: app.entries?.[0]?.id })
+        } else return false
+        return true
+      }
+      case 'today':
+        if (gesture === 'tap') this.openActivity()
+        else if (gesture === 'double') this.pop()
+        else return false
+        return true
       case 'shortcuts': {
         // A list to read: they're switched on the phone page or the website, so Tap does nothing.
         if (step) {
@@ -1480,6 +1524,9 @@ export class Navigator {
     if (!item) return false
     if (item.key === 'help') this.push({ k: 'help', page: 0 })
     else if (item.key === 'shortcuts') this.push({ k: 'shortcuts', index: 0, id: this.shortcuts[0]?.id })
+    else if (item.key === 'apps') this.push({ k: 'apps', index: 0, id: appsOf(this.deck)[0]?.id })
+    else if (item.key === 'accounts') this.push({ k: 'accounts', index: 0, id: this.accountApps()[0]?.id })
+    else if (item.key === 'today') this.push({ k: 'today' })
     else if (item.group) this.push({ k: 'group', key: item.key, index: 0, id: item.group.cards[0]?.id })
     else return false
     return true
@@ -1782,6 +1829,20 @@ export class Navigator {
         const layout = checklistLayout(this.shortcuts, clamp(top.index, this.shortcuts.length))
         return layout ? { ...view, layout } : view
       }
+      case 'apps': {
+        const apps = appsOf(this.deck)
+        const layout = apps.length ? stripLayout(apps, clamp(top.index, apps.length)) : undefined
+        return layout ? { ...view, layout } : view
+      }
+      case 'accounts': {
+        const apps = this.accountApps()
+        const layout = panelsLayout(apps[clamp(top.index, apps.length)])
+        return layout ? { ...view, layout } : view
+      }
+      case 'today': {
+        const layout = arcLayout(this.deck.find((c) => c.kind === 'session'))
+        return layout ? { ...view, layout } : view
+      }
       case 'needs': {
         const list = this.card('needs')?.entries ?? []
         return withLayout(view, listLayout(list, clamp(top.index, list.length), cardOf))
@@ -1971,6 +2032,60 @@ export class Navigator {
         return fillsView(top.item, top.sel, modeLabel(top.item.mode) || this.mode, ctx)
       case 'help':
         return helpView(top.page, ctx)
+      case 'apps': {
+        const apps = appsOf(this.deck)
+        return listView(
+          {
+            header: [['Your apps', this.mode].filter(Boolean).join(' · '), 'Your apps'],
+            rows: apps.map((a) => ({
+              text: a.row?.text ?? a.title,
+              needs: Boolean(a.row?.needs),
+              tap: 'Tap: open',
+            })),
+            selected: clamp(top.index, apps.length),
+            back: 'back',
+          },
+          ctx,
+        )
+      }
+      case 'accounts': {
+        const apps = this.accountApps()
+        const index = clamp(top.index, apps.length)
+        const app = apps[index]
+        const f = Object.fromEntries(app?.facts ?? []) as Record<string, string>
+        return {
+          headerLeft: [app?.title ?? 'Accounts', modeLabel(app?.mode) || this.mode]
+            .filter(Boolean)
+            .join(' · '),
+          headerRight: apps.length > 1 ? `${index + 1}/${apps.length}` : '',
+          body: [
+            { text: `Total ${f.Total ?? '—'} · Free ${f.Free ?? '—'}`, tone: 'bright' },
+            { text: `Open: ${f.Open ?? '—'}`, tone: 'normal' },
+            { text: `P/L ${f['P/L'] ?? '—'}`, tone: 'normal' },
+          ],
+          hint:
+            apps.length > 1 ? 'Swipe: apps · Tap: open · Double-tap: back' : 'Tap: open · Double-tap: back',
+          freshness: ctx.connected ? 'live' : 'offline',
+        }
+      }
+      case 'today': {
+        const session = this.deck.find((c) => c.kind === 'session')
+        const usd = session?.todayUsd
+        const today = typeof usd === 'number' ? `Today ${signedCompactUsd(usd)}` : 'Today'
+        return {
+          headerLeft: [today, this.mode].filter(Boolean).join(' · '),
+          headerRight: '',
+          body: [
+            { text: today, tone: 'bright' },
+            {
+              text: session?.day ? 'Your P/L over the last day' : 'Your day shows here soon',
+              tone: 'normal',
+            },
+          ],
+          hint: 'Tap: activity · Double-tap: back',
+          freshness: ctx.connected ? 'live' : 'offline',
+        }
+      }
       case 'shortcuts': {
         const on = this.shortcuts.filter((item) => item.on).length
         return listView(

@@ -356,6 +356,40 @@ export function stripLayout(apps: Card[], selected: number): Layout<'strip'> | u
   }
 }
 
+/** "14:05", in the glasses' own clock. */
+const hm = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+
+/** More ▸ Today (d4): the day's P/L as it went, with the times under it. Undefined until there's a day. */
+export function arcLayout(session: Card | undefined): Layout<'arc'> | undefined {
+  const day = session?.day
+  if (!day || day.points.length < 2) return undefined
+  return {
+    kind: 'arc',
+    points: day.points,
+    marks: [],
+    ticks: [hm(day.from), hm((day.from + day.to) / 2), hm(day.to)],
+  }
+}
+
+/** More ▸ Accounts (d17): an app's money and what's open in it, as two bracketed panels. */
+export function panelsLayout(app: Card | undefined): Layout<'panels'> | undefined {
+  const f = app?.facts
+  if (!f || f.length < 4) return undefined
+  const [total, free, open, pnl] = f as [
+    [string, string],
+    [string, string],
+    [string, string],
+    [string, string],
+  ]
+  return {
+    kind: 'panels',
+    panels: [
+      { title: 'Money', rows: [total, free] },
+      { title: 'Open', rows: [open, pnl] },
+    ],
+  }
+}
+
 /** Shortcuts on one page of the lens: each takes its name and up to two lines of rule. */
 const SHORTCUTS_PER_PAGE = 2
 

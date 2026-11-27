@@ -165,3 +165,46 @@ test('the menu: Pause or Resume, Practice or Real, as they are now', () => {
   n.setDeck([{ ...session(), actions: [open('alerts.unmute', 'Alerts paused · resume')] }])
   assert.equal(n.menuState().paused, true)
 })
+
+test('More opens Apps, Today and Accounts, each with its Lens 3.0 picture', () => {
+  const { n } = nav()
+  const pics = { ...ctx, pictures: true }
+  const facts: Card['facts'] = [
+    ['Total', '$9,963'],
+    ['Free', '$4,100'],
+    ['Open', '2 positions'],
+    ['P/L', '+$12'],
+  ]
+  n.setDeck([
+    { ...session(), todayUsd: 120, day: { points: [0, 40, -10, 120], from: 0, to: 3_600_000 } },
+    ...deckOf(
+      app('bybit', 'Bybit', { venue: 'bybit', facts }),
+      app('binance', 'Binance', { venue: 'binance', facts }),
+    ).slice(1),
+  ])
+  // Down Home's rows to More, then open it.
+  for (let i = 0; i < 12 && !/▶ More/.test(body(n)); i++) n.gesture('down')
+  assert.match(body(n), /▶ More/)
+  n.gesture('tap')
+  assert.match(body(n), /Apps.*Today.*Accounts/)
+  // Apps: the strip with every app; Tap opens the one in front.
+  n.gesture('tap')
+  assert.equal(n.view(pics)!.layout?.kind, 'strip')
+  n.gesture('tap')
+  assert.match(n.view(ctx)!.headerLeft, /^Bybit/)
+  n.gesture('double')
+  n.gesture('double')
+  // Today: the day arc.
+  n.gesture('down')
+  n.gesture('tap')
+  assert.equal(n.view(pics)!.layout?.kind, 'arc')
+  assert.match(n.view(ctx)!.headerLeft, /^Today \+\$120/)
+  n.gesture('double')
+  // Accounts: an app's money as panels; swipe for the next app.
+  n.gesture('down')
+  n.gesture('tap')
+  assert.equal(n.view(pics)!.layout?.kind, 'panels')
+  assert.match(n.view(ctx)!.headerLeft, /^Bybit/)
+  n.gesture('down')
+  assert.match(n.view(ctx)!.headerLeft, /^Binance/)
+})

@@ -355,6 +355,26 @@ const PRACTICE_TOP_UP_BELOW_USD = 1_000
 const MAX_SHARE = 0.98
 /** How often Home's "today" re-reads the day's history. */
 const LENS_TODAY_MS = 5 * 60_000
+/** At most this many points on the lens's day arc. */
+const DAY_POINTS = 48
+
+/** The day's P/L as the lens's arc wants it: known points only, thinned to DAY_POINTS, with its span. */
+function dayArc(d: DayFigures): { day?: { points: number[]; from: number; to: number } } {
+  const known = d.pnl
+    .map((v, i) => ({ v, t: d.times[i] }))
+    .filter((p): p is { v: number; t: number } => typeof p.v === 'number' && typeof p.t === 'number')
+  if (known.length < 2) return {}
+  const step = Math.max(1, Math.ceil(known.length / DAY_POINTS))
+  const thin = known.filter((_, i) => i % step === 0 || i === known.length - 1).slice(-DAY_POINTS)
+  return {
+    day: {
+      points: thin.map((p) => Math.round(p.v * 100) / 100),
+      from: thin[0]?.t ?? 0,
+      to: thin[thin.length - 1]?.t ?? 0,
+    },
+  }
+}
+
 /** How long an answer about the day waits for history before answering without its change. */
 const DAY_WAIT_MS = 3000
 
@@ -1137,6 +1157,7 @@ export class UserLive {
           ? { ...session, title: `${session.title} demo` }
           : this.withMute(session, user.timeZone)),
         ...(today === null ? {} : { todayUsd: today }),
+        ...(this.today.mode === this.mode && this.today.day ? { day: this.today.day } : {}),
       },
       ...(needs ? [needs] : []),
       ...homes.apps,
@@ -1292,6 +1313,7 @@ export class UserLive {
           name,
           valueUsd: s?.accountValueUsd ?? null,
           freeUsd: kind === 'wallet' ? null : s?.freeUsd,
+          pnlUsd: s ? openPnl(s) : null,
           asOf: s?.asOf,
           blocked,
           main,
@@ -1404,7 +1426,13 @@ export class UserLive {
   }
 
   /** Today's change since midnight, read now and then (`/api/history`'s own sum), for Home's header. */
-  private today: { usd: number | null; at: number; mode: Mode | null } = { usd: null, at: 0, mode: null }
+  private today: {
+    usd: number | null
+    at: number
+    mode: Mode | null
+    /** The day's P/L as it went, for More ▸ Today (at most DAY_POINTS). */
+    day?: { points: number[]; from: number; to: number }
+  } = { usd: null, at: 0, mode: null }
 
   private todayUsd(): number | null {
     const stale = Date.now() - this.today.at > LENS_TODAY_MS || this.today.mode !== this.mode
@@ -1416,7 +1444,7 @@ export class UserLive {
       void readDay({ portfolio: this.portfolio(), connections: this.connections, live: this.liveValues() })
         .then((d) => {
           if (this.mode !== mode) return
-          this.today = { usd: d.todayUsd, at: Date.now(), mode }
+          this.today = { usd: d.todayUsd, at: Date.now(), mode, ...dayArc(d) }
           this.scheduleDeckPush()
         })
         .catch(() => {})

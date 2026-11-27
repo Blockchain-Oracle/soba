@@ -10,7 +10,7 @@ import {
   VENUES,
   type VenueId,
 } from '@soba/core'
-import { compactUsd, formatUsd } from '@soba/glass-format'
+import { compactUsd, formatUsd, signedUsd } from '@soba/glass-format'
 
 /**
  * One connected app's home on the lens (`20-lens.md`, "App home"): what the
@@ -42,6 +42,8 @@ export interface AppHomeInput {
   name: string
   valueUsd: number | null
   freeUsd?: number | null
+  /** Open P/L across its positions and bets (More ▸ Accounts). */
+  pnlUsd?: number | null
   asOf?: number
   /** Why its main action can't run now (the graph's words), or null. */
   blocked: Condition | null
@@ -255,6 +257,13 @@ export function appCard(input: AppHomeInput): Card {
     app: conn.id,
     // Lens 3.0: Home's rows and the Apps strip draw the app's own mark.
     venue: conn.venue,
+    // Lens 3.0: More ▸ Accounts draws these as Money and Open panels.
+    facts: [
+      ['Total', value ?? '—'],
+      ['Free', typeof input.freeUsd === 'number' ? formatUsd(input.freeUsd) : 'coins'],
+      ['Open', what.slice(0, 20)],
+      ['P/L', typeof input.pnlUsd === 'number' ? signedUsd(input.pnlUsd) : '—'],
+    ],
     body: [
       { text: [value ? `${value} total` : null, free].filter(Boolean).join(DOT) || what, tone: 'bright' },
       { text: what, tone: 'normal' },

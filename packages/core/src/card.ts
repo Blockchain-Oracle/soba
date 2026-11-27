@@ -243,6 +243,14 @@ const knownCard = z.object({
   app: z.string().max(64).optional(),
   /** The session card: today's change since midnight, in dollars (Home's header). */
   todayUsd: z.number().optional(),
+  /**
+   * The session card: the day's P/L as it went (oldest first, at most 64 points)
+   * from `from` to `to` (epoch ms), for More ▸ Today's arc. The glasses label
+   * the times in their own clock.
+   */
+  day: z
+    .object({ points: z.array(z.number()).max(64), from: z.number(), to: z.number() })
+    .optional(),
   /** Lens 3.0: the app a card belongs to, for its mark (Home rows, the Apps strip). */
   venue: z.enum(VENUE_IDS).optional(),
   /** Lens 3.0: Detail's four numbers (Mark, P/L, Size, To liq), label and value. */

@@ -18,6 +18,9 @@ export interface DayFigures {
   todayPct: number | null
   /** The day's values, oldest first, for a picture of it. */
   day: (number | null)[]
+  /** The day's P/L, oldest first, and when each point was (epoch ms): the lens's day arc. */
+  pnl: (number | null)[]
+  times: number[]
 }
 
 export async function readDay(input: {
@@ -48,6 +51,8 @@ export async function readDay(input: {
     todayUsd: change?.usd ?? null,
     todayPct: change?.pct == null ? null : change.pct * 100,
     day: history?.value ?? [],
+    pnl: history?.pnl ?? [],
+    times: history?.t ?? [],
   }
 }
 
