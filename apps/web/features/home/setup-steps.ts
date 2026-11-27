@@ -25,7 +25,7 @@ export function useSetupSteps(): { steps: SetupStep[]; loading: boolean } {
     {
       id: 'app',
       label: 'Connect an app',
-      href: ROUTES.apps,
+      href: ROUTES.connect,
       done: (connections.data ?? []).some((c) => c.status === 'active' || c.status === 'error'),
     },
     {

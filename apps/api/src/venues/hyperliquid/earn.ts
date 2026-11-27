@@ -144,7 +144,7 @@ export async function hyperliquidEarn(input: {
           ...(equity > 0.005 ? (['withdraw'] as const) : []),
         ]
       : [],
-    ...(input.agent ? {} : { off: 'Approve Sōba in Apps to use HLP from here' }),
+    ...(input.agent ? {} : { off: 'Approve Sōba on the website to use HLP here' }),
   }
   return [staking, hlp]
 }

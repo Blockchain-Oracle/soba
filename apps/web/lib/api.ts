@@ -65,8 +65,11 @@ export interface ConnectionDto {
     validUntil?: number | null
     ipLocked?: boolean | null
     hedgeMode?: boolean
-    /** Polymarket: the wallet that connected, and the trading session key's state. */
-    signer?: string
+    /** Polymarket: the wallet checked to control the account (never a pasted address), the profile, and the trading session key's state. */
+    owner?: string
+    profileName?: string | null
+    profileImage?: string | null
+    accountCreatedAt?: string | null
     sessionAddress?: string | null
     sessionStatus?: 'pending' | 'active' | 'off'
     /** Trading paused on this login: it still shows its numbers but sends nothing. */

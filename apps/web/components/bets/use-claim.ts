@@ -72,9 +72,9 @@ export function useClaim() {
       for (const [i, market] of markets.entries()) {
         const first = market[0]!
         const conn = connections.data?.find((c) => c.id === first.connectionId)
-        if (!conn) throw new PlainError('That Polymarket login is gone. Reconnect it in Apps.')
+        if (!conn) throw new PlainError('That Polymarket login is gone. Reconnect it on its page.')
         await assertCurrent(first)
-        const owner = conn.meta.signer
+        const owner = conn.meta.owner
         if (owner && address && owner.toLowerCase() !== address.toLowerCase())
           throw new PlainError(
             `Switch your wallet to ${shortAddress(owner)}: only the wallet that owns this Polymarket account can claim.`,

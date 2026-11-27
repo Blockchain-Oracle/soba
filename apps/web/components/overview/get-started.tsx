@@ -101,7 +101,7 @@ function AppStep() {
         {PRACTICE_APPS.map((app) => (
           <Link
             key={app.venue}
-            href={`${ROUTES.apps}?connect=${app.venue}&mode=test`}
+            href={`${ROUTES.app}?connect=${app.venue}&mode=test`}
             className="group flex items-center gap-3 rounded-lg bg-raised p-3 transition-colors hover:bg-control"
           >
             <VenueLogo venue={app.venue} size="md" />
@@ -116,7 +116,7 @@ function AppStep() {
           </Link>
         ))}
       </div>
-      <Link href={ROUTES.apps} className="self-start text-xs font-medium text-accent-ink hover:underline">
+      <Link href={ROUTES.connect} className="self-start text-xs font-medium text-accent-ink hover:underline">
         All apps
       </Link>
     </div>

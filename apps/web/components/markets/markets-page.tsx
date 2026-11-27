@@ -273,7 +273,7 @@ function CoinMarkets({ tabs }: { tabs: React.ReactNode }) {
               title={`None of your apps can trade here on ${MODE_NAME[mode]}`}
               body="Approve Sōba to trade on one of them, or connect an exchange."
               action={
-                <Link href={ROUTES.apps} className={buttonClasses('secondary', 'sm')}>
+                <Link href={ROUTES.connect} className={buttonClasses('secondary', 'sm')}>
                   Open Apps
                 </Link>
               }

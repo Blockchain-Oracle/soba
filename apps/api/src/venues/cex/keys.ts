@@ -36,6 +36,12 @@ export interface KeyCheck {
   /** Whether the key is locked to an IP list; null when the exchange can't tell us (demo). */
   ipLocked: boolean | null
   facts: CexAccountFacts
+  /**
+   * This host doesn't know the key: `sure` (the exchange's "unknown key" code) or
+   * `maybe` (refused for a reason that can also mean an IP or permission limit).
+   * Detection then tries the other account type.
+   */
+  unknown?: 'sure' | 'maybe'
 }
 
 type Raw = Record<string, unknown>
@@ -49,7 +55,7 @@ function ipLine(locked: boolean | null, unlockedNote: string): ReportLine {
 }
 type Call = (params?: Raw) => Promise<Raw>
 
-const refuse = (problem: string, fix: string, accountRef = ''): KeyCheck => ({
+const refuse = (problem: string, fix: string, accountRef = '', unknown?: KeyCheck['unknown']): KeyCheck => ({
   ok: false,
   report: [],
   problem,
@@ -57,9 +63,10 @@ const refuse = (problem: string, fix: string, accountRef = ''): KeyCheck => ({
   accountRef,
   ipLocked: null,
   facts: {},
+  ...(unknown ? { unknown } : {}),
 })
 
-export async function checkKey(venue: CexVenue, mode: Mode, creds: CexCredentials): Promise<KeyCheck> {
+async function checkKey(venue: CexVenue, mode: Mode, creds: CexCredentials): Promise<KeyCheck> {
   let exchange: Exchange | null = null
   try {
     // OKX keys only work on the host of the regional site they were made on.
@@ -78,15 +85,15 @@ export async function checkKey(venue: CexVenue, mode: Mode, creds: CexCredential
   } catch (error) {
     // The exchange's own error code, in plain words, when it says one.
     const known = keyReason(venue, mode, String((error as Error)?.message ?? error))
-    if (known) return refuse(known.problem, known.fix)
+    if (known) return refuse(known.problem, known.fix, '', known.unknown)
     if (error instanceof AuthenticationError || error instanceof PermissionDenied) {
       return refuse(
-        "The exchange didn't accept this key.",
+        `${EXCHANGE_NAME[venue]} doesn’t recognise this key.`,
         venue === 'coinbase'
           ? 'Paste the key name and private key exactly as downloaded, or paste the whole key file.'
-          : mode === 'test'
-            ? 'Make sure it is a Demo Trading key and was copied in full.'
-            : 'Make sure it is a live key (not Demo) and was copied in full.',
+          : UNKNOWN_FIX,
+        '',
+        'sure',
       )
     }
     if (error instanceof NetworkError) {
@@ -99,7 +106,19 @@ export async function checkKey(venue: CexVenue, mode: Mode, creds: CexCredential
 }
 
 /** A key Sōba won't hold: what's wrong and how to fix it on the exchange. */
-export type Refusal = { problem: string; fix: string }
+export type Refusal = { problem: string; fix: string; unknown?: KeyCheck['unknown'] }
+
+const EXCHANGE_NAME: Record<CexVenue, string> = {
+  binance: 'Binance',
+  bybit: 'Bybit',
+  okx: 'OKX',
+  coinbase: 'Coinbase',
+}
+/** The fix for a key no host knows (`11-connect-exchanges.md` §6.4). */
+const UNKNOWN_FIX =
+  'Copy the API key again, the whole line. If you made it a while ago, it may have been deleted: make a new one.'
+/** OKX's "this host doesn't know the key" codes: try the next region, then the other account type. */
+const OKX_UNKNOWN = /\b501(11|12|19)\b|Invalid OK-ACCESS-KEY|API key doesn.t exist/i
 
 /**
  * Why an exchange refused a key, from its own error code (CCXT passes the
@@ -108,7 +127,7 @@ export type Refusal = { problem: string; fix: string }
  */
 function keyReason(venue: CexVenue, mode: Mode, message: string): Refusal | null {
   const demo = mode === 'test'
-  const network = demo ? 'Demo Trading' : 'live'
+  const network = demo ? 'Demo Trading' : 'your real account'
   const ip = {
     problem: 'This key only works from certain IP addresses.',
     fix: 'Add Sōba’s IP (shown under the form) to the key, or remove the IP limit.',
@@ -116,24 +135,22 @@ function keyReason(venue: CexVenue, mode: Mode, message: string): Refusal | null
   const secret = { problem: 'The secret doesn’t match this key.', fix: 'Copy the secret again, all of it.' }
   if (venue === 'binance') {
     if (/-2014\b|format invalid/i.test(message))
-      return { problem: 'That isn’t a Binance API key.', fix: 'Copy the API key again, the whole line.' }
+      return { problem: 'That isn’t a Binance API key.', fix: 'Copy the API Key (not the Secret Key) again.' }
+    if (/-2008\b|Invalid Api-Key ID/i.test(message))
+      return { problem: 'Binance doesn’t recognise this key.', fix: UNKNOWN_FIX, unknown: 'sure' }
     if (/-1022\b|signature for this request/i.test(message)) return secret
     if (/-2015\b|Invalid API-key, IP, or permissions/i.test(message))
       return {
         problem: `Binance refused this key on ${network}.`,
         fix: demo
-          ? 'Make the key in Binance Demo Trading (not the live site), with Futures turned on. If it has an IP limit, add Sōba’s IP.'
-          : 'Check it’s a live key with Futures turned on. If it has an IP limit, add Sōba’s IP.',
+          ? 'Make the key in Binance Demo Trading, with Futures turned on. If it has an IP limit, add Sōba’s IP.'
+          : 'Turn on Futures for the key, and if it has an IP limit, add Sōba’s IP.',
+        unknown: 'maybe',
       }
   }
   if (venue === 'bybit') {
     if (/\b10003\b|API key is invalid|401 Unauthorized/i.test(message))
-      return {
-        problem: `Bybit doesn’t know this key on ${network}.`,
-        fix: demo
-          ? 'Make it under Demo Trading in your Bybit account (Testnet keys are different).'
-          : 'Make it on bybit.com (not Demo Trading or Testnet).',
-      }
+      return { problem: 'Bybit doesn’t recognise this key.', fix: UNKNOWN_FIX, unknown: 'sure' }
     if (/\b10004\b|error sign/i.test(message)) return secret
     if (/\b10010\b|unmatched ip/i.test(message)) return ip
     if (/\b10005\b|permission denied/i.test(message))
@@ -143,24 +160,21 @@ function keyReason(venue: CexVenue, mode: Mode, message: string): Refusal | null
       }
   }
   if (venue === 'okx') {
-    if (/\b5011[12]\b|Invalid OK-ACCESS-KEY/i.test(message))
-      return {
-        problem: `OKX doesn’t know this key on ${network}.`,
-        fix: demo
-          ? 'Make it under Demo Trading in OKX.'
-          : 'Make it in your live OKX account (not Demo Trading).',
-      }
+    if (OKX_UNKNOWN.test(message))
+      return { problem: 'OKX doesn’t recognise this key.', fix: UNKNOWN_FIX, unknown: 'sure' }
     if (/\b50113\b|Invalid Sign/i.test(message)) return secret
     if (/\b50105\b|PASSPHRASE/i.test(message))
       return {
-        problem: 'The passphrase is wrong.',
-        fix: 'Type the passphrase you set when you made the key.',
+        problem: 'The passphrase doesn’t match.',
+        fix: 'It’s the passphrase you typed when you made the key, not your OKX password. OKX can’t show it again; if it’s lost, make a new key.',
       }
     if (/\b50110\b|IP whitelist|invalid ip/i.test(message)) return ip
+    // The key belongs to the other account type: detection tries it there.
     if (/\b50101\b|does not match current environment/i.test(message))
       return {
-        problem: demo ? 'This is a live OKX key.' : 'This is a Demo Trading key.',
-        fix: demo ? 'Make one under Demo Trading.' : 'Make one in your live account.',
+        problem: demo ? 'This is a real-account OKX key.' : 'This is a Demo Trading key.',
+        fix: demo ? 'Make one under Demo Trading.' : 'Make one in your real account.',
+        unknown: 'sure',
       }
   }
   if (venue === 'coinbase' && /\b401\b|unauthorized/i.test(message))
@@ -353,8 +367,10 @@ async function checkOkxAnyRegion(mode: Mode, creds: CexCredentials): Promise<Key
       const check = await checkOkx(exchange, mode)
       return { ...check, facts: { ...check.facts, okxRegion: region } }
     } catch (error) {
-      // A key from another region's site is "unknown" here; try the next host.
-      if (!(error instanceof AuthenticationError)) throw error
+      // A key from another region's site is "unknown" here (OKX says 50119, which CCXT
+      // doesn't map to an auth error): try the next host.
+      if (!(error instanceof AuthenticationError) && !OKX_UNKNOWN.test(String((error as Error)?.message)))
+        throw error
       lastError = error
     } finally {
       void exchange.close()
@@ -445,4 +461,40 @@ export function coinbasePolicy(p: Raw): Refusal | { trade: boolean } {
   if (!p.can_view)
     return { problem: "This key can't view your portfolio.", fix: 'Tick View when creating the key.' }
   return { trade: Boolean(p.can_trade) }
+}
+
+/**
+ * Which account type a key belongs to, from which host accepts it
+ * (`11-connect-exchanges.md` §6.2): the type the user picked is tried first, the
+ * other only when the first host doesn't know the key. A key known on a host
+ * but refused there (no futures, IP limit) keeps that host's reason.
+ */
+export function chooseDetected(
+  picked: Mode,
+  first: KeyCheck,
+  second: KeyCheck | null,
+): { check: KeyCheck; mode: Mode; switched: boolean } {
+  const other: Mode = picked === 'live' ? 'test' : 'live'
+  if (first.ok || !first.unknown || !second) return { check: first, mode: picked, switched: false }
+  if (second.ok || !second.unknown) return { check: second, mode: other, switched: true }
+  // Neither host knows it for sure: a "maybe" (an IP or permission limit) says more than "unknown".
+  if (first.unknown === 'maybe') return { check: first, mode: picked, switched: false }
+  if (second.unknown === 'maybe') return { check: second, mode: other, switched: true }
+  return { check: first, mode: picked, switched: false }
+}
+
+/** Checks the key on the picked account type, then the other one when it's unknown there. */
+export async function detectKey(
+  venue: CexVenue,
+  picked: Mode,
+  creds: CexCredentials,
+  hasPractice: boolean,
+): Promise<{ check: KeyCheck; mode: Mode; switched: boolean }> {
+  const first = await checkKey(venue, picked, creds)
+  const canSwitch = venue !== 'coinbase' && (picked === 'test' || hasPractice)
+  const second =
+    !first.ok && first.unknown && canSwitch
+      ? await checkKey(venue, picked === 'live' ? 'test' : 'live', creds)
+      : null
+  return chooseDetected(picked, first, second)
 }

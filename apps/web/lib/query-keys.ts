@@ -37,7 +37,6 @@ export const keys = {
   betEvent: (slug: string) => ['bet-event', slug] as const,
   betHistory: (tokenId: string, range: BetChartRange) => ['bet-history', tokenId, range] as const,
   betDeposit: (connectionId: string) => ['bet-deposit', connectionId] as const,
-  assetQuotes: (symbols: string) => ['asset-quotes', symbols] as const,
   walletTxs: (mode: Mode | undefined) => ['wallet-txs', mode ?? ''] as const,
   earn: (mode: Mode | undefined) => ['earn', mode ?? ''] as const,
 }

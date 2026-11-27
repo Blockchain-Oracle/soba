@@ -29,7 +29,7 @@ import { WorldPill } from '@/components/kit/app-mark'
 import { VenueLogo } from '@/components/kit/asset-icon'
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useConnections, useMe } from '@/lib/queries'
+import { useConnections, useMe, useSetMode } from '@/lib/queries'
 import { appRoute, ROUTES } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 
@@ -93,12 +93,15 @@ function ConnectFromLink({ onOpen }: { onOpen: (o: Opening) => void }) {
   const params = useSearchParams()
   const router = useRouter()
   const pathname = usePathname()
-  // A link naming a login (`manage=`) is a fix for that login: the Apps page's sheet takes it until R6-4.
-  const venue = params.get('manage') ? null : params.get('connect')
+  const venue = params.get('connect')
   const mode = params.get('mode')
   useEffect(() => {
-    if (!venue || !(VENUE_ORDER as string[]).includes(venue)) return
-    onOpen({ venue: venue as VenueId, mode: mode === 'live' || mode === 'test' ? mode : null })
+    const known = venue !== null && (VENUE_ORDER as string[]).includes(venue)
+    if (!known && venue !== 'apps') return
+    onOpen({
+      venue: known ? (venue as VenueId) : null,
+      mode: mode === 'live' || mode === 'test' ? mode : null,
+    })
     const rest = new URLSearchParams(params)
     rest.delete('connect')
     rest.delete('mode')
@@ -116,6 +119,7 @@ function ConnectDialog({
 }) {
   const router = useRouter()
   const world: Mode = useMe().data?.viewMode ?? 'live'
+  const setMode = useSetMode()
   const venue = opening?.venue ?? null
   const mode = opening?.mode ?? world
   const info = venue ? VENUES[venue] : null
@@ -140,9 +144,14 @@ function ConnectDialog({
         <ConnectFlow
           venue={venue}
           mode={mode}
-          onDone={() => {
+          onDone={(filed) => {
+            const landed = filed ?? mode
             onChange(null)
-            toast(`${VENUES[venue].name} connected · ${MODE_NAME[mode]}`)
+            // A key that turned out to be the other account type: show the world it landed in.
+            if (landed !== world) setMode.mutate(landed)
+            toast(
+              `${VENUES[venue].name} connected · ${MODE_NAME[landed]}${landed !== world ? ' (switched)' : ''}`,
+            )
             router.push(appRoute(venue))
           }}
         />

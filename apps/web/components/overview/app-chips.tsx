@@ -64,7 +64,7 @@ export function AppChips({
         return (
           <li key={c.connectionId} className="flex shrink-0 items-center gap-1">
             <Tip label={c.lastError}>{chip}</Tip>
-            <Link href={ROUTES.apps} className="px-1 text-xs font-medium text-down hover:underline">
+            <Link href={ROUTES.connect} className="px-1 text-xs font-medium text-down hover:underline">
               Fix
             </Link>
           </li>

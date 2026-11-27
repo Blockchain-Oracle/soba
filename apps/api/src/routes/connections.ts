@@ -1,5 +1,5 @@
 import { SessionKeyKnownScope } from '@polymarket/client'
-import { ModeSchema, supportsNetwork, VENUES } from '@soba/core'
+import { type Mode, ModeSchema, supportsNetwork, VENUES } from '@soba/core'
 import { Hono } from 'hono'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { z } from 'zod'
@@ -26,10 +26,16 @@ import { egressIps } from '../net/egress'
 import { getViewMode, setViewMode } from '../settings'
 import { readSecret, storeSecret } from '../vault'
 import type { CexCredentials, CexVenue } from '../venues/cex/exchange'
-import { checkKey } from '../venues/cex/keys'
+import { detectKey } from '../venues/cex/keys'
 import { info } from '../venues/hyperliquid/clients'
 import { polymarketDeposit } from '../venues/polymarket/bridge'
-import { fetchOpenPositions, findAccount, toPrediction } from '../venues/polymarket/data'
+import {
+  fetchOpenPositions,
+  findProfile,
+  resolveProfileInput,
+  SESSION_KEYS_FROM,
+  toPrediction,
+} from '../venues/polymarket/data'
 import { tradingAvailability } from '../venues/polymarket/region'
 import {
   builderCredentials,
@@ -54,7 +60,12 @@ const ExchangeKeySchema = z.object({
   apiKey: z.string().trim().min(8).max(600),
   secret: z.string().trim().min(8).max(4000),
   passphrase: z.string().trim().max(200).optional(),
+  /** The user agreed to replace the key already connected for that account type. */
+  replace: z.boolean().optional(),
 })
+
+/** An exchange's own words for its two account types (`11-connect-exchanges.md` §6.1). */
+const exchangeWorld = (mode: Mode) => (mode === 'test' ? 'Demo Trading' : 'real account')
 
 const HL_FAUCET = 'https://app.hyperliquid-testnet.xyz/drip'
 const HL_DEPOSIT = 'https://app.hyperliquid.xyz/trade'
@@ -161,6 +172,129 @@ connections.post('/hyperliquid/prepare', async (c) => {
   })
 })
 
+/**
+ * Hyperliquid read-only: the connected wallet's account, with no key and no
+ * signature (`34-connect-flows.md`: read-only is done at step ①). Approving
+ * trading later replaces it with the approved login.
+ */
+connections.post('/hyperliquid/watch', async (c) => {
+  const userId = c.get('userId')
+  const body = z
+    .object({ mode: ModeSchema, address: AddressSchema })
+    .safeParse(await c.req.json().catch(() => null))
+  if (!body.success) return c.json({ error: 'Connect a wallet first.' }, 400)
+  const { mode } = body.data
+  const address = body.data.address.toLowerCase() as `0x${string}`
+  const blocker = await hyperliquidBlocker(address, mode)
+  // Practice without test money still has an account to show; anything else has nothing to read.
+  if (blocker && blocker.code !== 'hl_no_testnet_funds') return c.json(blocker, 409)
+  await vacateSlot(userId, 'hyperliquid', mode)
+  const row = await createConnection({
+    userId,
+    venue: 'hyperliquid',
+    mode,
+    accountRef: address,
+    secretId: null,
+    status: 'active',
+    meta: {},
+  })
+  await logActivity({
+    userId,
+    connectionId: row.id,
+    venue: 'hyperliquid',
+    mode,
+    kind: 'connect',
+    status: 'done',
+    summary: `Connected ${VENUES.hyperliquid.name}, read-only`,
+  })
+  await connected(userId, mode)
+  return c.json({ ok: true, connectionId: row.id })
+})
+
+/**
+ * Hyperliquid for email (Privy) sign-ups (`10-connect-wallets-and-polymarket.md`
+ * §5, route A): an API wallet they made and authorised on Hyperliquid's own
+ * API page, plus their main address. Sōba keeps the API wallet's key (it
+ * trades, it can't withdraw) only once Hyperliquid shows it approved for that
+ * address. The main wallet's key is never asked for.
+ */
+connections.post('/hyperliquid/api-wallet', async (c) => {
+  const userId = c.get('userId')
+  const body = z
+    .object({
+      mode: ModeSchema,
+      address: AddressSchema,
+      agentKey: z
+        .string()
+        .trim()
+        .regex(/^(0x)?[a-fA-F0-9]{64}$/),
+    })
+    .safeParse(await c.req.json().catch(() => null))
+  if (!body.success)
+    return c.json(
+      {
+        error: 'Paste your Hyperliquid address and the API wallet’s private key.',
+        fix: 'The key is 64 letters and numbers, shown once when you made the API wallet.',
+      },
+      400,
+    )
+  const { mode } = body.data
+  const user = body.data.address.toLowerCase() as `0x${string}`
+  const key = (
+    body.data.agentKey.startsWith('0x') ? body.data.agentKey : `0x${body.data.agentKey}`
+  ) as `0x${string}`
+  const agentAddress = privateKeyToAccount(key).address.toLowerCase()
+  if (agentAddress === user)
+    return c.json(
+      {
+        error: 'That’s your main wallet’s key, not an API wallet’s.',
+        fix: 'Sōba never takes your main key. Make an API wallet on Hyperliquid’s API page and paste its key.',
+      },
+      400,
+    )
+  const blocker = await hyperliquidBlocker(user, mode)
+  if (blocker) return c.json(blocker, 409)
+  const agents = await info[mode].extraAgents({ user }).catch(() => null)
+  if (!agents) return c.json({ error: 'Hyperliquid isn’t answering right now. Try again in a moment.' }, 502)
+  const approved = agents.find((a) => a.address.toLowerCase() === agentAddress)
+  if (!approved)
+    return c.json(
+      {
+        error: `Hyperliquid doesn’t show this API wallet for ${user.slice(0, 6)}…${user.slice(-4)}.`,
+        fix: 'On Hyperliquid’s API page, press Authorize API Wallet, then paste again. Check the address is the one shown top right on Hyperliquid.',
+      },
+      409,
+    )
+  await dropPending(userId, 'hyperliquid', mode)
+  const secretId = await storeSecret(userId, key)
+  const row = await createConnection({
+    userId,
+    venue: 'hyperliquid',
+    mode,
+    accountRef: user,
+    secretId,
+    meta: { agentAddress, agentName: approved.name, validUntil: approved.validUntil },
+  })
+  const activated = await activatePendingHyperliquid(row, {
+    address: agentAddress,
+    checkedAt: Date.now(),
+    present: true,
+    validUntil: approved.validUntil,
+  })
+  if (!activated) return c.json({ error: 'This changed while connecting. Start again.' }, 409)
+  await logActivity({
+    userId,
+    connectionId: row.id,
+    venue: 'hyperliquid',
+    mode,
+    kind: 'connect',
+    status: 'done',
+    summary: `Connected ${VENUES.hyperliquid.name} with an API wallet`,
+  })
+  await connected(userId, mode)
+  return c.json({ ok: true, connectionId: row.id, validUntil: approved.validUntil })
+})
+
 /** Step 3: confirm on Hyperliquid itself that the wallet really approved our agent. */
 connections.post('/:id/hyperliquid/activate', async (c) => {
   const userId = c.get('userId')
@@ -187,36 +321,63 @@ connections.post('/:id/hyperliquid/activate', async (c) => {
     mode: row.mode,
     kind: 'connect',
     status: 'done',
-    summary: `Connected ${VENUES.hyperliquid.name} ${row.mode === 'test' ? 'Testnet' : 'Mainnet'}`,
+    summary: `Connected ${VENUES.hyperliquid.name}, can trade`,
   })
   await connected(userId, row.mode)
   return c.json({ ok: true })
 })
 
+const short = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`
+
 /**
- * Polymarket, step 1: what does this address hold? A signing wallet resolves to
- * its Polymarket account (proxy, Safe or Deposit Wallet); an account address
- * is used as is. Nothing is saved.
+ * Polymarket, step 1: whose account is this? From the connected wallet (it
+ * resolves to the account it controls), or from what someone pasted (a
+ * profile link, an address, an @name). The profile's name and picture come
+ * back for "Is this you?". Nothing is saved.
  */
 connections.post('/polymarket/lookup', async (c) => {
-  const body = z.object({ address: AddressSchema, mode: ModeSchema }).safeParse(await c.req.json())
-  if (!body.success) return c.json({ error: 'Choose Real or Practice and send a wallet address.' }, 400)
+  const body = z
+    .object({ input: z.string().trim().min(2).max(300), mode: ModeSchema, wallet: z.boolean().optional() })
+    .safeParse(await c.req.json().catch(() => null))
+  if (!body.success) return c.json({ error: 'Paste your Polymarket profile link or address.' }, 400)
   if (!supportsNetwork('polymarket', body.data.mode))
     return c.json({ error: 'Polymarket has no Practice account', condition: 'practice-none' }, 400)
-  const address = body.data.address.toLowerCase()
   try {
-    const account = (await findAccount(address)) ?? address
-    const rows = await fetchOpenPositions(account)
+    const address = await resolveProfileInput(body.data.input)
+    if (!address)
+      return c.json(
+        {
+          error: 'That isn’t a Polymarket profile.',
+          fix: 'Paste your profile link, or the address from its profile menu.',
+        },
+        404,
+      )
+    const profile = await findProfile(address)
+    if (!profile)
+      return c.json(
+        body.data.wallet
+          ? {
+              error: `Polymarket has no account for this wallet (${short(address)}).`,
+              fix: 'Connect the wallet you sign in to polymarket.com with.',
+            }
+          : {
+              error: `Polymarket has no account at ${short(address)}.`,
+              fix: 'Copy the address from your Polymarket profile menu, or paste your profile link.',
+            },
+        404,
+      )
+    const rows = await fetchOpenPositions(profile.account)
     const holdings = rows.map((row) => toPrediction(row, { connectionId: 'preview', mode: 'live' }))
+    const made = profile.createdAt ? Date.parse(profile.createdAt) : Number.NaN
     return c.json({
-      account,
-      source: account === address ? 'direct' : 'proxy',
+      account: profile.account,
+      name: profile.name,
+      image: profile.image,
+      createdAt: profile.createdAt,
+      // Only accounts made since 4 May 2026 (Deposit Wallets) can let apps trade.
+      sessionKeys: Number.isFinite(made) && made >= SESSION_KEYS_FROM,
       holdings: holdings.length,
       valueUsd: holdings.reduce((sum, p) => sum + p.valueUsd, 0),
-      pnlUsd: holdings.reduce((sum, p) => sum + p.pnlUsd, 0),
-      top: holdings
-        .slice(0, 3)
-        .map((p) => ({ title: p.title, outcome: p.outcome, price: p.price, valueUsd: p.valueUsd })),
       trading: await tradingAvailability(),
     })
   } catch {
@@ -224,26 +385,33 @@ connections.post('/polymarket/lookup', async (c) => {
   }
 })
 
-/** Polymarket, step 2: save it. Read-only: no key, no approval, nothing that can move funds. */
+/**
+ * Polymarket, step 2: save the account, read-only. With `owner`, the
+ * connected wallet must control the account (checked here, before anything
+ * is ever signed); it's kept as the owner for trading and claims. A pasted
+ * address is never kept as an owner.
+ */
 connections.post('/polymarket', async (c) => {
   const userId = c.get('userId')
   const body = z
-    .object({ mode: ModeSchema, address: AddressSchema, account: AddressSchema })
-    .safeParse(await c.req.json())
-  if (!body.success)
-    return c.json({ error: 'Send a mode, your wallet address and the Polymarket account.' }, 400)
+    .object({ mode: ModeSchema, account: AddressSchema, owner: AddressSchema.optional() })
+    .safeParse(await c.req.json().catch(() => null))
+  if (!body.success) return c.json({ error: 'Send the Polymarket account to connect.' }, 400)
   const { mode } = body.data
   if (!supportsNetwork('polymarket', mode))
     return c.json({ error: 'Polymarket has no Practice account', condition: 'practice-none' }, 400)
   const account = body.data.account.toLowerCase()
-  const existing = (await listConnections(userId)).find(
-    (row) =>
-      row.venue === 'polymarket' &&
-      row.mode === mode &&
-      row.accountRef === account &&
-      row.status === 'active',
-  )
-  if (existing) return c.json({ ok: true, connectionId: existing.id })
+  const owner = body.data.owner?.toLowerCase()
+  const [profile, owned] = await Promise.all([findProfile(account), owner ? findProfile(owner) : null])
+  if (!profile) return c.json({ error: `Polymarket has no account at ${short(account)}.` }, 404)
+  if (owner && owned?.account !== account)
+    return c.json(
+      {
+        error: `This wallet (${short(owner)}) doesn’t control the Polymarket account you picked (${short(account)}).`,
+        fix: 'Connect the wallet you sign in to polymarket.com with.',
+      },
+      403,
+    )
   await vacateSlot(userId, 'polymarket', mode)
   const row = await createConnection({
     userId,
@@ -252,7 +420,12 @@ connections.post('/polymarket', async (c) => {
     accountRef: account,
     secretId: null,
     status: 'active',
-    meta: { signer: body.data.address.toLowerCase() },
+    meta: {
+      ...(owner ? { owner } : {}),
+      profileName: profile.name,
+      profileImage: profile.image,
+      accountCreatedAt: profile.createdAt,
+    },
   })
   await logActivity({
     userId,
@@ -261,7 +434,7 @@ connections.post('/polymarket', async (c) => {
     mode,
     kind: 'connect',
     status: 'done',
-    summary: `Connected ${VENUES.polymarket.name} ${mode === 'test' ? 'Testnet' : 'Mainnet'}`,
+    summary: `Connected ${VENUES.polymarket.name}${profile.name ? ` as ${profile.name}` : ''}`,
   })
   await connected(userId, mode)
   return c.json({ ok: true, connectionId: row.id })
@@ -393,21 +566,33 @@ connections.post('/exchange', async (c) => {
   if (venue === 'okx' && !parsed.data.passphrase) {
     return c.json({ error: 'OKX keys also need the passphrase you set when creating the key.' }, 400)
   }
-  if (!VENUES[venue][mode === 'live' ? 'live' : 'test'].available) {
-    return c.json({ error: `${VENUES[venue].name} has no Test mode. Choose Live.` }, 400)
-  }
+  const hasPractice = VENUES[venue].test.available
+  const picked: Mode = hasPractice ? mode : 'live'
   const creds = normalizeCredentials(venue, parsed.data)
-  const check = await checkKey(venue, mode, creds)
+  // The key says which account it belongs to: filed where its host accepts it.
+  const { check, mode: found, switched } = await detectKey(venue, picked, creds, hasPractice)
   if (!check.ok) return c.json({ error: check.problem, fix: check.fix }, 422)
 
-  // One login per app and mode: connecting again replaces the old key.
-  await vacateSlot(userId, venue, mode)
+  // One login per app and account type: replacing one is asked first.
+  const holder = (await listConnections(userId)).find(
+    (row) => row.venue === venue && row.mode === found && (row.status === 'active' || row.status === 'error'),
+  )
+  if (holder && !parsed.data.replace)
+    return c.json(
+      {
+        error: `${VENUES[venue].name} ${exchangeWorld(found)} is already connected (${holder.accountRef}).`,
+        replaceable: true,
+        mode: found,
+      },
+      409,
+    )
+  await vacateSlot(userId, venue, found)
 
   const secretId = await storeSecret(userId, JSON.stringify(creds))
   const row = await createConnection({
     userId,
     venue,
-    mode,
+    mode: found,
     accountRef: check.accountRef,
     secretId,
     status: 'active',
@@ -417,15 +602,17 @@ connections.post('/exchange', async (c) => {
     userId,
     connectionId: row.id,
     venue,
-    mode,
+    mode: found,
     kind: 'connect',
     status: 'done',
-    summary: `Connected ${VENUES[venue].name} ${mode === 'test' ? 'Testnet' : 'Mainnet'}`,
+    summary: `Connected ${VENUES[venue].name} ${exchangeWorld(found)}`,
   })
-  await connected(userId, mode)
+  await connected(userId, found)
   return c.json({
     ok: true,
     connectionId: row.id,
+    mode: found,
+    switched,
     ipLocked: check.ipLocked,
     accountRef: check.accountRef,
     report: check.report,
@@ -621,7 +808,10 @@ function publicMeta(meta: Record<string, unknown>): Record<string, unknown> {
     'permissions',
     'ipLocked',
     'hedgeMode',
-    'signer',
+    'owner',
+    'profileName',
+    'profileImage',
+    'accountCreatedAt',
     'sessionAddress',
     'sessionStatus',
     'tradingPaused',

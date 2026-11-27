@@ -50,7 +50,7 @@ export function ResponsiveDialog({
     )
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="max-h-[92dvh] outline-none" {...keep}>
+      <DrawerContent className="max-h-[92dvh] outline-none focus-visible:outline-none" {...keep}>
         <div className="flex items-center gap-3 px-5 pt-2 pb-3">
           {leading}
           <div className="min-w-0">

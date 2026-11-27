@@ -103,7 +103,7 @@ export function WalletPanel({ connectionId }: { connectionId?: string }) {
                 : 'Connect Hyperliquid, an exchange key with spot on, or a wallet. Or switch to the other world at the top.'
             }
             action={
-              <Link href={ROUTES.apps} className={buttonClasses('primary', 'sm')}>
+              <Link href={ROUTES.connect} className={buttonClasses('primary', 'sm')}>
                 Open Apps
               </Link>
             }

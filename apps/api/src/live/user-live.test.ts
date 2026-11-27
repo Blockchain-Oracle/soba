@@ -31,7 +31,7 @@ describe('plain reasons', () => {
     )
     assert.equal(
       plainReason('Bybit', 'bybit {"retCode":10003,"retMsg":"API key is invalid."}'),
-      'Bybit rejected the key. Reconnect it in Apps.',
+      'Bybit rejected the key. Reconnect it on its page.',
     )
     assert.equal(
       plainReason('OKX', 'HTTP 429 Too Many Requests'),

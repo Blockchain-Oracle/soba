@@ -196,7 +196,7 @@ export function LinkFlow() {
               <p className="text-base text-body">You approved this pair for {accountLabel(session.user)}.</p>
             </div>
             <div className="flex flex-wrap gap-3">
-              <Link href={ROUTES.apps} className={buttonClasses('primary')}>
+              <Link href={ROUTES.connect} className={buttonClasses('primary')}>
                 Connect an app
               </Link>
               <Link href={ROUTES.app} className={buttonClasses('secondary')}>

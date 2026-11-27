@@ -5,7 +5,7 @@
 const RULES: { test: RegExp; say: (app: string) => string }[] = [
   {
     test: /\b(401|403)\b|invalid (api[- ]?)?key|api[- ]?key|signature|unauthori[sz]ed|permission|forbidden/i,
-    say: (app) => `${app} rejected the key. Reconnect it in Apps.`,
+    say: (app) => `${app} rejected the key. Reconnect it on its page.`,
   },
   {
     test: /\b429\b|rate limit|too many requests/i,

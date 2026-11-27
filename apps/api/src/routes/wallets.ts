@@ -28,6 +28,7 @@ import {
   friendlyTon,
   isTonManifestError,
   startTonPairing,
+  TON_MAINNET_ONLY,
   TON_WALLET_APPS,
   tonWallets,
 } from '../wallets/ton/connect'
@@ -82,8 +83,14 @@ walletConnections.post('/gram/start', async (c) => {
   const body = z
     .object({ mode: ModeSchema, app: z.enum(TON_WALLET_APPS).default('gramwallet') })
     .safeParse(await c.req.json().catch(() => ({})))
-  if (!body.success) return c.json({ error: 'Pick Mainnet or Testnet and a wallet.' }, 400)
+  if (!body.success) return c.json({ error: 'Pick a wallet.' }, 400)
   const { mode, app } = body.data
+  const name = (await tonWallets().catch(() => [])).find((w) => w.appName === app)?.name ?? 'Your wallet'
+  if (mode === 'test' && TON_MAINNET_ONLY.includes(app))
+    return c.json(
+      { error: `${name}’s Gram wallet only works on mainnet. Use My Wallet or wallet.ton.org for Practice.` },
+      400,
+    )
   await dropStalePending(userId)
   const row = await createConnection({
     userId,
@@ -117,22 +124,29 @@ walletConnections.post('/gram/start', async (c) => {
         mode,
         kind: 'connect',
         status: 'done',
-        summary: `Connected ${VENUES.gram.name} ${mode === 'test' ? 'Testnet' : 'Mainnet'}`,
+        summary: `Connected ${name}`,
       })
       await afterConnect(userId, mode)
     })
     .catch((error: unknown) => {
       const message = String(error instanceof Error ? error.message : error)
+      const kind = error instanceof Error ? error.name : ''
+      if (isTonManifestError(error)) console.error('[gram] a wallet could not read the TON Connect manifest')
+      // The words for each failure (`10-connect-wallets-and-polymarket.md` §2c).
       void fail(
         userId,
         row.id,
         isTonManifestError(error)
-          ? 'Your wallet couldn’t load Sōba’s name and icon. Try again in a minute.'
-          : /wrong ?network|network/i.test(message)
-            ? `Switch your wallet to ${mode === 'test' ? 'testnet' : 'mainnet'}, then try again.`
-            : /expired/.test(message)
-              ? 'No answer from the wallet. Try again.'
-              : 'The wallet didn’t connect. Try again.',
+          ? `${name} couldn’t read Sōba’s details, so it stopped. This is a problem on our side; we’ve been told.`
+          : kind === 'WalletWrongNetworkError' || /wrong ?network/i.test(message)
+            ? mode === 'test'
+              ? `${name} is on mainnet, but this is Practice. Switch ${name} to testnet, or connect it in Real.`
+              : `${name} is on testnet. Switch it to mainnet, or connect it in Practice.`
+            : kind === 'UserRejectsError' || /reject|declin/i.test(message)
+              ? `You declined in ${name}. Nothing was connected.`
+              : /expired/.test(message)
+                ? `No answer from ${name} in 10 minutes. Start again.`
+                : `${name} didn’t connect. Start again.`,
       )
     })
   return c.json({ connectionId: row.id, link: pairing.link })
@@ -143,7 +157,7 @@ walletConnections.post('/trust/start', async (c) => {
   if (!walletConnectEnabled())
     return c.json({ error: 'Trust Wallet can’t be connected on this server yet.' }, 503)
   const body = z.object({ mode: ModeSchema }).safeParse(await c.req.json().catch(() => ({})))
-  if (!body.success) return c.json({ error: 'Pick Mainnet or Testnet.' }, 400)
+  if (!body.success) return c.json({ error: 'Pick Real or Practice.' }, 400)
   const { mode } = body.data
   await dropStalePending(userId)
   const row = await createConnection({
@@ -174,8 +188,8 @@ walletConnections.post('/trust/start', async (c) => {
           userId,
           row.id,
           mode === 'test'
-            ? 'The wallet didn’t allow any test networks. Trust Wallet may not support them.'
-            : 'The wallet didn’t share an account.',
+            ? 'Trust Wallet didn’t allow any test network. In the Trust Wallet browser extension: Settings → Developer Settings → Enable Testnets. Or connect it in Real.'
+            : 'Trust Wallet didn’t share an account. Start again.',
         )
         return
       }
@@ -193,7 +207,7 @@ walletConnections.post('/trust/start', async (c) => {
         mode,
         kind: 'connect',
         status: 'done',
-        summary: `Connected ${VENUES.trust.name} ${mode === 'test' ? 'Testnet' : 'Mainnet'}`,
+        summary: `Connected ${VENUES.trust.name}`,
       })
       // Live wallets: Nansen tells Sōba when money moves in or out.
       const connected = await getConnection(userId, row.id)

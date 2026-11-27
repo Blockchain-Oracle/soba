@@ -195,7 +195,7 @@ function MyOverview() {
               action={
                 <>
                   <ShowModeButton mode={otherMode(mode)} variant="primary" />
-                  <Link href={ROUTES.apps} className={buttonClasses('secondary', 'sm')}>
+                  <Link href={ROUTES.connect} className={buttonClasses('secondary', 'sm')}>
                     Connect a {MODE_NAME[mode]} login
                   </Link>
                 </>

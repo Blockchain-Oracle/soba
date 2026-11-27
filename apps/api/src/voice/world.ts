@@ -876,7 +876,7 @@ function resolveSwap(
   const off = app && voiceAvailability(world, app.connectionId, 'swap')
   if (off) return off
   if (!app?.spot || !app.can.includes('swap'))
-    return refuse('Sōba can’t swap here', 'Turn on spot trading in Apps')
+    return refuse('Sōba can’t swap here', 'Turn on spot trading for the key')
   const selling = a.direction === 'sell'
   // A wallet swaps on one network: the one they named, else where what's sold sits, else one listing the coin.
   const networks = app.spot.networks

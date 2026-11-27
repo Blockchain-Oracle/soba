@@ -24,7 +24,7 @@ export function FixLink({ condition, className }: { condition: Condition; classN
     mutationFn: () => api('/api/me/mode', { method: 'PUT', json: { mode: 'live' } }),
     onSuccess: async () => {
       await client.invalidateQueries()
-      window.location.assign(fixHref(condition) ?? '/app/apps')
+      window.location.assign(fixHref(condition) ?? '/app')
     },
   })
   if (!condition.fix) return null

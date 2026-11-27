@@ -19,7 +19,7 @@ const COLUMNS = [
       { label: 'Sign in', href: ROUTES.signIn },
       { label: 'Privacy', href: ROUTES.privacy },
       { label: 'Link glasses', href: ROUTES.link },
-      { label: 'Your apps', href: ROUTES.apps },
+      { label: 'Your apps', href: ROUTES.app },
       { label: 'Activity', href: ROUTES.activity },
     ],
   },

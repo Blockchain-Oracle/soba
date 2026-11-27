@@ -557,11 +557,17 @@ html {
   font-feature-settings: "tnum" 1;
 }
 
-/* Keyboard focus is the G2's light: the one place green shows outside the lens. */
-:focus-visible {
-  outline: 2px solid var(--soba-focus);
-  outline-offset: 2px;
-  border-radius: var(--radius-focus);
+/*
+ * Keyboard focus is the G2's light: the one place green shows outside the lens.
+ * In the base layer, so a component that draws its own focus (an input's ring,
+ * a dialog that takes focus on open) can turn it off with a utility.
+ */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--soba-focus);
+    outline-offset: 2px;
+    border-radius: var(--radius-focus);
+  }
 }
 
 /* A white card on the canvas (older pages; new ones use the Card component). */

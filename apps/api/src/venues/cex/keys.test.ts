@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { binancePolicy, bybitPolicy, coinbasePolicy, okxPolicy } from './keys'
+import { binancePolicy, bybitPolicy, chooseDetected, coinbasePolicy, type KeyCheck, okxPolicy } from './keys'
 
 /** Every key a policy refuses must say what's wrong and how to fix it. */
 const refused = (result: object) => 'problem' in result
@@ -86,5 +86,43 @@ describe('Coinbase keys', () => {
   it('refuses transfer, which sends money on and off Coinbase', () => {
     assert.ok(refused(coinbasePolicy({ can_view: true, can_trade: true, can_transfer: true })))
     assert.ok(refused(coinbasePolicy({ can_view: false })))
+  })
+})
+
+describe('Real or Demo Trading, from the key itself', () => {
+  const ok: KeyCheck = { ok: true, report: [], accountRef: 'UID 1', ipLocked: null, facts: {} }
+  const unknown: KeyCheck = {
+    ok: false,
+    report: [],
+    accountRef: '',
+    ipLocked: null,
+    facts: {},
+    unknown: 'sure',
+  }
+  const maybe: KeyCheck = { ...unknown, problem: 'Binance refused this key', unknown: 'maybe' }
+  const noFutures: KeyCheck = {
+    ok: false,
+    report: [],
+    accountRef: '',
+    ipLocked: null,
+    facts: {},
+    problem: 'No futures',
+  }
+
+  it('keeps the picked type when its host accepts the key', () => {
+    assert.deepEqual(chooseDetected('test', ok, null), { check: ok, mode: 'test', switched: false })
+  })
+  it('files a key under the other type when only that host knows it', () => {
+    assert.deepEqual(chooseDetected('live', unknown, ok), { check: ok, mode: 'test', switched: true })
+    assert.deepEqual(chooseDetected('test', unknown, ok), { check: ok, mode: 'live', switched: true })
+  })
+  it('keeps a known key’s own reason instead of trying elsewhere', () => {
+    assert.equal(chooseDetected('live', noFutures, ok).check, noFutures)
+    assert.equal(chooseDetected('live', unknown, noFutures).mode, 'test')
+  })
+  it('prefers an IP or permission reason over "unknown" when no host accepts it', () => {
+    assert.equal(chooseDetected('live', maybe, unknown).check, maybe)
+    assert.equal(chooseDetected('live', unknown, maybe).mode, 'test')
+    assert.equal(chooseDetected('live', unknown, unknown).check, unknown)
   })
 })

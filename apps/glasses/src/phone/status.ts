@@ -371,7 +371,7 @@ function render(): void {
         ${
           state.apps.length
             ? `<ul class="apps">${appRows()}</ul>`
-            : copyButton(`${WEBSITE}/app/apps`, 'Copy link to connect an app', true)
+            : copyButton(`${WEBSITE}/app?connect=apps`, 'Copy link to connect an app', true)
         }
       </section>
       ${alertsRow()}

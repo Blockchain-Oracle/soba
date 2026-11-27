@@ -13,7 +13,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { SiriOrb } from '@/components/ui/siri-orb'
 import { authClient } from '@/lib/auth-client'
 import { useAddWatch, useConnections, useMe, useSetMode, useWatchSearch } from '@/lib/queries'
-import { ROUTES, tradeRoute } from '@/lib/routes'
+import { appRoute, ROUTES, tradeRoute } from '@/lib/routes'
 import { ALL_NAV } from './nav'
 import { useShell } from './shell-state'
 
@@ -118,12 +118,12 @@ export function CommandMenu() {
                     <Command.Item
                       key={c.venue}
                       value={`app ${VENUES[c.venue as VenueId]?.name ?? c.venue}`}
-                      onSelect={() => run(() => router.push(ROUTES.apps))}
+                      onSelect={() => run(() => router.push(appRoute(c.venue)))}
                       className={itemClass}
                     >
                       <VenueLogo venue={c.venue as VenueId} size="sm" />
                       {VENUES[c.venue as VenueId]?.name ?? c.venue}
-                      <span className="ml-auto text-xs text-faint">Apps</span>
+                      <span className="ml-auto text-xs text-faint">App</span>
                     </Command.Item>
                   ))}
                 </Command.Group>

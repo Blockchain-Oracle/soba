@@ -1,7 +1,6 @@
 'use client'
 
 import type {
-  AssetQuote,
   BetCategory,
   BetChartRange,
   BetDeposit,
@@ -614,21 +613,6 @@ export function useBetDeposit(connectionId: string | null) {
     enabled: Boolean(connectionId),
     staleTime: Infinity,
     retry: false,
-  })
-}
-
-/** Coins' USD prices and 24-hour changes (DefiLlama via the API), for Portfolio's movers. */
-export function useAssetQuotes(symbols: string[]) {
-  const key = [...new Set(symbols)].sort().join(',')
-  return useQuery({
-    queryKey: keys.assetQuotes(key),
-    queryFn: () =>
-      api<{ quotes: Record<string, AssetQuote> }>(
-        `/api/market/assets?symbols=${encodeURIComponent(key)}`,
-      ).then((r) => r.quotes),
-    enabled: key.length > 0,
-    staleTime: 60_000,
-    refetchInterval: 120_000,
   })
 }
 

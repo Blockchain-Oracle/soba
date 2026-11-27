@@ -21,7 +21,8 @@ export default function ConnectFlow({
 }: {
   venue: VenueId
   mode: Mode
-  onDone: () => void
+  /** Done; `filed` is where it landed when the app decided (an exchange key's own account type). */
+  onDone: (filed?: Mode) => void
 }) {
   if (isExchangeVenue(venue))
     return <ExchangeConnect key={`${venue}-${mode}`} venue={venue} mode={mode} onDone={onDone} />
@@ -30,11 +31,11 @@ export default function ConnectFlow({
   return (
     <WalletProvider>
       {venue === 'gram' || venue === 'trust' ? (
-        <WalletConnect key={`${venue}-${mode}`} venue={venue} presetMode={mode} onDone={onDone} />
+        <WalletConnect key={`${venue}-${mode}`} venue={venue} mode={mode} onDone={onDone} />
       ) : venue === 'hyperliquid' ? (
-        <HyperliquidConnect presetMode={mode} onDone={onDone} />
+        <HyperliquidConnect mode={mode} onDone={onDone} />
       ) : (
-        <PolymarketConnect presetMode={mode} onDone={onDone} />
+        <PolymarketConnect mode={mode} onDone={onDone} />
       )}
     </WalletProvider>
   )

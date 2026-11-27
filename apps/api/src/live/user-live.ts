@@ -4042,7 +4042,7 @@ export class UserLive {
         result: {
           ok: false,
           headline: 'This app can’t open trades from Sōba',
-          detail: 'Approve Sōba in Apps',
+          detail: 'Approve Sōba on the website',
         },
       }
     }
@@ -4117,7 +4117,7 @@ export class UserLive {
         refusal:
           conn.mode === 'test'
             ? ['Testnet is read-only here', 'Switch to Live to bet']
-            : ['This connection is read-only', 'Turn on trading in Apps'],
+            : ['This connection is read-only', 'Turn on trading on the website'],
       }
     const found = await betMarketOf(req.slug, req.tokenId).catch(() => undefined)
     if (found === undefined) return { refusal: ['Couldn’t reach Polymarket', 'Try again in a moment'] }
@@ -4174,7 +4174,11 @@ export class UserLive {
       return {
         title,
         target: 'bet',
-        result: { ok: false, headline: 'This connection is read-only', detail: 'Turn on trading in Apps' },
+        result: {
+          ok: false,
+          headline: 'This connection is read-only',
+          detail: 'Turn on trading on the website',
+        },
       }
     }
     const { conn, watch } = entry
@@ -4360,7 +4364,11 @@ export class UserLive {
     if (!entry?.watch?.cancel) {
       return {
         title,
-        result: { ok: false, headline: 'This app can’t cancel from Sōba', detail: 'Approve Sōba in Apps' },
+        result: {
+          ok: false,
+          headline: 'This app can’t cancel from Sōba',
+          detail: 'Approve Sōba on the website',
+        },
       }
     }
     const blocked = this.refusal(connectionId, 'cancel')
@@ -4403,7 +4411,11 @@ export class UserLive {
     if (!entry || !watch || !can) {
       return {
         title,
-        result: { ok: false, headline: 'This app can’t do that from Sōba', detail: 'Approve Sōba in Apps' },
+        result: {
+          ok: false,
+          headline: 'This app can’t do that from Sōba',
+          detail: 'Approve Sōba on the website',
+        },
       }
     }
     const spends = move.kind === 'swap' && move.order.sell === (watch.quoteCoin ?? 'USDC')
@@ -4454,7 +4466,7 @@ export class UserLive {
     const watch = entry?.watch
     if (req.kind === 'open') {
       if (!entry || !watch?.open)
-        return { refusal: ['This app can’t open trades from Sōba', 'Approve Sōba in Apps'] }
+        return { refusal: ['This app can’t open trades from Sōba', 'Approve Sōba on the website'] }
       const { conn } = entry
       if (watch.lists?.(req.symbol) === false)
         return {
@@ -4503,7 +4515,8 @@ export class UserLive {
     if (req.kind === 'cancel') {
       const order = snapshot?.orders?.find((o) => o.orderId === req.orderId)
       if (!order) return { refusal: ['That order is gone', 'It filled or was cancelled'] }
-      if (!watch?.cancel) return { refusal: ['This app can’t cancel from Sōba', 'Approve Sōba in Apps'] }
+      if (!watch?.cancel)
+        return { refusal: ['This app can’t cancel from Sōba', 'Approve Sōba on the website'] }
       return {
         order: { kind: 'cancel', connectionId: req.connectionId, order },
         ...cancelWords(order, this.accountName(req.connectionId)),
@@ -4591,7 +4604,7 @@ export class UserLive {
     }
     if (req.kind === 'swap') {
       if (!entry || !watch?.swap)
-        return { refusal: ['This app can’t swap from Sōba', 'Approve Sōba in Apps'] }
+        return { refusal: ['This app can’t swap from Sōba', 'Approve Sōba on the website'] }
       const { conn } = entry
       const quote = watch.quoteCoin ?? 'USDC'
       if (req.sell === req.buy) return { refusal: ['Pick two different coins', `${req.sell} to ${req.sell}`] }
@@ -4626,7 +4639,7 @@ export class UserLive {
     }
     if (req.kind === 'transfer') {
       if (!entry || !watch?.transfer)
-        return { refusal: ['This app can’t move money from Sōba', 'Approve Sōba in Apps'] }
+        return { refusal: ['This app can’t move money from Sōba', 'Approve Sōba on the website'] }
       const { conn } = entry
       const quote = watch.quoteCoin ?? 'USDC'
       const order: TransferOrder = { to: req.to, amountUsd: req.amountUsd }
@@ -4642,7 +4655,7 @@ export class UserLive {
       if (!bet) return { refusal: ['Holding not found', 'It may have been sold'] }
       const blocked = watch?.executePrediction
         ? checkPredictionAction(bet)
-        : ['This connection is read-only', 'Turn on trading in Apps']
+        : ['This connection is read-only', 'Turn on trading on the website']
       if (blocked) return { refusal: blocked }
       const action: PredictionAction =
         req.kind === 'sellBet'
@@ -4655,7 +4668,8 @@ export class UserLive {
     }
     const position = snapshot?.positions.find((p) => p.instrument === req.instrument && p.side === req.side)
     if (!position) return { refusal: ['Position not found', 'It may have closed'] }
-    if (!watch?.execute) return { refusal: ['This connection is read-only', 'Approve Sōba in Apps to trade'] }
+    if (!watch?.execute)
+      return { refusal: ['This connection is read-only', 'Approve Sōba on the website to trade'] }
     const target = { instrument: position.instrument, side: position.side }
     const tenth = (v: number) => Math.round(v * 10) / 10
     const action: VenueAction = (() => {

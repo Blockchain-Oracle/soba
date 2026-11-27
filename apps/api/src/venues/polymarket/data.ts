@@ -85,20 +85,75 @@ async function readOpenPositions(account: string): Promise<PositionRow[]> {
   return rows
 }
 
-const ProfileSchema = z.object({ proxyWallet: z.string().nullable().optional() })
+const ProfileSchema = z.object({
+  proxyWallet: z.string().nullable().optional(),
+  name: z.string().nullable().optional(),
+  pseudonym: z.string().nullable().optional(),
+  profileImage: z.string().nullable().optional(),
+  createdAt: z.string().nullable().optional(),
+})
+const SearchSchema = z.object({
+  profiles: z
+    .array(
+      z.object({ name: z.string().nullable().optional(), proxyWallet: z.string().nullable().optional() }),
+    )
+    .nullable()
+    .optional(),
+})
+const ADDRESS = /^0x[a-fA-F0-9]{40}$/
+
+/** A Polymarket account as people know it: the account wallet, its name and picture, when it was made. */
+export interface PolymarketProfile {
+  account: string
+  name: string | null
+  image: string | null
+  /** ISO date; accounts made since 4 May 2026 can let apps trade (Session Keys). */
+  createdAt: string | null
+}
 
 /**
- * The Polymarket account behind an address: a signing wallet maps to its
- * proxy/Safe/Deposit Wallet; an account address maps to itself. Null when
- * Polymarket has no profile for it.
+ * The Polymarket account behind an address (`10-connect-wallets-and-polymarket.md`
+ * §1a): a signing wallet maps to its proxy/Safe/Deposit Wallet; an account
+ * address maps to itself. Null when Polymarket has no profile for it.
  */
-export async function findAccount(address: string): Promise<string | null> {
+export async function findProfile(address: string): Promise<PolymarketProfile | null> {
   const parsed = ProfileSchema.safeParse(
     await getJson(`${GAMMA_API}/public-profile?address=${encodeURIComponent(address)}`),
   )
-  const proxy = parsed.success ? parsed.data.proxyWallet : null
-  return proxy && /^0x[a-fA-F0-9]{40}$/.test(proxy) ? proxy.toLowerCase() : null
+  const p = parsed.success ? parsed.data : null
+  if (!p?.proxyWallet || !ADDRESS.test(p.proxyWallet)) return null
+  return {
+    account: p.proxyWallet.toLowerCase(),
+    name: p.name || p.pseudonym || null,
+    image: p.profileImage || null,
+    createdAt: p.createdAt ?? null,
+  }
 }
+
+/**
+ * What someone pasted, as an address: a 0x address, a profile link
+ * (polymarket.com/profile/0x…), or a name (polymarket.com/@name or @name),
+ * matched exactly through Polymarket's profile search. Null when none fits.
+ */
+export async function resolveProfileInput(input: string): Promise<string | null> {
+  const text = input.trim()
+  const address = text.match(/0x[a-fA-F0-9]{40}/)?.[0]
+  if (address) return address.toLowerCase()
+  const name = text.match(/@([\w.-]{2,40})/)?.[1] ?? (/^[\w.-]{2,40}$/.test(text) ? text : null)
+  if (!name) return null
+  const parsed = SearchSchema.safeParse(
+    await getJson(
+      `${GAMMA_API}/public-search?q=${encodeURIComponent(name)}&search_profiles=true&limit_per_type=10`,
+    ),
+  )
+  const hit = (parsed.success ? (parsed.data.profiles ?? []) : []).find(
+    (p) => p.name?.toLowerCase() === name.toLowerCase() && p.proxyWallet && ADDRESS.test(p.proxyWallet),
+  )
+  return hit?.proxyWallet?.toLowerCase() ?? null
+}
+
+/** Accounts deployed on or after this date are Deposit Wallets, the only kind Session Keys work with. */
+export const SESSION_KEYS_FROM = Date.parse('2026-05-04T00:00:00Z')
 
 /** One position row as Sōba's prediction holding, valued at `price` (live odds when streaming). */
 export function toPrediction(

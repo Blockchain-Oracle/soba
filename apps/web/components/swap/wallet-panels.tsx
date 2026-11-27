@@ -231,7 +231,7 @@ export function SendForm({
 
 export function ReceivePanel({ venue }: { venue: SwapVenue }) {
   const receive = venue.conn.receive
-  if (!receive) return <OffNote lines={['No address yet', 'Finish connecting the wallet in Apps']} />
+  if (!receive) return <OffNote lines={['No address yet', 'Finish connecting the wallet']} />
   const names = receive.networks.map((n) => n.name)
   return (
     <div className="flex flex-col gap-4">

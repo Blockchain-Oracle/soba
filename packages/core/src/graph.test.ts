@@ -23,7 +23,7 @@ test('paused Bybit keeps the same account, world, reason and fix across five sur
     assert.equal(result.condition?.copy, 'Trading is paused on Bybit')
     assert.equal(result.condition?.fixCopy, 'Resume')
     assert.equal(result.condition?.connectionId, 'bybit-practice')
-    assert.match(fixHref(result.condition!)!, /mode=test&manage=bybit-practice/)
+    assert.equal(fixHref(result.condition!), '/app/bybit?tab=settings&world=test')
   }
 })
 test('provider limits precede login, which precedes surface gaps', () => {

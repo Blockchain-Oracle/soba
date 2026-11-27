@@ -8,8 +8,6 @@ export const ROUTES = {
   signIn: '/signin',
   link: '/link',
   app: '/app',
-  /** Everything held, merged by asset across apps (plan R4-5). */
-  portfolio: '/app/portfolio',
   markets: '/app/markets',
   /** Polymarket bets: the Bets tab of Markets; one event is `betRoute(slug)`. */
   bets: '/app/markets?tab=bets',
@@ -18,7 +16,8 @@ export const ROUTES = {
   swap: '/app/swap',
   /** Staking, vaults, lending and savings on the apps you've connected (plan R4-6). */
   earn: '/app/earn',
-  apps: '/app/apps',
+  /** Opens the connect dialog (any page reads `?connect=`; `apps` shows the app list). */
+  connect: '/app?connect=apps',
   activity: '/app/activity',
   alerts: '/app/alerts',
   shortcuts: '/app/shortcuts',

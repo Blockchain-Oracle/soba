@@ -1,10 +1,12 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
+import { Check, Info, Loader2, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { useAccount, useSwitchChain, useWalletClient } from 'wagmi'
 import { openWallet } from '@/components/providers/wallet-provider'
 import { Button } from '@/components/ui/button'
+import { useConnectDialog } from '@/features/connect/connect-dialog'
 import { api, type ConnectionDto, friendlyError, PlainError } from '@/lib/api'
 import { polymarketOwnerClient } from '@/lib/polymarket-owner'
 import { shortAddress } from '@/lib/venues'
@@ -20,6 +22,12 @@ const STEP_LABEL: Record<Step, string> = {
   verifying: 'Checking with Polymarket…',
   revoking: 'Revoke the trading key in your wallet…',
 }
+/** Polymarket Session Keys always last 180 days. */
+const SESSION_DAYS = 180
+/** Accounts made since 4 May 2026 are Deposit Wallets, the only kind Session Keys work with. */
+const SESSION_KEYS_FROM = Date.parse('2026-05-04T00:00:00Z')
+const day = (ms: number) =>
+  new Date(ms).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
 
 /** Polymarket's own answer for the visitor's IP: trading isn't allowed everywhere. */
 async function visitorRegion(): Promise<{ blocked: boolean; country?: string }> {
@@ -28,62 +36,69 @@ async function visitorRegion(): Promise<{ blocked: boolean; country?: string }> 
 }
 
 /**
- * Turns Polymarket trading from the glasses on or off for one connection. On:
- * the account owner's wallet authorises a trade-only session key Sōba made
- * (it can never withdraw; it expires in 180 days). Off: the wallet revokes it
- * on Polymarket and Sōba deletes its copy.
+ * Trading from the glasses for one Polymarket login (`10-connect-wallets-and-polymarket.md`
+ * §1b). On: the account's owner wallet (checked before anything is signed)
+ * signs in to the order book and authorises Sōba's trade-only Session Key,
+ * scope shown in words. Off: the wallet revokes it, Sōba deletes its copy.
  */
-export function PolymarketTrading({ connection }: { connection: ConnectionDto }) {
+export function PolymarketTrading({
+  connection,
+  onDone,
+}: {
+  connection: ConnectionDto
+  onDone?: () => void
+}) {
   const { address, isConnected } = useAccount()
   const { data: walletClient } = useWalletClient()
   const { switchChainAsync } = useSwitchChain()
   const queryClient = useQueryClient()
+  const openConnect = useConnectDialog()
   const [step, setStep] = useState<Step>('idle')
   const [error, setError] = useState<string | null>(null)
 
   const on = connection.meta.sessionStatus === 'active'
   const account = connection.accountRef
-  const signer = typeof connection.meta.signer === 'string' ? connection.meta.signer : null
+  const owner = typeof connection.meta.owner === 'string' ? connection.meta.owner.toLowerCase() : null
+  const made = Date.parse(String(connection.meta.accountCreatedAt ?? ''))
+  const older = Number.isFinite(made) && made < SESSION_KEYS_FROM
   const busy = step !== 'idle'
-
-  /** The owner's own Polymarket client: their wallet signs; Sōba's server adds builder headers. */
-  async function ownerClient() {
-    const client = polymarketOwnerClient(walletClient, switchChainAsync, account)
-    setStep('signing-in')
-    return client
-  }
+  // Checked before any signature: only the wallet that controls the account can authorise Sōba.
+  const wrongWallet = Boolean(isConnected && owner && address && address.toLowerCase() !== owner)
 
   async function turnOn() {
     setError(null)
     let prepared = false
     try {
+      if (wrongWallet || !owner) return
       setStep('region')
       const region = await visitorRegion()
-      if (region.blocked) {
+      if (region.blocked)
         throw new PlainError(
-          region.country
-            ? `Polymarket doesn’t allow trading from your region (${region.country}).`
-            : 'Polymarket doesn’t allow trading from your region.',
+          `Polymarket doesn’t take orders from ${region.country ?? 'your region'}. Your bets still show here.`,
         )
-      }
       setStep('preparing')
       const { sessionAddress } = await api<{ sessionAddress: string }>(
         `/api/connections/${connection.id}/polymarket/session`,
         { method: 'POST' },
       )
       prepared = true
-      const owner = await ownerClient()
-      const { WalletType, SessionSignerKnownScope } = await import('@polymarket/client')
-      if (owner.account.walletType !== WalletType.DEPOSIT_WALLET) {
+      setStep('signing-in')
+      const client = await polymarketOwnerClient(walletClient, switchChainAsync, account)
+      const { SignerType, WalletType, SessionSignerKnownScope } = await import('@polymarket/client')
+      if (client.account.signerType !== SignerType.OWNER)
         throw new PlainError(
-          'This Polymarket account is an older kind (made before May 2026). Polymarket only lets apps trade for newer accounts, so it stays read-only here.',
+          `This wallet (${shortAddress(address ?? '')}) doesn’t control the Polymarket account ${shortAddress(account)}.`,
         )
-      }
+      if (client.account.walletType !== WalletType.DEPOSIT_WALLET)
+        throw new PlainError(
+          'Polymarket only lets other apps trade for accounts made after 4 May 2026. Yours is older, so it stays read-only here.',
+        )
       setStep('authorising')
-      await owner.authorizeSessionKey({ address: sessionAddress, scopes: [SessionSignerKnownScope.CLOB] })
+      await client.authorizeSessionKey({ address: sessionAddress, scopes: [SessionSignerKnownScope.CLOB] })
       setStep('verifying')
       await activateWithRetry(connection.id)
       await queryClient.invalidateQueries({ queryKey: ['connections'] })
+      onDone?.()
     } catch (err) {
       if (prepared)
         await api(`/api/connections/${connection.id}/polymarket/session/forget`, { method: 'POST' }).catch(
@@ -101,9 +116,9 @@ export function PolymarketTrading({ connection }: { connection: ConnectionDto })
       typeof connection.meta.sessionAddress === 'string' ? connection.meta.sessionAddress : null
     try {
       if (sessionAddress && walletClient) {
-        const owner = await ownerClient()
+        const client = await polymarketOwnerClient(walletClient, switchChainAsync, account)
         setStep('revoking')
-        await owner.revokeSessionKey({ address: sessionAddress })
+        await client.revokeSessionKey({ address: sessionAddress })
       }
       await api(`/api/connections/${connection.id}/polymarket/session/forget`, { method: 'POST' })
       await queryClient.invalidateQueries({ queryKey: ['connections'] })
@@ -114,56 +129,107 @@ export function PolymarketTrading({ connection }: { connection: ConnectionDto })
     }
   }
 
-  const walletMismatch = isConnected && signer && address && address.toLowerCase() !== signer
+  if (older)
+    return (
+      <Note>
+        Polymarket only lets other apps trade for accounts made after 4 May 2026. Yours is older, so it stays
+        read-only here.
+      </Note>
+    )
 
   return (
-    <div className="flex flex-col gap-3 border-t border-hairline pt-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-md text-muted-ink">
-          {on ? (
-            <>
-              <span className="text-accent-ink">Trading on</span> · sell or buy from the glasses
-            </>
-          ) : (
-            'Read-only. Turn on trading to sell or buy from the glasses.'
-          )}
+    <div className="flex flex-col gap-3">
+      {on ? (
+        <p className="flex items-center gap-2 text-sm text-ink">
+          <Check className="size-4 text-up" aria-hidden />
+          Trading on · can’t withdraw · turn off any time
         </p>
-        {!isConnected ? (
-          <Button size="sm" variant="secondary" onClick={() => void openWallet()}>
-            Connect wallet
-          </Button>
-        ) : on ? (
-          <Button size="sm" variant="secondary" disabled={busy} onClick={() => void turnOff()}>
-            {busy ? 'Turning off…' : 'Turn off trading'}
-          </Button>
-        ) : (
-          <Button size="sm" disabled={busy || !walletClient} onClick={() => void turnOn()}>
-            {busy ? 'Turning on…' : 'Turn on trading'}
-          </Button>
-        )}
-      </div>
-      {walletMismatch && (
-        <p className="text-sm text-warn">
-          Your wallet {shortAddress(address)} isn’t the one this account was connected with (
-          {shortAddress(signer)}).
-        </p>
+      ) : (
+        <ul className="flex flex-wrap gap-1.5">
+          {[
+            'Trades only',
+            'Can’t withdraw',
+            `Ends ${day(Date.now() + SESSION_DAYS * 86_400_000)}`,
+            'Turn off any time',
+          ].map((chip) => (
+            <li key={chip} className="rounded-sm bg-raised px-2 py-1 text-sm text-body">
+              {chip}
+            </li>
+          ))}
+        </ul>
       )}
-      {busy && (
+
+      {!owner ? (
+        // Saved from a pasted address: the owner was never checked, so trading starts from the wallet.
+        <>
+          <Note>To trade, reconnect Polymarket with the wallet you sign in to polymarket.com with.</Note>
+          <Button onClick={() => openConnect('polymarket')}>
+            <Wallet className="size-4" aria-hidden /> Reconnect with my wallet
+          </Button>
+        </>
+      ) : !isConnected ? (
+        <Button onClick={() => void openWallet('Connect')}>
+          <Wallet className="size-4" aria-hidden /> Connect {shortAddress(owner)}
+        </Button>
+      ) : wrongWallet ? (
+        <div role="alert" className="flex flex-col gap-2 rounded-lg bg-down-soft px-3.5 py-3">
+          <p className="text-sm text-ink">
+            This wallet ({shortAddress(address ?? '')}) doesn’t control this Polymarket account. Connect{' '}
+            {shortAddress(owner)}, the wallet you sign in with.
+          </p>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="self-start"
+            onClick={() => void openWallet('Account')}
+          >
+            Use another wallet
+          </Button>
+        </div>
+      ) : on ? (
+        <Button variant="secondary" disabled={busy} onClick={() => void turnOff()}>
+          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+          Turn off trading
+        </Button>
+      ) : (
+        <div className="flex gap-2">
+          {onDone ? (
+            <Button variant="ghost" disabled={busy} onClick={onDone}>
+              Not now
+            </Button>
+          ) : null}
+          <Button className="flex-1" disabled={busy || !walletClient} onClick={() => void turnOn()}>
+            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+            Turn on trading
+          </Button>
+        </div>
+      )}
+      {busy ? (
         <p role="status" className="text-sm text-body">
           {STEP_LABEL[step]}
         </p>
-      )}
-      {error && (
+      ) : null}
+      {error ? (
         <p role="alert" className="text-sm text-down">
           {error}
         </p>
-      )}
+      ) : null}
     </div>
   )
 }
 
+function Note({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="flex items-start gap-2 rounded-lg bg-raised px-3.5 py-3 text-sm text-body">
+      <Info className="mt-0.5 size-4 shrink-0 text-muted-ink" aria-hidden />
+      {children}
+    </p>
+  )
+}
+
 function explain(err: unknown): string {
-  return friendlyError(err, 'Polymarket didn’t accept this. Try again.')
+  const text = friendlyError(err, 'Polymarket didn’t accept this. Try again.')
+  return /user rejected|denied|cancel/i.test(text) ? 'You cancelled in your wallet. Nothing changed.' : text
 }
 
 /** Polymarket may take a moment to show a fresh authorisation; retry briefly. */

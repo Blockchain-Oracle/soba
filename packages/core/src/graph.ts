@@ -268,12 +268,14 @@ export function availability(
     : { allowed: true, condition: null }
 }
 export const conditionLines = (c: Condition): string[] => [c.copy, ...(c.fixCopy ? [c.fixCopy] : [])]
-/** Executable deep links retain both the selected login and world. */
+/**
+ * Where a fix happens on the website: the app's own Settings tab, in the world
+ * the reason is about (the page switches to it), so a link from the lens or
+ * Telegram lands on the exact login.
+ */
 export function fixHref(c: Condition): string | null {
   if (!c.fix) return null
   if (c.fix === 'lens:copy') return '/app/glasses'
-  const params = new URLSearchParams({ connect: c.app, mode: modeOf(c.network) })
-  if (c.connectionId) params.set('manage', c.connectionId)
-  if (c.fix === 'switch:real') params.set('mode', 'live')
-  return `/app/apps?${params}#trading`
+  const world = c.fix === 'switch:real' ? 'live' : modeOf(c.network)
+  return `/app/${c.app}?${new URLSearchParams({ tab: 'settings', world })}`
 }

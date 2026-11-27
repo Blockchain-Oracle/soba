@@ -178,7 +178,7 @@ export function EarnPage() {
           title={`Nothing to earn on ${MODE_NAME[mode]} yet`}
           body="Connect Hyperliquid, a TON or EVM wallet, Binance or Bybit: each shows what its coins can earn."
           action={
-            <Link href={ROUTES.apps} className={buttonClasses('primary', 'md')}>
+            <Link href={ROUTES.connect} className={buttonClasses('primary', 'md')}>
               Connect an app
             </Link>
           }

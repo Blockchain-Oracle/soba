@@ -21,8 +21,20 @@ import { SealedKv } from '../kv'
 
 /** A send waits this long for approval; wallets refuse it afterwards. */
 const TON_SEND_WINDOW_S = 300
-/** TON wallets offered for connecting, Gram first (names from the TON Connect wallets list). */
-export const TON_WALLET_APPS = ['gramwallet', 'tonkeeper', 'telegram-wallet', 'mytonwallet'] as const
+/**
+ * TON wallets offered for connecting, in the official list's order: Telegram's
+ * own Gram wallet first (mainnet only), then the Gram Wallet app, Walt, Keeper
+ * and My Wallet (`10-connect-wallets-and-polymarket.md` §2a).
+ */
+export const TON_WALLET_APPS = [
+  'telegram',
+  'gramwallet',
+  'telegram-wallet',
+  'tonkeeper',
+  'mytonwallet',
+] as const
+/** Wallets whose own docs say they only work on mainnet. */
+export const TON_MAINNET_ONLY: readonly TonWalletApp[] = ['telegram']
 export type TonWalletApp = (typeof TON_WALLET_APPS)[number]
 
 const NANO = 1_000_000_000
@@ -156,7 +168,7 @@ export async function tonSend(input: {
 }): Promise<string> {
   const connector = connectorFor(input.connectionId)
   if (!connector.connected) await connector.restoreConnection()
-  if (!connector.connected) throw new Error('The wallet isn’t connected any more. Reconnect it in Apps.')
+  if (!connector.connected) throw new Error('The wallet isn’t connected any more. Reconnect it on its page.')
   const nano = BigInt(Math.round(input.amount * NANO))
   const { boc } = await connector.sendTransaction(
     {
@@ -199,7 +211,7 @@ export async function tonSendMessages(input: {
 }): Promise<string> {
   const connector = connectorFor(input.connectionId)
   if (!connector.connected) await connector.restoreConnection()
-  if (!connector.connected) throw new Error('The wallet isn’t connected any more. Reconnect it in Apps.')
+  if (!connector.connected) throw new Error('The wallet isn’t connected any more. Reconnect it on its page.')
   if (input.messages.length === 0) throw new Error('Nothing to send')
   if (input.messages.length > maxMessagesOf(connector))
     throw new Error('This wallet can’t sign the whole swap at once')
