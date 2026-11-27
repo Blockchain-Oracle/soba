@@ -1,0 +1,22 @@
+sequenceDiagram
+  autonumber
+  participant App as Exchange or wallet
+  participant Soba as Sōba API
+  participant Lens as G2 lens
+  participant You as You
+  participant TG as Telegram
+
+  App-->>Soba: ETH short 25x is 4.8% from liquidation
+  Soba->>Lens: Frame: LIQUIDATION · ETH SHORT 25X
+  Note over Lens,You: One glance. Done first, the safe choice.
+  You->>Lens: Tap: View position, then Close 50%
+  Lens->>Soba: Ask for the read-back
+  Soba-->>Lens: Size 6,984 → 3,492 ETH · est. P/L · where it goes
+  Note over Soba: Terms sealed: what you read is what is sent
+  You->>Lens: Tap: send (or say "yes")
+  Lens->>Soba: Send with the sealed terms
+  Soba->>Soba: Checks: allowed, within your limit, money free
+  Soba->>App: Reduce-only order, Sōba's own order id
+  App-->>Soba: Filled
+  Soba-->>Lens: Result: Closed 3,492 ETH · saved in Activity
+  Soba-->>TG: Receipt, when the glasses are off

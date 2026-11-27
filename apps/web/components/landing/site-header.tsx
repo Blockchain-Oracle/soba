@@ -3,6 +3,7 @@
 import { Menu, X } from 'lucide-react'
 import { motion, useMotionValueEvent, useScroll } from 'motion/react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { LogoMark } from '@/components/brand/logo'
 import { buttonClasses } from '@/components/ui/button'
@@ -36,6 +37,7 @@ export function SiteHeader() {
   })
 
   const lit = hovered ?? active
+  const onDemo = usePathname() === ROUTES.demo
   return (
     <motion.header
       initial={false}
@@ -86,6 +88,18 @@ export function SiteHeader() {
                 </li>
               )
             })}
+            <li>
+              <Link
+                href={ROUTES.demo}
+                aria-current={onDemo ? 'page' : undefined}
+                className={cn(
+                  'relative isolate flex h-9 items-center rounded-full px-3.5 text-sm font-medium transition-colors duration-200',
+                  onDemo ? 'bg-white/10 text-on-stage' : 'text-on-stage-dim hover:text-on-stage',
+                )}
+              >
+                Demo
+              </Link>
+            </li>
             {/* The docs live on their own site: a plain link, no section pill. */}
             <li>
               <a
@@ -138,6 +152,13 @@ export function SiteHeader() {
                       {link.label}
                     </Link>
                   ))}
+                  <Link
+                    href={ROUTES.demo}
+                    onClick={() => setOpen(false)}
+                    className="flex h-14 items-center border-b border-hairline text-lg font-medium text-ink"
+                  >
+                    Demo
+                  </Link>
                   <a
                     href={DOCS_URL}
                     onClick={() => setOpen(false)}

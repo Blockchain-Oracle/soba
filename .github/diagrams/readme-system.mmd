@@ -1,0 +1,38 @@
+flowchart TB
+  subgraph You["Where you are"]
+    direction LR
+    G2["Even G2 glasses<br/>lens, taps, hold to talk"]
+    Phone["Phone page<br/>in the Even app"]
+    Web["usesoba.xyz<br/>website and Ask"]
+    TG["Telegram<br/>@soba1_bot"]
+  end
+
+  subgraph Soba["Sōba API · api.usesoba.xyz"]
+    direction LR
+    Voice["Voice and calls<br/>speech, intent, call reader"]
+    Live["Live engine, one per person<br/>reads every app, ranks what needs you"]
+    Graph["Availability graph<br/>can it, and if not, why"]
+    Money["Money flow<br/>read-back, sealed terms, one send path"]
+    Vault[("Vault<br/>encrypted keys<br/>no withdrawal rights")]
+    DB[("Postgres<br/>Activity, settings")]
+  end
+
+  subgraph Apps["The apps you already use"]
+    direction LR
+    Perps["Hyperliquid · Binance<br/>Bybit · OKX"]
+    Bets["Polymarket"]
+    Spot["Coinbase"]
+    Wallets["Gram Wallet · Trust Wallet<br/>you approve in your wallet"]
+  end
+
+  G2 <-->|"WebSocket"| Live
+  Phone --- G2
+  Web <-->|"HTTPS, live events"| Live
+  TG <-->|"Bot API"| Voice
+  Voice --> Live
+  Live --> Graph
+  Graph --> Money
+  Money --> Vault
+  Money --> DB
+  Live <-->|"reads balances, positions, prices"| Apps
+  Money ==>|"sends only what you confirmed"| Apps

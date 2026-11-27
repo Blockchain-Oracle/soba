@@ -4,6 +4,8 @@ export const ROUTES = {
   privacy: '/privacy',
   /** Try (`37-`): Sōba's practice accounts lent to a visitor, every feature, no sign-up. */
   try: '/try',
+  /** The walkthrough film and the Testnet proof. */
+  demo: '/demo',
   /** The pretend-money sandbox: paused, unlinked, until the sandbox conversation (R6-14). */
   sandbox: '/sandbox',
   signIn: '/signin',
