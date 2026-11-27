@@ -28,7 +28,8 @@ const Fact = z.tuple([z.string().max(16), z.string().max(20)])
 const selected = z.number().int().min(-1)
 
 /** An app on the strip: fine, worth a look, needs you, read-only, switched off, or not connected yet. */
-export const AppStateSchema = z.enum(['ok', 'watch', 'act', 'read', 'off', 'add'])
+/** `wait`: its balances aren't read yet (drawn "..."), never "ok" before Sōba knows. */
+export const AppStateSchema = z.enum(['ok', 'watch', 'act', 'read', 'off', 'add', 'wait'])
 export type AppState = z.infer<typeof AppStateSchema>
 
 export const LensLayoutSchema = z.discriminatedUnion('kind', [

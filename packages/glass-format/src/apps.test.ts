@@ -171,9 +171,9 @@ test('More opens Apps, Today and Accounts, each with its Lens 3.0 picture', () =
   const pics = { ...ctx, pictures: true }
   const facts: Card['facts'] = [
     ['Total', '$9,963'],
-    ['Free', '$4,100'],
-    ['Open', '2 positions'],
-    ['P/L', '+$12'],
+    ['Ready', '$4,100'],
+    ['Open', '2 positions +$12'],
+    ['Risk', 'liq 16% · 1 no stop'],
   ]
   n.setDeck([
     { ...session(), todayUsd: 120, day: { points: [0, 40, -10, 120], from: 0, to: 3_600_000 } },

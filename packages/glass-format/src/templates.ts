@@ -284,7 +284,7 @@ function strip(p: Plan, view: GlassView, l: Extract<LensLayout, { kind: 'strip' 
         apps.forEach((a, k) => {
           const x = k * STRIP_STEP
           logoAt(fb, a.venue, x + 15, 0, 32)
-          const label = a.state
+          const label = a.state === 'wait' ? '...' : a.state
           const pw = pillWidth(label)
           pill(
             fb,

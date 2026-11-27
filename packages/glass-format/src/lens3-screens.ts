@@ -380,7 +380,8 @@ export function pulseLayout(entries: CardEntry[], selected: number): Layout<'pul
 }
 
 /** An app on the strip: switched off, needs you, or fine. */
-const appState = (card: Card): 'off' | 'act' | 'ok' => (card.off ? 'off' : card.row?.needs ? 'act' : 'ok')
+const appState = (card: Card): 'off' | 'act' | 'ok' | 'wait' =>
+  card.off ? 'off' : card.row?.needs ? 'act' : card.kind === 'app' && card.asOf === undefined ? 'wait' : 'ok'
 
 /**
  * New trade's apps as the strip (d3): every app's mark with its state, the
@@ -423,7 +424,7 @@ export function arcLayout(session: Card | undefined): Layout<'arc'> | undefined 
 export function panelsLayout(app: Card | undefined): Layout<'panels'> | undefined {
   const f = app?.facts
   if (!f || f.length < 4) return undefined
-  const [total, free, open, pnl] = f as [
+  const [total, ready, open, risk] = f as [
     [string, string],
     [string, string],
     [string, string],
@@ -432,8 +433,8 @@ export function panelsLayout(app: Card | undefined): Layout<'panels'> | undefine
   return {
     kind: 'panels',
     panels: [
-      { title: 'Money', rows: [total, free] },
-      { title: 'Open', rows: [open, pnl] },
+      { title: 'Money', rows: [total, ready] },
+      { title: 'Positions', rows: [open, risk] },
     ],
   }
 }

@@ -2,6 +2,7 @@ import {
   type Card,
   type CardEntry,
   type Condition,
+  DECK,
   type EntryGo,
   FRESHNESS,
   GLYPH,
@@ -10,7 +11,7 @@ import {
   VENUES,
   type VenueId,
 } from '@soba/core'
-import { compactUsd, formatUsd, signedUsd } from '@soba/glass-format'
+import { compactUsd, formatUsd } from '@soba/glass-format'
 
 /**
  * One connected app's home on the lens (`20-lens.md`, "App home"): what the
@@ -50,6 +51,8 @@ export interface AppHomeInput {
   main: AppMain
   /** Its holdings' cards, in the order to show (positions, bets), each with its Home row. */
   holdings: Card[]
+  /** Holdings here past the lens's most urgent few: a row says how many, and where they all are. */
+  moreHoldings?: number
   /** A Polymarket app's Claim card (where to claim, and the claim link to Telegram when linked). */
   claim?: string
   /** A wallet's Receive card (its address, and Send it to Telegram when linked). */
@@ -102,6 +105,18 @@ function holds(input: AppHomeInput): string {
   if (input.main.kind === 'wallet' || input.main.kind === 'spot')
     return input.coins?.length ? plural(input.coins.length, 'coin') : 'No coins'
   return n ? plural(n, 'position') : 'Nothing open'
+}
+
+/** "liq 4.8% · 2 no stop": the nearest liquidation among an app's positions, and how many have no stop. */
+function riskOf(holdings: Card[]): string {
+  const liq = holdings.flatMap((c) => (c.row?.gauge?.kind === 'liq' ? [c.row.gauge] : []))
+  if (!liq.length) return holdings.length ? '—' : 'none'
+  const nearest = Math.min(...liq.map((g) => g.pct))
+  const bare = liq.filter((g) => !g.stop).length
+  return [`liq ${nearest.toFixed(nearest < 10 ? 1 : 0)}%`, bare ? `${bare} no stop` : null]
+    .filter(Boolean)
+    .join(DOT)
+    .slice(0, 20)
 }
 
 /** The first row: why it can't act (Tap says where to fix it), or the way to start. */
@@ -228,6 +243,24 @@ export function appCard(input: AppHomeInput): Card {
         go: { to: 'card', id: card.id },
       }),
     ),
+    // The glasses carry the most urgent holdings only: the rest are counted, never silently missing.
+    ...(input.moreHoldings && input.moreHoldings > 0
+      ? [
+          {
+            id: `more:${conn.id}`,
+            text: `+${input.moreHoldings} more`,
+            go: {
+              to: 'say' as const,
+              title: input.name,
+              lines: [
+                `${input.moreHoldings} more open on ${input.name}`,
+                `The glasses show the ${DECK.maxPositionCards} most urgent`,
+                `All of them: website ${GLYPH.dot} ${input.name}`,
+              ],
+            },
+          },
+        ]
+      : []),
     // A coin opens its own actions (buy more, sell, swap), else the app's swap: never a dead tap.
     ...(input.coins ?? []).map((coin, i): CardEntry => {
       const card = coin.card ?? input.swap
@@ -268,11 +301,23 @@ export function appCard(input: AppHomeInput): Card {
     // Lens 3.0: Home's rows and the Apps strip draw the app's own mark.
     venue: conn.venue,
     // Lens 3.0: More ▸ Accounts draws these as Money and Open panels.
+    // Lens 3.0 d17: TOTAL // READY, then OPEN (with its P/L) // RISK.
     facts: [
       ['Total', value ?? '—'],
-      ['Free', typeof input.freeUsd === 'number' ? formatUsd(input.freeUsd) : 'coins'],
-      ['Open', what.slice(0, 20)],
-      ['P/L', typeof input.pnlUsd === 'number' ? signedUsd(input.pnlUsd) : '—'],
+      [
+        'Ready',
+        (
+          input.money?.short ?? (typeof input.freeUsd === 'number' ? formatUsd(input.freeUsd) : 'coins')
+        ).slice(0, 20),
+      ],
+      [
+        'Open',
+        (typeof input.pnlUsd === 'number' && input.holdings.length
+          ? `${what} ${input.pnlUsd >= 0 ? '+' : '−'}${compactUsd(Math.abs(input.pnlUsd))}`
+          : what
+        ).slice(0, 20),
+      ],
+      ['Risk', riskOf(input.holdings)],
     ],
     body: [
       { text: [value ? `${value} total` : null, free].filter(Boolean).join(DOT) || what, tone: 'bright' },

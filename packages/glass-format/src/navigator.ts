@@ -2077,9 +2077,9 @@ export class Navigator {
             .join(' · '),
           headerRight: apps.length > 1 ? `${index + 1}/${apps.length}` : '',
           body: [
-            { text: `Total ${f.Total ?? '—'} · Free ${f.Free ?? '—'}`, tone: 'bright' },
+            { text: `Total ${f.Total ?? '—'} · Ready ${f.Ready ?? '—'}`, tone: 'bright' },
             { text: `Open: ${f.Open ?? '—'}`, tone: 'normal' },
-            { text: `P/L ${f['P/L'] ?? '—'}`, tone: 'normal' },
+            { text: `Risk: ${f.Risk ?? '—'}`, tone: 'normal' },
           ],
           hint:
             apps.length > 1 ? 'Swipe: apps · Tap: open · Double-tap: back' : 'Tap: open · Double-tap: back',

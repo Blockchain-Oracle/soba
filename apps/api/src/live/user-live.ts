@@ -1403,6 +1403,10 @@ export class UserLive {
           money,
           receive: receiveId,
           claim: claimCard,
+          moreHoldings: Math.max(
+            0,
+            (s?.positions.length ?? 0) + (s?.predictions?.length ?? 0) - holdings.length,
+          ),
           // Practice money on hand while there's little left to practise with.
           ...(fund?.topUp && (s?.freeUsd ?? 0) < PRACTICE_TOP_UP_BELOW_USD
             ? { topUp: { card: fund.card.id, action: fund.topUp } }
@@ -5231,7 +5235,8 @@ export class UserLive {
   private spotActions(s: AccountSnapshot): CardAction[] {
     const entry = this.watches.get(s.connectionId)
     const watch = entry?.watch
-    if (!entry || !watch?.swap) return []
+    // A key that can move money between spot and futures but not trade spot still gets its Move.
+    if (!entry || (!watch?.swap && !watch?.transfer)) return []
     const { conn } = entry
     const quote = watch.quoteCoin ?? 'USDC'
     const sizes = nearChoices(PRESET_CHOICES.swapUsd, this.prefs.settings.presets.swapUsd)
@@ -5240,11 +5245,11 @@ export class UserLive {
     const ctx = { quote, venue: conn.venue, mode: conn.mode }
     const out: CardAction[] = []
     const offer = (cap: number, make: (amountUsd: number) => CardAction) => {
-      const [first, ...rest] = sizes.filter((usd) => usd <= cap).map(make)
-      if (first) out.push({ ...first, variants: rest.slice(0, 3) })
+      const action = sizedOffer(sizes, cap, make)
+      if (action) out.push(action)
     }
     const listed = watch.swapCoins?.()
-    const buy = offeredCoins(watch, s).find((c) => c !== quote)
+    const buy = watch.swap ? offeredCoins(watch, s).find((c) => c !== quote) : undefined
     const buyPrice = buy ? this.cachedSpotPrice(conn.id, buy) : null
     if (buy && buyPrice)
       offer(quoteOnSpot, (amountUsd) => {
@@ -5258,7 +5263,7 @@ export class UserLive {
         h.valueUsd >= SWAP.minUsd &&
         (!listed || listed.includes(h.asset)),
     )
-    if (top)
+    if (top && watch.swap)
       offer(top.valueUsd, (amountUsd) => {
         const order = { sell: top.asset, buy: quote, amountUsd }
         return {
