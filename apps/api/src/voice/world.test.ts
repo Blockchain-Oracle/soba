@@ -230,12 +230,17 @@ describe('voice: from a reading to a ticket', () => {
     )
   })
 
-  it('sets a stop once, and only clears one that exists', () => {
+  it('sets a stop, moves one that exists, and only clears one that exists', () => {
     const set = resolveIntent(act('set_stop', 'p1', { stopPct: 3 }), world(), prices)
     assert.ok(set.kind === 'ticket' && set.confirm[0]?.text === 'Set ETH long stop at $3,007 (3% away)')
     assert.ok(set.kind === 'ticket' && set.verb === 'set stop')
     const stopped = world({ positions: [position({ stopPrice: 2_900 })] })
-    assert.equal(resolveIntent(act('set_stop', 'p1'), stopped, prices).kind, 'refuse')
+    const moved = resolveIntent(act('set_stop', 'p1'), stopped, prices)
+    assert.ok(
+      moved.kind === 'ticket' &&
+        moved.verb === 'move stop' &&
+        /^Move ETH long stop to/.test(moved.confirm[0]?.text ?? ''),
+    )
     assert.equal(resolveIntent(act('clear_stop', 'p1'), world(), prices).kind, 'refuse')
     assert.equal(resolveIntent(act('clear_stop', 'p1'), stopped, prices).kind, 'ticket')
   })

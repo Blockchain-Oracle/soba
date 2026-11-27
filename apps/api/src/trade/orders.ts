@@ -90,16 +90,14 @@ export function checkVenueAction(p: Position, action: VenueAction): string[] | n
       return p.marginMode === 'isolated'
         ? null
         : [`${p.symbol} uses cross margin`, 'Margin moves on isolated ones only']
+    // One stop and one target per position: a new one moves it (each venue places the new
+    // one before the old goes, so the position is never left bare).
     case 'stop':
-      return p.stopPrice === null
-        ? null
-        : [`${p.symbol} has a stop at ${formatUsdPrice(p.stopPrice)}`, 'Clear it first']
+      return null
     case 'clearStop':
       return p.stopPrice === null ? [`${p.symbol} has no stop to clear`] : null
     case 'target':
-      return p.takeProfitPrice === null
-        ? null
-        : [`${p.symbol} has a target at ${formatUsdPrice(p.takeProfitPrice)}`, 'Clear it first']
+      return null
     case 'clearTarget':
       return p.takeProfitPrice === null ? [`${p.symbol} has no target to clear`] : null
     case 'leverage':

@@ -105,11 +105,11 @@ describe('what a position allows', () => {
       ['ETH uses cross margin', 'Margin moves on isolated ones only'],
     )
   })
-  it('sets a stop only where there is none, and clears only one that exists', () => {
+  it('sets a stop, moves one that exists, and clears only one that exists', () => {
     assert.equal(checkVenueAction(position(), { ...on, kind: 'stop', distancePct: 2 }), null)
     assert.equal(
-      checkVenueAction(position({ stopPrice: 2_900 }), { ...on, kind: 'stop', distancePct: 2 })?.[1],
-      'Clear it first',
+      checkVenueAction(position({ stopPrice: 2_900 }), { ...on, kind: 'stop', distancePct: 2 }),
+      null,
     )
     assert.deepEqual(checkVenueAction(position(), { ...on, kind: 'clearStop' }), ['ETH has no stop to clear'])
     assert.equal(checkVenueAction(position({ stopPrice: 2_900 }), { ...on, kind: 'clearStop' }), null)
@@ -222,13 +222,14 @@ describe('trade: opening and managing from the ticket', () => {
 
   it('refuses a target that exists, leverage that is unchanged', () => {
     const on = { instrument: 'ETH', side: 'long' } as const
-    assert.match(
+    // A target that exists moves.
+    assert.equal(
       checkVenueAction(position({ takeProfitPrice: 3_300 }), {
         ...on,
         kind: 'target',
         distancePct: 4,
-      })?.[1] ?? '',
-      /Clear it first/,
+      }),
+      null,
     )
     assert.match(
       checkVenueAction(position(), { ...on, kind: 'leverage', leverage: 5 })?.[0] ?? '',
