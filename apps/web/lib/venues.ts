@@ -40,6 +40,7 @@ export const CONNECTABLE: VenueId[] = [
   'coinbase',
 ]
 
+/** "0x12ab…9f3c" for an address; a name with spaces ("Sōba practice · seat 1") stays whole. */
 export function shortAddress(address: string): string {
-  return address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address
+  return address.length > 12 && !/\s/.test(address) ? `${address.slice(0, 6)}…${address.slice(-4)}` : address
 }

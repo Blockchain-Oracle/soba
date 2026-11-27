@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { REGEXP_ONLY_DIGITS } from 'input-otp'
 import { Check, Mail, Monitor, ShieldCheck, Smartphone, Wallet } from 'lucide-react'
 import Image from 'next/image'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { type ReactNode, useCallback, useState } from 'react'
 import { ConnectedWallet, SwitchWalletButton } from '@/components/connections/connected-wallet'
@@ -20,7 +21,7 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp
 import { Loading, Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger, useTabParam } from '@/components/ui/tabs'
 import { api, friendlyError } from '@/lib/api'
-import { authClient } from '@/lib/auth-client'
+import { authClient, isGuest } from '@/lib/auth-client'
 import { ago } from '@/lib/format'
 import {
   keys,
@@ -34,6 +35,24 @@ import { ROUTES } from '@/lib/routes'
 import { useConfirmFocus } from '@/lib/use-confirm-focus'
 import { useWalletSignIn } from '@/lib/use-wallet-sign-in'
 import { shortAddress } from '@/lib/venues'
+
+/**
+ * A visitor trying Sōba (`37-try-and-first-run.md`): what this tab needs, and
+ * the one way to it, instead of controls a borrowed account can't use.
+ */
+function NeedsAccount({ title, body }: { title: string; body: string }) {
+  return (
+    <section className="flex flex-col items-start gap-3 rounded-xl bg-surface p-5 ring-1 ring-hairline ring-inset">
+      <div>
+        <p className="text-md font-medium text-ink">{title}</p>
+        <p className="mt-1 text-sm text-muted-ink">{body}</p>
+      </div>
+      <Link href={ROUTES.signIn} className={buttonClasses('primary', 'sm')}>
+        Sign up free
+      </Link>
+    </section>
+  )
+}
 
 /** Placeholder addresses stand in for an email on wallet and Telegram accounts. */
 const hasRealEmail = (email: string) => !email.endsWith('.invalid')
@@ -53,6 +72,7 @@ const TAB_LABEL: Record<SettingsTab, string> = {
  */
 export function SettingsPage() {
   const [tab, setTab] = useTabParam(SETTINGS_TABS)
+  const guest = isGuest(authClient.useSession().data?.user)
   return (
     <WalletProvider>
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
@@ -66,15 +86,38 @@ export function SettingsPage() {
             ))}
           </TabsList>
           <TabsContent value="account" className="flex flex-col gap-6">
-            <SignInMethods />
-            <Sessions />
-            <DeleteAccount />
+            {guest ? (
+              <NeedsAccount
+                title="You’re trying Sōba"
+                body="These are practice accounts Sōba lends you for this visit. Sign up free to connect your own."
+              />
+            ) : (
+              <>
+                <SignInMethods />
+                <Sessions />
+                <DeleteAccount />
+              </>
+            )}
           </TabsContent>
           <TabsContent value="glasses">
-            <GlassesSettings />
+            {guest ? (
+              <NeedsAccount
+                title="Linking glasses needs your own account"
+                body="To try on your G2, open Sōba there and tap Try."
+              />
+            ) : (
+              <GlassesSettings />
+            )}
           </TabsContent>
           <TabsContent value="telegram">
-            <TelegramSettings />
+            {guest ? (
+              <NeedsAccount
+                title="Telegram needs your own account"
+                body="Calls and alerts come to your own chat once you sign up."
+              />
+            ) : (
+              <TelegramSettings />
+            )}
           </TabsContent>
           <TabsContent value="trading" className="flex flex-col gap-6">
             <TradingLimit />
