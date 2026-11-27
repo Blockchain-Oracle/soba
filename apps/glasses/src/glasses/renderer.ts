@@ -6,12 +6,13 @@ import {
   RebuildPageContainer,
   TextContainerUpgrade,
 } from '@evenrealities/even_hub_sdk'
-import { GLASSES_TIMING, type GlassView, LENS, type LensAccess } from '@soba/core'
+import { GLASSES_TIMING, type GlassView, LENS } from '@soba/core'
 import { imagesKey, lensImages, tilePng } from '@soba/glass-format/pictures'
 import {
   CAPTURE_SLOT_ID,
   imageContainers,
   imageSlotsFor,
+  type LensMenu,
   menuObject,
   SLOTS,
   type Slot,
@@ -42,7 +43,8 @@ export class Renderer {
   private drawn = new Map<number, SlotContent>()
   /** The image containers on the page now, as a key ('' for none). Changing them is a new page. */
   private layout = ''
-  private menu: LensAccess | null = null
+  /** The menu as last sent (who's wearing, and what Pause and the network switch say). */
+  private menu: string | null = null
   /** The images those containers show now ('' after a rebuild clears them). */
   private sentImages = ''
   /** When the glasses last refused an image. */
@@ -54,7 +56,7 @@ export class Renderer {
 
   constructor(
     private readonly bridge: EvenAppBridge,
-    private readonly getAccess: () => LensAccess,
+    private readonly getMenu: () => LensMenu,
     /** A view was drawn whole: `shown` as it is on the lens (text instead of refused images), `asked` as given. */
     private readonly onDrawn: (shown: GlassView, asked: GlassView) => void,
     /**
@@ -135,13 +137,15 @@ export class Renderer {
   private async drawText(view: GlassView, slots: Slot[]): Promise<boolean> {
     const next = slotContents(view)
     const layout = layoutKey(slots)
-    const access = this.getAccess()
+    const access = this.getMenu()
+    const menuKey = JSON.stringify(access)
     const changed = next.filter((item) => {
       const prev = this.drawn.get(item.slot.id)
       return !prev || prev.content !== item.content || prev.brightness !== item.brightness
     })
     // Adding, removing or moving image containers is a new page.
-    const layoutChanged = this.started && (layout !== this.layout || access !== this.menu)
+    // A new menu (Pause became Resume, Practice became Real) is a new page too: the OS keeps the old one.
+    const layoutChanged = this.started && (layout !== this.layout || menuKey !== this.menu)
     if (changed.length === 0 && this.started && !layoutChanged) return true
     if (this.paused) return false
 
@@ -210,7 +214,7 @@ export class Renderer {
     return true
   }
 
-  private async rebuild(next: SlotContent[], slots: Slot[], access: LensAccess): Promise<void> {
+  private async rebuild(next: SlotContent[], slots: Slot[], access: LensMenu): Promise<void> {
     const images = imageContainers(slots)
     const ok = await withTimeout(
       this.bridge.rebuildPageContainer(
@@ -227,10 +231,10 @@ export class Renderer {
     this.onRelayout()
   }
 
-  private remember(items: SlotContent[], layout: string, access: LensAccess): void {
+  private remember(items: SlotContent[], layout: string, access: LensMenu): void {
     this.drawn = new Map(items.map((item) => [item.slot.id, item]))
     this.layout = layout
-    this.menu = access
+    this.menu = JSON.stringify(access)
     // A new page starts with empty image containers.
     this.sentImages = ''
   }

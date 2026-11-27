@@ -136,7 +136,7 @@ export const ShortcutDoSchema = z.discriminatedUnion('k', [
   z.object({ k: z.literal('move'), to: z.enum(['perps', 'spot']), usd: Usd }),
   z.object({ k: z.literal('sellBet'), pct: Pct }),
   z.object({ k: z.literal('buyBet'), usd: Usd }),
-  /** Every perp at once (Add missing stops, Add entry stops, Close all perps), reviewed as one set. */
+  /** Every position at once (Add missing stops, Add entry stops, Close all positions), reviewed as one set. */
   z.object({ k: z.literal('bulk'), which: z.enum(['protect', 'lock', 'close']) }),
 ])
 export type ShortcutDo = z.infer<typeof ShortcutDoSchema>
@@ -290,7 +290,7 @@ export function describeDo(action: ShortcutDo): string {
         ? 'Add missing stops'
         : action.which === 'lock'
           ? 'Add entry stops'
-          : 'Close all perps'
+          : 'Close all positions'
   }
 }
 

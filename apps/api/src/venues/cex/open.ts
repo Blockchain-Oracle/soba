@@ -59,7 +59,14 @@ export async function openCex(input: {
     const maxLeverage = market.limits?.leverage?.max ?? order.leverage
     const leverage = Math.max(1, Math.min(Math.floor(order.leverage), maxLeverage))
     if (!reduceOnly) {
-      if (venue === 'binance') await exchange.setMarginMode(marginMode, symbol)
+      if (venue === 'binance') {
+        try {
+          await exchange.setMarginMode(marginMode, symbol)
+        } catch (error) {
+          // Binance refuses to "change" the margin type to the one it already has (-4046).
+          if (!/-4046|No need to change margin type/i.test(String(error))) throw error
+        }
+      }
       try {
         await exchange.setLeverage(
           leverage,

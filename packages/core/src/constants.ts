@@ -117,45 +117,54 @@ export const PAIRING = {
  * opens one read-back across every app before anything is sent. Pause,
  * network and unlink live on the phone page, not here.
  */
-export const MENU_ITEMS = [
-  { id: 12, label: 'Home' },
-  { id: 10, label: 'Activity' },
-  { id: 7, label: 'Add missing stops' },
-  { id: 8, label: 'Add entry stops' },
-  { id: 9, label: 'Close all perps' },
-  { id: 6, label: 'Ask Soba' },
-  { id: 2, label: 'Refresh data' },
-  { id: 11, label: 'How to use' },
-] as const
-
+/**
+ * The Even menu (tap, then hold), up to ten items: where to go, the two things
+ * to do from anywhere (New trade, Ask), and the two switches (alerts, network).
+ * Pause and the network switch read as what they'll do now.
+ */
 export const MENU = {
   /** Back to Home's root, from anywhere. */
   home: 12,
+  /** The coins to trade on the app in view (or the apps that can trade, to pick one). */
+  newTrade: 15,
   /** Recent history, over the current screen (Back returns to it). */
   activity: 10,
-  /** A stop at your preset on every perp that has none. */
-  missingStops: 7,
-  /** A stop at entry on every winning perp that has none. */
-  entryStops: 8,
-  /** Close every perp in this network (one summary read-back). */
-  closeAll: 9,
   /** Tap-to-talk: for when holding the temple isn't handy (tap finishes). */
   voice: 6,
-  refresh: 2,
-  /** The three help pages, over the current screen. */
-  help: 11,
-  /** Not on the lens menu: the phone page's network switch sends it. */
+  /** Pause alerts and requests for 15 minutes, or resume them. */
+  pause: 16,
+  /** Real ⇄ Practice, on the lens and the website at once. */
   switchMode: 4,
+  /** The help pages, over the current screen. */
+  help: 11,
   openDemo: 13,
   linkGlasses: 14,
 } as const
 
 export type LensAccess = 'offline' | 'pairing' | 'demo' | 'member'
 
+/** What the menu's switches say now: Pause or Resume, Practice or Real. */
+export interface MenuState {
+  paused: boolean
+  mode?: 'live' | 'test'
+}
+
 /** Only offer controls the current wearer can actually use. */
-export function lensMenu(access: LensAccess): readonly { id: number; label: string }[] {
-  if (access === 'member') return MENU_ITEMS
+export function lensMenu(
+  access: LensAccess,
+  state: MenuState = { paused: false },
+): { id: number; label: string }[] {
   const help = { id: MENU.help, label: 'How to use' }
+  if (access === 'member')
+    return [
+      { id: MENU.home, label: 'Home' },
+      { id: MENU.newTrade, label: 'New trade' },
+      { id: MENU.activity, label: 'Activity' },
+      { id: MENU.voice, label: 'Ask Soba' },
+      { id: MENU.pause, label: state.paused ? 'Resume alerts' : 'Pause alerts 15 min' },
+      { id: MENU.switchMode, label: state.mode === 'test' ? 'Switch to Real' : 'Switch to Practice' },
+      help,
+    ]
   if (access === 'offline') return [help]
   if (access === 'pairing') return [{ id: MENU.openDemo, label: 'Open read-only demo' }, help]
   return [
@@ -166,7 +175,11 @@ export function lensMenu(access: LensAccess): readonly { id: number; label: stri
   ]
 }
 
-/** The menu items that become one read-back across every app. */
+/**
+ * Money actions over several positions at once, each one read-back. A
+ * Shortcut runs them across every app ("when I say protect…"); an app's
+ * home runs Protect on that app alone (`bulk:protect:<connection id>`).
+ */
 export const BULK = {
   protect: 'bulk:protect',
   lock: 'bulk:lock',

@@ -206,7 +206,13 @@ function doneWords(action: {
  */
 function event(row: Row, look: ActivityLookups, now: number): LensActivity {
   const item = eventWords(row, look, now)
-  return { ...item, row: fitLine(item.row, 34), lines: item.lines.map((line) => fitLine(line)) }
+  return {
+    ...item,
+    row: fitLine(item.row, 34),
+    lines: item.lines.map((line) => fitLine(line)),
+    // Its app, so that app's History on the lens lists it.
+    ...(row.connectionId ? { app: row.connectionId } : {}),
+  }
 }
 
 function eventWords(row: Row, look: ActivityLookups, now: number): LensActivity {
@@ -469,6 +475,7 @@ function batch(fills: LensActivity[], rows: Row[], capped: boolean): LensActivit
     status: 'done',
     ...(newest.mode ? { mode: newest.mode } : {}),
     ...(accounts.size === 1 && newest.account ? { account: newest.account } : {}),
+    ...(new Set(fills.map((f) => f.app)).size === 1 && newest.app ? { app: newest.app } : {}),
     row: one
       ? fitFirst(
           [

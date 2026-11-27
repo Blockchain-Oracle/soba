@@ -1,10 +1,10 @@
 import {
   availability,
-  type BulkKind,
   type Card,
   type ClientMessage,
   ClientMessageSchema,
   DEMO_EXIT_ACTION,
+  fitCard,
   type GlassView,
   MENU,
   networkOf,
@@ -38,12 +38,6 @@ import { VoiceSession } from '../voice/session'
 import { hub } from './hub'
 import { type PairingCode, pollPairing, sessionFromToken, startPairing } from './pairing'
 
-/** The money menu items and what each runs (final spec, "System menu"). */
-const BULK_MENU: Record<number, BulkKind> = {
-  [MENU.missingStops]: 'protect',
-  [MENU.entryStops]: 'lock',
-  [MENU.closeAll]: 'close',
-}
 /**
  * Taps by user and request id, with their answer once there is one: the same
  * request arriving twice (a resend after a reconnect) is answered, never run
@@ -177,14 +171,6 @@ export class GlassesConnection implements GlassesSink {
     this.scheduleActivity(0)
   }
 
-  /** Protect all · Lock profits · Close all: one read-back across every app (or why there's nothing to do). */
-  private offerBulk(kind: BulkKind): void {
-    const live = this.live ?? this.demo
-    if (!live) return
-    const { card, open } = live.bulkCard(kind)
-    this.send({ t: 'interrupt', card, open })
-  }
-
   /** The lens's Activity, newest first; re-sent (debounced) whenever Activity changes. */
   private scheduleActivity(delayMs = NOTIFY_DEBOUNCE_MS): void {
     if (this.notifyTimer) clearTimeout(this.notifyTimer)
@@ -265,14 +251,8 @@ export class GlassesConnection implements GlassesSink {
         return
       }
       case 'menu':
-        if (message.itemId === MENU.refresh) {
-          this.sendLinkedDeck()
-          this.scheduleActivity(0)
-        } else if (message.itemId === MENU.switchMode) await this.switchMode()
-        else {
-          const bulk = BULK_MENU[message.itemId]
-          if (bulk) this.offerBulk(bulk)
-        }
+        // The lens's own menu items run on the plugin; the network switch is the server's.
+        if (message.itemId === MENU.switchMode) await this.switchMode()
         return
       case 'activityOlder':
         await this.sendActivity(message.cursor)
@@ -544,11 +524,6 @@ export class GlassesConnection implements GlassesSink {
     this.send(message)
   }
 
-  private sendLinkedDeck(): void {
-    const live = this.live ?? this.demo
-    if (live) this.pushDeck(live.deckFor(this))
-  }
-
   /** Unlinked from the website: forget the token, say so, then show a fresh code. */
   async unlinkedElsewhere(): Promise<void> {
     await this.setSession(null, null)
@@ -675,6 +650,7 @@ export class GlassesConnection implements GlassesSink {
   private readonly tapKeys = new Map<string, string>()
 
   private send(message: ServerMessage): void {
+    message = fitted(message)
     if (message.t === 'actStatus') {
       const key = this.tapKeys.get(message.requestId)
       const tap = key ? taps.get(key) : undefined
@@ -684,4 +660,20 @@ export class GlassesConnection implements GlassesSink {
     if (this.closed) return
     this.ws.send(JSON.stringify(message))
   }
+}
+
+/**
+ * Every card trimmed to the lens's limits before it leaves: the plugin drops a
+ * whole message when one card breaks a limit, which would freeze the lens on
+ * an old Home. A trim is logged so the card's builder can be fixed.
+ */
+function fitted(message: ServerMessage): ServerMessage {
+  const fit = (card: Card): Card => {
+    const out = fitCard(card)
+    if (out !== card) console.warn(`[glasses] card ${card.id} trimmed to fit the lens`)
+    return out
+  }
+  if (message.t === 'deck') return { ...message, cards: message.cards.map(fit) }
+  if (message.t === 'interrupt' || message.t === 'actStatus') return { ...message, card: fit(message.card) }
+  return message
 }

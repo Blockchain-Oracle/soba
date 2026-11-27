@@ -1,6 +1,6 @@
 'use client'
 
-import { type Gesture, MENU, MENU_ITEMS } from '@soba/core'
+import { type Gesture, lensMenu, MENU } from '@soba/core'
 import { ChevronDown, ChevronUp, Menu as MenuIcon, Mic, MousePointerClick, Undo2 } from 'lucide-react'
 import { animate, useMotionValue } from 'motion/react'
 import dynamic from 'next/dynamic'
@@ -304,11 +304,14 @@ function Temple({ glasses, cue }: { glasses: VirtualGlasses; cue: Cue | null }) 
           </DropdownMenuTrigger>
           {/* After a pick the keyboard goes back to the glasses, not to this button. */}
           <DropdownMenuContent align="start" onCloseAutoFocus={(e) => e.preventDefault()}>
-            {MENU_ITEMS.map((item) => (
-              <DropdownMenuItem key={item.id} onSelect={() => glasses.menu(item.id)}>
-                {item.id === MENU.voice ? 'Speak a command' : item.label}
-              </DropdownMenuItem>
-            ))}
+            {/* The sandbox is Practice money only: no network switch. */}
+            {lensMenu('member', glasses.menuState())
+              .filter((item) => item.id !== MENU.switchMode)
+              .map((item) => (
+                <DropdownMenuItem key={item.id} onSelect={() => glasses.menu(item.id)}>
+                  {item.id === MENU.voice ? 'Speak a command' : item.label}
+                </DropdownMenuItem>
+              ))}
           </DropdownMenuContent>
         </DropdownMenu>
 

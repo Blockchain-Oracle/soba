@@ -187,20 +187,14 @@ function keyReason(venue: CexVenue, mode: Mode, message: string): Refusal | null
 
 /**
  * Binance's own answer about a key (GET /sapi/v1/account/apiRestrictions).
- * Universal transfer only moves money between the account's own wallets, so
- * it is allowed; internal transfer (to sub-accounts), margin loans and
- * withdrawals are not.
+ * The one thing refused is a real-account key that can withdraw: Sōba never
+ * holds a key that can send money off the exchange. Transfers between the
+ * user's own accounts and margin are their business. Demo money is fake, so a
+ * Demo key is only refused when it can't trade.
  */
-export function binancePolicy(r: Raw): Refusal | { spot: boolean; transfer: boolean } {
-  if (r.enableWithdrawals)
+export function binancePolicy(r: Raw, mode: Mode = 'live'): Refusal | { spot: boolean; transfer: boolean } {
+  if (mode === 'live' && r.enableWithdrawals)
     return { problem: 'This key can withdraw.', fix: 'Edit the key and turn off "Enable Withdrawals".' }
-  if (r.enableInternalTransfer)
-    return {
-      problem: 'This key can send money to other accounts.',
-      fix: 'Turn off "Permits Internal Transfer".',
-    }
-  if (r.enableMargin)
-    return { problem: 'This key can borrow.', fix: 'Turn off "Enable Margin Loan, Repay & Transfer".' }
   if (!r.enableFutures) {
     // Binance only allows trading permissions on keys locked to an IP.
     return {
@@ -220,7 +214,7 @@ async function checkBinance(exchange: Exchange, mode: Mode, creds: CexCredential
   // Demo Trading has no /sapi endpoints, so permissions can only be read on Live.
   if (mode === 'live') {
     const r = await call('sapiGetAccountApiRestrictions')()
-    const policy = binancePolicy(r)
+    const policy = binancePolicy(r, mode)
     if ('problem' in policy) return refuse(policy.problem, policy.fix)
     can = policy
     ipLocked = Boolean(r.ipRestrict)
@@ -273,7 +267,7 @@ async function checkBybit(exchange: Exchange, mode: Mode, creds: CexCredentials)
   }
   let can = { spot: true, transfer: false }
   if (info) {
-    const policy = bybitPolicy(info)
+    const policy = bybitPolicy(info, mode)
     if ('problem' in policy) return refuse(policy.problem, policy.fix)
     can = policy
   }
@@ -318,31 +312,30 @@ async function checkBybit(exchange: Exchange, mode: Mode, creds: CexCredentials)
 }
 
 /** Bybit groups that move money off the account, or spend it elsewhere: never allowed. */
+/** Bybit permissions that pay money out of the account (real keys only). */
 const BYBIT_REFUSED: Record<string, string> = {
   FiatP2P: 'P2P trading',
   FiatBitPay: 'Bybit Pay',
   BitCard: 'the Bybit Card',
-  FiatConvertBroker: 'fiat conversion',
 }
 
 /**
- * Bybit's own answer about a key (GET /v5/user/query-api). Of the Assets
- * (Wallet) permissions only AccountTransfer is allowed: it moves money between
- * the same user's accounts. Spot, Convert (Exchange) and Earn are fine.
+ * Bybit's own answer about a key (GET /v5/user/query-api). A real-account key
+ * is refused only when it can pay money out: Withdraw, P2P, Pay or the Card.
+ * Transfers between the user's own accounts and sub-accounts, Spot, Convert
+ * and Earn are fine. A Demo key's money is fake: only a key that can't trade
+ * is refused.
  */
-export function bybitPolicy(info: Raw): Refusal | { spot: boolean; transfer: boolean } {
+export function bybitPolicy(info: Raw, mode: Mode = 'live'): Refusal | { spot: boolean; transfer: boolean } {
   const permissions = (info.permissions as Record<string, string[]> | undefined) ?? {}
   const wallet = permissions.Wallet ?? []
-  if (wallet.includes('Withdraw'))
-    return { problem: 'This key can withdraw.', fix: 'Edit the key and untick "Withdrawal" under Assets.' }
-  if (wallet.some((p) => p !== 'AccountTransfer'))
-    return {
-      problem: 'This key can send money to other accounts.',
-      fix: 'Under Assets, keep only "Account Transfer" ticked (or none).',
+  if (mode === 'live') {
+    if (wallet.includes('Withdraw'))
+      return { problem: 'This key can withdraw.', fix: 'Edit the key and untick "Withdrawal" under Assets.' }
+    for (const [group, name] of Object.entries(BYBIT_REFUSED)) {
+      if ((permissions[group] ?? []).length > 0)
+        return { problem: `This key can use ${name}.`, fix: `Edit the key and untick ${name}.` }
     }
-  for (const [group, name] of Object.entries(BYBIT_REFUSED)) {
-    if ((permissions[group] ?? []).length > 0)
-      return { problem: `This key can use ${name}.`, fix: `Edit the key and untick ${name}.` }
   }
   if (String(info.readOnly) === '1')
     return {
@@ -383,7 +376,7 @@ async function checkOkx(exchange: Exchange, mode: Mode): Promise<KeyCheck> {
   const call = (name: string) => (exchange as unknown as Record<string, Call>)[name]!.bind(exchange)
   const config = ((await call('privateGetAccountConfig')()).data as Raw[] | undefined)?.[0] ?? {}
   const accountRef = config.uid ? `UID ${config.uid}` : 'OKX account'
-  const policy = okxPolicy(config)
+  const policy = okxPolicy(config, mode)
   if ('problem' in policy) return refuse(policy.problem, policy.fix, accountRef)
   await exchange.fetchBalance()
   const locked = mode === 'test' ? null : Boolean(config.ip)
@@ -409,15 +402,15 @@ async function checkOkx(exchange: Exchange, mode: Mode): Promise<KeyCheck> {
 }
 
 /**
- * OKX's own answer about a key (GET /api/v5/account/config, `perm`). Trade and
- * Transfer (between the user's own funding and trading accounts) are allowed;
- * withdrawals and loans are not.
+ * OKX's own answer about a key (GET /api/v5/account/config, `perm`). A
+ * real-account key that can withdraw is refused; Trade, Transfer (between the
+ * user's own accounts) and loans are fine. A Demo key is only refused when it
+ * can't trade.
  */
-export function okxPolicy(config: Raw): Refusal | { transfer: boolean } {
+export function okxPolicy(config: Raw, mode: Mode = 'live'): Refusal | { transfer: boolean } {
   const perm = String(config.perm ?? '')
-  if (perm.includes('withdraw'))
+  if (mode === 'live' && perm.includes('withdraw'))
     return { problem: 'This key can withdraw.', fix: 'Make a new key with only Read and Trade ticked.' }
-  if (perm.includes('loan')) return { problem: 'This key can borrow.', fix: 'Edit the key and untick Loan.' }
   if (!perm.includes('trade'))
     return { problem: "This key can't trade.", fix: 'Make a key with Read and Trade ticked.' }
   // Account level 1 is "Spot mode", which can't hold perpetual swaps.

@@ -59,21 +59,21 @@ describe('Home rows', () => {
     const r = positionRow(position({ liquidationDistancePct: 4.8 }))
     assert.deepEqual(
       { text: r.text, needs: r.needs, nearLiq: r.nearLiq },
-      { text: 'ETH short · liq 4.8% away', needs: true, nearLiq: true },
+      { text: 'ETH short 25x · 4.8% from liquidation', needs: true, nearLiq: true },
     )
     assert.ok(r.rank < positionRow(position({ stopPrice: null })).rank)
   })
 
-  it('says "no stop" and the return on margin, and ranks it above the calm ones', () => {
+  it('says its P/L and "no stop", and ranks it above the calm ones', () => {
     const bare = positionRow(position({ stopPrice: null, liquidationDistancePct: 40, returnOnMargin: -0.54 }))
-    assert.equal(bare.text, 'ETH short · no stop · -54% on margin')
+    assert.equal(bare.text, 'ETH short 25x · +$4M · no stop')
     assert.ok(`▶ ${bare.text}`.length <= 40)
     assert.equal(bare.needs, true)
     assert.equal(bare.nearLiq, undefined)
     assert.ok(bare.rank < positionRow(position({ liquidationDistancePct: 40 })).rank)
     assert.equal(
       positionRow(position({ returnOnMargin: 0.025, liquidationDistancePct: 40 })).text,
-      'ETH short · +2.5% on margin',
+      'ETH short 25x · +$4M · stop $2,100',
     )
   })
 

@@ -7,6 +7,7 @@ import {
   type Freshness,
   GLYPH,
   type GlassView,
+  type LensIcon,
   type Mode,
 } from '@soba/core'
 
@@ -269,6 +270,12 @@ export function confirmView(
   const verb = action.verb ?? 'send'
   // "Tap: cancel order · Double-tap: cancel" would read twice: cancelling an order backs out instead.
   const back = verb.startsWith('cancel') ? 'Double-tap: back' : 'Double-tap: cancel'
+  // Four term lines leave no room for the unit line: the hint says the swipe instead ("Swipe: size").
+  const swipeHint =
+    swipes && terms === lines
+      ? `Swipe: ${size?.unit === 'amount' ? 'size' : size?.unit} · Tap: ${verb} · ${back}`
+      : ''
+  const tapHint = swipeHint && fit(swipeHint, 'hint') === swipeHint ? swipeHint : `Tap: ${verb} · ${back}`
   const left = card.expiresAt !== undefined ? Math.max(0, Math.ceil((card.expiresAt - ctx.now) / 1000)) : null
   return {
     headerLeft: targetHeader('Review', card, fit, action),
@@ -287,7 +294,7 @@ export function confirmView(
           ? 'Read changes · Double-tap: cancel'
           : state.yes
             ? `${bar(state.yes.left, YES_BAR_CELLS)} Sends in ${state.yes.seconds}s ${GLYPH.dot} Double-tap: stop`
-            : `Tap: ${verb} · ${back}`,
+            : tapHint,
       'hint',
     ),
     freshness: ctx.connected ? 'live' : 'offline',
@@ -337,14 +344,24 @@ export function sendingView(
 }
 
 /** The Result: it stays until the wearer leaves. Its status word sits right of the header. */
+/** A Result's mark beside its first lines: sent, waiting (or still being checked), not sent. */
+export function resultIcon(status: string | undefined): LensIcon | undefined {
+  if (status === 'Done' || status === 'Partly done') return 'check'
+  if (status === 'Waiting' || status === 'Accepted' || status === 'Unknown') return 'clock'
+  if (status === 'Not sent' || status === 'Rejected') return 'cross'
+  return undefined
+}
+
 export function resultView(card: Card, ctx: ViewContext): GlassView {
   const fit = ctx.fit ?? identityFit
+  const icon = ctx.pictures ? resultIcon(card.status) : undefined
   return {
     headerLeft: headerLeft(card, fit),
     headerRight: card.status ?? '',
     body: fitLines(card.body, fit),
     hint: fit(card.record ? 'Tap: activity · Double-tap: back' : 'Double-tap: back', 'hint'),
     freshness: 'live',
+    ...(icon ? { icon } : {}),
   }
 }
 

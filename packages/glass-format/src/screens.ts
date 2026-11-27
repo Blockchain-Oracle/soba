@@ -1,5 +1,6 @@
 import {
   type Card,
+  type CardEntry,
   type CardLine,
   GLYPH,
   type GlassView,
@@ -7,7 +8,7 @@ import {
   type LensActivity,
   type LensIcon,
 } from '@soba/core'
-import { cardView, type FitFn, formatAge, lensSafe, modeLabel, type ViewContext } from './index'
+import { cardView, compactUsd, type FitFn, formatAge, lensSafe, modeLabel, type ViewContext } from './index'
 import { sparkText } from './pictures'
 
 /**
@@ -54,32 +55,60 @@ export function secondsLeft(expiresAt: number, now: number): number {
 
 // ── Home ────────────────────────────────────────────────────────────────────
 
-/** What Home lists, in order: the paused-alerts row (to resume) first, then the ranked rows, then More. */
-export type HomeEntry = { k: 'resume'; card: Card } | { k: 'row'; card: Card } | { k: 'more' }
+/**
+ * What Home lists, in order (`20-lens.md`, "The shape"): paused alerts (to
+ * resume), Needs you (only when something is urgent), each connected app,
+ * then Watchlist, Activity and More. With one app, Home is that app's home:
+ * its own rows sit here directly.
+ */
+export type HomeEntry =
+  | { k: 'resume'; card: Card }
+  | { k: 'needs'; card: Card }
+  | { k: 'app'; card: Card }
+  | { k: 'entry'; card: Card; entry: CardEntry }
+  | { k: 'watchlist' }
+  | { k: 'activity' }
+  | { k: 'more' }
+
+/** The connected apps' homes, in the deck's order. */
+export const appsOf = (deck: Card[]): Card[] => deck.filter((c) => c.kind === 'app')
 
 export function homeEntries(deck: Card[]): HomeEntry[] {
   const session = deck.find((c) => c.kind === 'session')
-  const rows = deck
-    .filter((c) => c.row)
-    .sort((a, b) => (a.row?.rank ?? 0) - (b.row?.rank ?? 0))
-    .map((card): HomeEntry => ({ k: 'row', card }))
+  const needs = deck.find((c) => c.kind === 'needs')
+  const apps = appsOf(deck)
   const head: HomeEntry[] = session?.actions.length ? [{ k: 'resume', card: session }] : []
-  return [...head, ...rows, { k: 'more' }]
+  if (needs) head.push({ k: 'needs', card: needs })
+  const only = apps.length === 1 ? apps[0] : undefined
+  const middle: HomeEntry[] = only
+    ? (only.entries ?? []).map((entry) => ({ k: 'entry', card: only, entry }))
+    : apps.map((card) => ({ k: 'app', card }))
+  return [...head, ...middle, { k: 'watchlist' }, { k: 'activity' }, { k: 'more' }]
 }
 
-/** The stable id of a Home entry, so a re-rank never moves the pointer to another holding. */
+/** The stable id of a Home entry, so a re-rank never moves the pointer to another row. */
 export function entryId(entry: HomeEntry | undefined): string | undefined {
   if (!entry) return undefined
-  return entry.k === 'more' ? 'more' : entry.k === 'resume' ? 'resume' : entry.card.id
+  switch (entry.k) {
+    case 'resume':
+    case 'needs':
+    case 'watchlist':
+    case 'activity':
+    case 'more':
+      return entry.k
+    case 'app':
+      return entry.card.id
+    case 'entry':
+      return entry.entry.id
+  }
 }
 
 /** Most a body line may hold, counting the pointer and a sparkline (final spec, "Display and wording"). */
 const BODY_CHARS = 40
 
 /**
- * One Home row: "▶ BTC short · +2.5% on margin", with its hour of price beside
- * it when the whole row still fits. The words always win: a row that needs the
- * room loses its sparkline, never "no stop" or "on margin".
+ * One holding's row: "▶ BTC long 6x · −$222 · stop $59,307", with its hour of
+ * price beside it when the whole row still fits. The words always win.
  */
 export function homeRow(card: Card, selected: boolean, ctx: ViewContext): CardLine {
   const text = `${pointer(selected)} ${card.row?.text ?? card.title}`
@@ -98,77 +127,158 @@ function homeRight(session: Card | undefined, page: string, ctx: ViewContext): s
   return page
 }
 
+/** "+$212K" · "−$38": a day's change, short. */
+export function signedCompactUsd(value: number): string {
+  if (Math.abs(value) < 0.5) return '$0'
+  return `${value >= 0 ? '+' : '−'}${compactUsd(value)}`
+}
+
+/** The first header that fits, longest first. */
+const firstFit = (ctx: ViewContext, options: string[]) =>
+  options.find((text) => fits(ctx, text, 'header')) ?? options[options.length - 1] ?? ''
+
+/** A row of a list screen: an entry's words, the pointer, brighter when it needs the wearer. */
+function entryLine(text: string, on: boolean, ctx: ViewContext, tone: 'needs' | 'normal' | 'dim'): CardLine {
+  return {
+    text: fitOf(ctx)(`${pointer(on)} ${text}`, 'body'),
+    tone: on || tone === 'needs' ? 'bright' : tone === 'dim' ? 'dim' : 'normal',
+  }
+}
+
+/** What a Home or list row does on Tap, for the hint. */
+function entryTap(entry: CardEntry | undefined): string | null {
+  if (!entry?.go) return null
+  switch (entry.go.to) {
+    case 'pick':
+      return 'Tap: choose'
+    case 'action':
+      return 'Tap: review'
+    case 'say':
+      return 'Tap: why'
+    default:
+      return 'Tap: open'
+  }
+}
+
 export function homeView(deck: Card[], selected: number, ctx: ViewContext): GlassView {
-  const fit = fitOf(ctx)
   const session = deck.find((c) => c.kind === 'session')
   const entries = homeEntries(deck)
-  const rows = entries.filter((e) => e.k === 'row')
+  const apps = appsOf(deck)
+  const only = apps.length === 1 ? apps[0] : undefined
   const mode = modeLabel(session?.mode, session?.readOnlyDemo)
   const freshness = ctx.connected ? (session ? cardView(session, ctx).freshness : 'live') : 'offline'
-  const { start, label } = pageOf(selected, entries.length)
-  const hintFor = (entry: HomeEntry | undefined) =>
-    tip(
-      ctx,
-      entry?.k === 'more'
-        ? 'Tap: more · Double-tap: exit'
-        : entry?.k === 'resume'
-          ? 'Tap: review · Double-tap: exit'
-          : 'Tap: open · Double-tap: exit',
-    )
-
-  // Nothing to rank (no accounts, or nothing open): the session's own words, then More.
-  if (rows.length === 0) {
-    const words = (session?.body ?? []).slice(0, LENS.pageRows - entries.length)
-    const lines = entries.map(
-      (e, i): CardLine =>
-        e.k === 'more'
-          ? { text: fit(`${pointer(i === selected)} More`, 'body'), tone: i === selected ? 'bright' : 'dim' }
-          : {
-              text: fit(`${pointer(i === selected)} ${e.card.actions[0]?.label ?? ''}`, 'body'),
-              tone: 'bright',
-            },
-    )
-    return {
-      // The same header as a full Home: the network and its P/L, or that it's unavailable.
-      headerLeft: fit(
-        mode ? join(mode, session?.stat ? `P/L ${session.stat}` : 'P/L unavailable') : 'Soba',
-        'header',
-      ),
-      headerRight: homeRight(session, '', ctx),
-      body: [...words.map((l) => ({ ...l, text: fit(l.text, 'body') })), ...lines],
-      hint: hintFor(entries[selected]),
-      freshness,
+  const today =
+    typeof session?.todayUsd === 'number' ? `today ${signedCompactUsd(session.todayUsd)}` : undefined
+  // "Real · $4.73M · today +$212K", or with one app "Hyperliquid · Real · $9,963 · today +$12".
+  const who = only ? [only.title, mode] : [mode || 'Soba']
+  const worth = only?.stat ?? session?.stat
+  const header = firstFit(ctx, [join(...who, worth, today), join(...who, worth), join(...who)])
+  const chosen = entries[selected]
+  const exit = 'Double-tap: exit'
+  const hint =
+    chosen?.k === 'entry'
+      ? entryTap(chosen.entry)
+        ? `${entryTap(chosen.entry)} · ${exit}`
+        : exit
+      : chosen?.k === 'resume'
+        ? `Tap: review · ${exit}`
+        : `Tap: open · ${exit}`
+  const line = (e: HomeEntry, on: boolean): CardLine => {
+    switch (e.k) {
+      case 'resume':
+        return entryLine(e.card.actions[0]?.label ?? 'Alerts paused · resume', on, ctx, 'needs')
+      case 'needs':
+        return entryLine(e.card.row?.text ?? 'Needs you', on, ctx, 'needs')
+      case 'app':
+        return entryLine(
+          e.card.row?.text ?? e.card.title,
+          on,
+          ctx,
+          e.card.off ? 'dim' : e.card.row?.needs ? 'needs' : 'normal',
+        )
+      case 'entry':
+        return entryLine(e.entry.text, on, ctx, e.entry.needs ? 'needs' : 'normal')
+      case 'watchlist':
+        return entryLine('Watchlist', on, ctx, 'normal')
+      case 'activity':
+        return entryLine('Activity', on, ctx, 'normal')
+      case 'more':
+        return entryLine('More', on, ctx, 'dim')
     }
   }
-
-  const pnl = session?.stat ? `P/L ${session.stat}` : 'P/L unavailable'
-  const near = rows.filter((e) => e.card.row?.nearLiq).length
-  const summary = join(mode, pnl)
-  const risk = `${near} near liq`
-  const header =
-    near > 0
-      ? ([join(summary, risk), `${summary}, ${risk}`, join(mode, risk)].find((text) =>
-          fits(ctx, text, 'header'),
-        ) ?? mode)
-      : summary
-  const body = entries.slice(start, start + LENS.pageRows).map((e, i): CardLine => {
-    const on = start + i === selected
-    if (e.k === 'more') return { text: fit(`${pointer(on)} More`, 'body'), tone: on ? 'bright' : 'dim' }
-    if (e.k === 'resume')
-      return {
-        text: fit(`${pointer(on)} ${e.card.actions[0]?.label ?? 'Alerts paused · resume'}`, 'body'),
-        tone: 'bright',
-      }
-    return homeRow(e.card, on, ctx)
-  })
+  // No app yet: the session's own words (connect one on the website) above the rows.
+  const words =
+    apps.length === 0 ? (session?.body ?? []).slice(0, Math.max(0, LENS.pageRows - entries.length)) : []
+  const { start, label } = pageOf(selected, entries.length)
   return {
-    // The danger count only when it fits beside P/L and the network.
-    headerLeft: fit(header, 'header'),
-    headerRight: homeRight(session, label, ctx),
-    body,
-    hint: hintFor(entries[selected]),
+    headerLeft: fitOf(ctx)(header, 'header'),
+    headerRight: homeRight(session, apps.length === 0 ? '' : label, ctx),
+    body: [
+      ...words.map((l) => ({ ...l, text: fitOf(ctx)(l.text, 'body') })),
+      ...entries
+        .slice(start, start + LENS.pageRows - words.length)
+        .map((e, i) => line(e, start + i === selected)),
+    ],
+    hint: tip(ctx, hint),
     freshness,
   }
+}
+
+// ── Lists: an app's home, Needs you, New trade's coins, which app ──────────
+
+export interface ListRow {
+  text: string
+  needs?: boolean
+  dim?: boolean
+  /** What Tap does on this row, for the hint ("Tap: choose"); none: it only informs. */
+  tap?: string | null
+}
+
+/**
+ * Any short list on the lens: a header (the first of `header` that fits),
+ * rows with the pointer, a page count, and what Tap does on the row in front.
+ */
+export function listView(
+  input: { header: string[]; rows: ListRow[]; selected: number; back: 'back' | 'exit'; card?: Card },
+  ctx: ViewContext,
+): GlassView {
+  const { start, label } = pageOf(input.selected, input.rows.length)
+  const chosen = input.rows[input.selected]
+  const out = input.back === 'exit' ? 'Double-tap: exit' : 'Double-tap: back'
+  const base = input.card ? cardView(input.card, ctx) : null
+  return {
+    headerLeft: fitOf(ctx)(firstFit(ctx, input.header), 'header'),
+    headerRight: !ctx.connected ? 'OFFLINE' : base && base.freshness !== 'live' ? base.headerRight : label,
+    body: input.rows.length
+      ? input.rows
+          .slice(start, start + LENS.pageRows)
+          .map((r, i) =>
+            entryLine(
+              r.text,
+              start + i === input.selected,
+              ctx,
+              r.needs ? 'needs' : r.dim ? 'dim' : 'normal',
+            ),
+          )
+      : [{ text: 'Nothing here now', tone: 'dim' }],
+    hint: tip(ctx, chosen?.tap ? `${chosen.tap} · ${out}` : out),
+    freshness: ctx.connected ? (base?.freshness ?? 'live') : 'offline',
+  }
+}
+
+/** An app's home: "Hyperliquid · Real · $9,963", then its rows. */
+export function appView(card: Card, selected: number, ctx: ViewContext): GlassView {
+  const mode = modeLabel(card.mode, card.readOnlyDemo)
+  return listView(
+    {
+      header: [join(card.title, mode, card.stat), join(card.title, mode), card.title],
+      rows: (card.entries ?? []).map((e) => ({ text: e.text, needs: e.needs, tap: entryTap(e) })),
+      selected,
+      back: 'back',
+      card,
+    },
+    ctx,
+  )
 }
 
 // ── Detail and group cards ──────────────────────────────────────────────────
@@ -344,15 +454,17 @@ export function activityView(
   mode: string,
   ctx: ViewContext,
   loading = false,
+  /** One app's History ("History · Hyperliquid"), or every app's Activity. */
+  app?: string,
 ): GlassView {
   const fit = fitOf(ctx)
-  const header = fit(join('Activity', mode), 'header')
+  const header = fit(app ? join('History', app) : join('Activity', mode), 'header')
   if (entries.length === 0) {
     return {
       headerLeft: header,
       headerRight: '',
       body: [
-        { text: 'No activity yet', tone: 'normal' },
+        { text: app ? `Nothing on ${app} yet` : 'No activity yet', tone: 'normal' },
         { text: 'Trades and skipped requests appear here', tone: 'dim' },
         { text: 'Older records are on the website', tone: 'dim' },
       ],
@@ -470,20 +582,20 @@ export const HELP_PAGES: string[][] = [
   [
     'Swipe up/down: move',
     'Tap: open or review',
-    'Double-tap: back; Home: exit',
+    'Double-tap: back; on Home: exit',
     'Hold: speak; release: finish',
   ],
   [
-    'Home strips: last 1h price',
-    'Bet chart: last 24h price',
-    'Trade review: Tap sends the order',
-    'Proposal frame: Back skips trade',
+    'Home: your apps, Needs you on top',
+    'An app: New trade, holdings, History',
+    'Review: swipe for size, Tap sends',
+    'Proposal: Back skips it',
   ],
   [
-    'Liq means liquidation distance',
-    'Activity keeps every event',
-    'OS opens the glasses menu',
-    'Use the phone for account setup',
+    'Tap, then hold: the menu',
+    'Menu: New trade, Pause, Practice',
+    'Every event stays in Activity',
+    'Connect apps on the website',
   ],
 ]
 

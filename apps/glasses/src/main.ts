@@ -80,7 +80,7 @@ console.log(
 
 const renderer = new Renderer(
   bridge,
-  () => access,
+  () => ({ access, state: navigator.menuState() }),
   (shown, asked) => {
     reportView(shown)
     // A frame's one-second guard starts once that exact screen is wholly on the lens.
@@ -170,11 +170,12 @@ const input = new InputFilter({
       return
     }
     if (itemId === MENU.home) navigator.goHome()
+    else if (itemId === MENU.newTrade) navigator.newTrade()
     else if (itemId === MENU.activity) navigator.showActivity()
     else if (itemId === MENU.voice) startTalking('tap')
     else if (itemId === MENU.help) navigator.showHelp()
-    // Refresh and the money items (Add missing stops, Add entry stops, Close all
-    // perps) are the server's: it answers with a read-back to review first.
+    else if (itemId === MENU.pause) socket?.send({ t: 'mute', on: !navigator.menuState().paused })
+    // Real ⇄ Practice is the server's: the lens and the website switch together.
     else socket?.send({ t: 'menu', itemId })
   },
   lifecycle: (event) => {

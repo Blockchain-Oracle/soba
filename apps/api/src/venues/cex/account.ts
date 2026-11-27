@@ -2,6 +2,8 @@ import type { Exchange, Order } from 'ccxt'
 import type { CexVenue } from './exchange'
 import { fromCcxt, type NativePosition, type StopInfo } from './normalize'
 
+const truthy = (value: unknown) => value === true || value === 'true'
+
 const num = (value: unknown): number | null => {
   const n = typeof value === 'string' ? Number(value) : value
   return typeof n === 'number' && Number.isFinite(n) ? n : null
@@ -46,24 +48,68 @@ export async function fetchStops(
       orders.push(...(await exchange.fetchOpenOrders(symbol, undefined, undefined, { trigger: true })))
     }
     const held = positions.filter((p) => p.ccxtSymbol === symbol)
+    const seen = new Set<string>()
     for (const order of orders) {
-      const trigger = num(order.stopLossPrice) ?? num(order.triggerPrice) ?? num(order.stopPrice)
-      if (!trigger || !order.id) continue
+      const orderId = order.id
+      // Read once, even when two of OKX's order lists both return it.
+      if (!orderId || seen.has(orderId)) continue
+      seen.add(orderId)
       const info = order.info as Record<string, unknown>
+      // Bybit's stop and target on the position come from the position below, not again as orders.
+      if (venue === 'bybit' && /^(TakeProfit|StopLoss)$/.test(String(info.stopOrderType ?? ''))) continue
       const declared = String(info.positionSide ?? info.posSide ?? '').toLowerCase()
-      const protects: 'long' | 'short' =
-        declared === 'long' || declared === 'short' ? declared : order.side === 'sell' ? 'long' : 'short'
+      const hedged = declared === 'long' || declared === 'short'
+      const protects: 'long' | 'short' = hedged ? declared : order.side === 'sell' ? 'long' : 'short'
       const position = held.find((p) => p.side === protects)
       if (!position) continue
-      const isStop = protects === 'long' ? trigger < position.markPrice : trigger > position.markPrice
-      if (isStop) stops.push({ ccxtSymbol: symbol, protects, triggerPrice: trigger, orderId: order.id })
+      const stopPrice = num(order.stopLossPrice) || null
+      const targetPrice = num(order.takeProfitPrice) || null
+      // Only an order that closes this position is its stop or target: a trigger that opens or adds isn't.
+      const closes =
+        order.reduceOnly === true ||
+        truthy(info.reduceOnly) ||
+        truthy(info.closePosition) ||
+        hedged ||
+        stopPrice !== null ||
+        targetPrice !== null
+      if (order.side !== (protects === 'long' ? 'sell' : 'buy') || !closes) continue
+      const leg = (kind: StopInfo['kind'], triggerPrice: number) =>
+        stops.push({ ccxtSymbol: symbol, kind, protects, triggerPrice, orderId })
+      // One order can hold both (OKX's OCO): each leg is recorded, sharing the order.
+      if (stopPrice !== null || targetPrice !== null) {
+        if (stopPrice !== null) leg('stop', stopPrice)
+        if (targetPrice !== null) leg('target', targetPrice)
+        continue
+      }
+      const trigger = num(order.triggerPrice) || num(order.stopPrice)
+      if (!trigger) continue
+      // On the losing side of the price it's a stop; on the winning side, a target.
+      leg(
+        (protects === 'long' ? trigger < position.markPrice : trigger > position.markPrice)
+          ? 'stop'
+          : 'target',
+        trigger,
+      )
     }
   }
-  // Bybit keeps a position's stop on the position itself.
+  // Bybit keeps a position's stop and target on the position itself.
   for (const p of positions) {
-    if (p.positionStop) {
-      stops.push({ ccxtSymbol: p.ccxtSymbol, protects: p.side, triggerPrice: p.positionStop, orderId: null })
-    }
+    if (p.positionStop)
+      stops.push({
+        ccxtSymbol: p.ccxtSymbol,
+        kind: 'stop',
+        protects: p.side,
+        triggerPrice: p.positionStop,
+        orderId: null,
+      })
+    if (p.positionTarget)
+      stops.push({
+        ccxtSymbol: p.ccxtSymbol,
+        kind: 'target',
+        protects: p.side,
+        triggerPrice: p.positionTarget,
+        orderId: null,
+      })
   }
   return stops
 }

@@ -92,6 +92,10 @@ const knownCardKind = z.enum([
   'notice',
   /** A coin's last 24 hours of trading, from Nansen. */
   'market',
+  /** One connected app's home on the lens: its total, its reason or New trade, its holdings (R6-6). */
+  'app',
+  /** What needs the wearer now, across apps, each row opening its fix. */
+  'needs',
 ])
 export const CardKindSchema = knownCardKind.or(z.string().transform(() => 'notice' as const))
 export type CardKind = z.infer<typeof CardKindSchema>
@@ -139,8 +143,38 @@ export type CardChart = z.infer<typeof CardChartSchema>
  * What an alert is about, as a 48×48 icon at the right of its first two lines
  * (g2-kit's drawn icons): close to liquidation, a move up or down, a price you set.
  */
-export const LensIconSchema = z.enum(['warning', 'up', 'down', 'bell'])
+export const LensIconSchema = z.enum(['warning', 'up', 'down', 'bell', 'check', 'clock', 'cross'])
 export type LensIcon = z.infer<typeof LensIconSchema>
+
+/**
+ * Where a row of a list screen goes (an app's home, Needs you): a holding's
+ * Detail, straight to a review, a short list of coins to trade, this app's
+ * history, or a few lines that say what to do (a fix that lives on the website).
+ * Rows name cards by id, so the lens always opens what is there now.
+ */
+export const EntryGoSchema = z.discriminatedUnion('to', [
+  z.object({ to: z.literal('card'), id: z.string().max(160) }),
+  z.object({ to: z.literal('action'), card: z.string().max(160), action: z.string().max(160) }),
+  z.object({ to: z.literal('pick'), title: z.string().max(32), ids: z.array(z.string().max(160)).max(8) }),
+  z.object({ to: z.literal('history'), app: z.string().max(64) }),
+  z.object({
+    to: z.literal('say'),
+    title: z.string().max(32),
+    lines: z.array(z.string().max(60)).min(1).max(4),
+  }),
+])
+export type EntryGo = z.infer<typeof EntryGoSchema>
+
+/** One row of a list screen: its words and where Tap goes (none: it only informs). */
+export const CardEntrySchema = z.object({
+  /** Stable, so the pointer stays on the same row when the list changes. */
+  id: z.string().max(160),
+  text: z.string().max(60),
+  /** Brighter: it needs the wearer (no stop near liquidation, a won bet, a reason it can't trade). */
+  needs: z.boolean().optional(),
+  go: EntryGoSchema.optional(),
+})
+export type CardEntry = z.infer<typeof CardEntrySchema>
 
 const knownCard = z.object({
   id: z.string(),
@@ -159,12 +193,20 @@ const knownCard = z.object({
   actions: z.array(CardActionSchema).max(8).default([]),
   /** This card as a row of the Home table (positions, bets). */
   row: CardRowSchema.optional(),
-  /** A short figure for Home's header (the session card: total open PnL, "+$5.9M"). */
+  /** A short figure for a header: the session's total worth ("$4.73M"), an app's own value. */
   stat: z.string().max(16).optional(),
   /** Its chart, for Detail (positions and bets). */
   chart: CardChartSchema.optional(),
   /** An alert's icon. */
   icon: LensIconSchema.optional(),
+  /** A list screen's rows (an app's home, Needs you), in order. */
+  entries: z.array(CardEntrySchema).max(24).optional(),
+  /** Why this app can't trade now, in a few words ("Read-only"): its Home row says it. */
+  off: z.string().max(40).optional(),
+  /** The app (connection id) a holding, coin or order list belongs to: it lives in that app's home. */
+  app: z.string().max(64).optional(),
+  /** The session card: today's change since midnight, in dollars (Home's header). */
+  todayUsd: z.number().optional(),
   /** Sent when the wearer skips this card (a shortcut's proposal: History records it as skipped). */
   skip: z.string().max(120).optional(),
   /** What the card holds, for Actions' header: "BTC short", "Bet". Default: the title. */
@@ -210,3 +252,46 @@ export const CardSchema = z.preprocess((input) => {
   }
 }, knownCard)
 export type Card = z.infer<typeof CardSchema>
+
+/**
+ * A card trimmed to the lens's limits. The plugin drops a whole message when
+ * one card breaks a limit (`socket.ts`), so one long watchlist or a long bet
+ * name must never freeze Home: lists keep their first items, texts end in "…".
+ * Returns the same object when it already fits.
+ */
+export function fitCard(card: Card): Card {
+  let value: unknown = card
+  for (let pass = 0; pass < 8; pass++) {
+    const parsed = CardSchema.safeParse(value)
+    if (parsed.success) return value as Card
+    if (value === card) value = structuredClone(card)
+    let trimmed = false
+    for (const issue of parsed.error.issues) {
+      if (issue.code === 'too_big' && typeof issue.maximum === 'number')
+        trimmed = trimAt(value, issue.path, issue.maximum) || trimmed
+    }
+    if (!trimmed) return card
+  }
+  return value as Card
+}
+
+function trimAt(root: unknown, path: PropertyKey[], max: number): boolean {
+  if (path.length === 0) return false
+  let parent = root as Record<PropertyKey, unknown>
+  for (const key of path.slice(0, -1)) {
+    const next = parent?.[key]
+    if (typeof next !== 'object' || next === null) return false
+    parent = next as Record<PropertyKey, unknown>
+  }
+  const key = path[path.length - 1] as PropertyKey
+  const leaf = parent[key]
+  if (typeof leaf === 'string' && leaf.length > max) {
+    parent[key] = max > 1 ? `${leaf.slice(0, max - 1).trimEnd()}…` : leaf.slice(0, max)
+    return true
+  }
+  if (Array.isArray(leaf) && leaf.length > max) {
+    parent[key] = leaf.slice(0, max)
+    return true
+  }
+  return false
+}

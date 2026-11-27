@@ -1,12 +1,13 @@
-import type {
-  AlertNotice,
-  Card,
-  GlassView,
-  MirrorMessage,
-  Mode,
-  Portfolio,
-  SessionSummary,
-  Ticker,
+import {
+  type AlertNotice,
+  type Card,
+  fitCard,
+  type GlassView,
+  type MirrorMessage,
+  type Mode,
+  type Portfolio,
+  type SessionSummary,
+  type Ticker,
 } from '@soba/core'
 import type { WSContext } from 'hono/ws'
 
@@ -106,6 +107,8 @@ export const hub = {
   /** The public demo's deck, as its glasses would show it (the landing lens draws it). */
   publishDeck(userId: string, cards: Card[]): void {
     const ch = channel(userId)
+    // Trimmed to the lens's limits, as the glasses get them (the web lens parses the same schema).
+    cards = cards.map(fitCard)
     ch.lastDeck = cards
     broadcast(ch, { t: 'deck', cards, at: Date.now() })
   },

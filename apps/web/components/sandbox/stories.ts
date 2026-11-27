@@ -78,12 +78,12 @@ export const STORIES: Story[] = [
     coin: 'ETH',
     steps: [
       {
-        text: 'Open the menu, pick Add entry stops, tap to send',
-        cue: 'menu',
+        text: 'Open ETH, pick Set stop, tap to send',
+        cue: 'tap',
         done: (s) => s.activity.some((r) => r.kind === 'stop' && on(r, 'ETH') && done(r)),
       },
       {
-        text: 'Double-tap back, then drag ETH up 5%: the stop closes it at entry',
+        text: 'Double-tap back, then drag ETH up 5%: the stop closes it',
         cue: 'chart',
         done: (s) =>
           s.activity.some(

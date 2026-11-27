@@ -47,6 +47,8 @@ export interface VirtualGlasses {
   lastInput: { what: string; at: number } | null
   /** An alert could take over the lens now (false on a review, a Result, voice or a frame). */
   passive: boolean
+  /** What the menu's switches say now (Pause or Resume). */
+  menuState: () => { paused: boolean; mode?: 'live' | 'test' }
 }
 
 function readSeen(): number {
@@ -223,10 +225,12 @@ export function useVirtualGlasses(enabled: boolean): VirtualGlasses {
     (itemId: number) => {
       setLastInput({ what: `menu:${itemId}`, at: Date.now() })
       if (itemId === MENU.home) navigator.goHome()
+      else if (itemId === MENU.newTrade) navigator.newTrade()
       else if (itemId === MENU.activity) navigator.showActivity()
       else if (itemId === MENU.voice) startTalking()
       else if (itemId === MENU.help) navigator.showHelp()
-      // The money items (entry stops, missing stops, close all) and Refresh are the server's: a read-back first.
+      else if (itemId === MENU.pause) socket.current?.send({ t: 'mute', on: !navigator.menuState().paused })
+      // Real ⇄ Practice is the server's: the lens and the website switch together.
       else socket.current?.send({ t: 'menu', itemId })
     },
     [navigator, startTalking],
@@ -266,6 +270,7 @@ export function useVirtualGlasses(enabled: boolean): VirtualGlasses {
     cancelVoice,
     lastInput,
     passive: navigator.passive,
+    menuState: () => navigator.menuState(),
   }
 }
 

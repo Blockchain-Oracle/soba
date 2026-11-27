@@ -46,9 +46,11 @@ export function useDayGlances(): (GlassView | null)[] {
           { phase: 'listening', text: bet ? 'buy ten more on that bet' : 'how is my P/L', how: 'hold' },
           ctx,
         ),
-      // Home with the bet's row selected: bets sit in the same table as the perps.
+      // Home with the bet's app selected (or the bet itself when Polymarket is the only app).
       bet: () => {
-        const at = homeEntries(cards).findIndex((e) => e.k === 'row' && e.card.id === bet?.id)
+        const at = homeEntries(cards).findIndex(
+          (e) => (e.k === 'entry' && e.entry.id === bet?.id) || (e.k === 'app' && e.card.app === bet?.app),
+        )
         return cards.length ? homeView(cards, Math.max(0, at), ctx) : null
       },
       away: () => (cards.length ? homeView(cards, 0, ctx) : null),

@@ -640,7 +640,7 @@ function DoFields({ action, setDo }: { action: ShortcutDo; setDo: (patch: Partia
           options={[
             { value: 'protect', label: 'Add missing stops' },
             { value: 'lock', label: 'Add entry stops' },
-            { value: 'close', label: 'Close all perps' },
+            { value: 'close', label: 'Close all positions' },
           ]}
           onChange={(v) => setDo({ which: v as 'protect' | 'lock' | 'close' })}
         />

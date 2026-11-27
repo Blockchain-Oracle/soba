@@ -81,6 +81,34 @@ const fill = (n: number, at: number): Card => ({
   fill: { coin: 'ETH', side: 'buy', size: n / 1000, valueUsd: n * 1.6881 },
 })
 
+/**
+ * A deck as the server sends it since R6-6: the session, one app whose home
+ * lists these holdings riskiest first, and the holdings themselves. With one
+ * app, Home is that app's home: its rows are Home's.
+ */
+function deckOf(...holdings: Card[]): Card[] {
+  const owned = holdings.map((c) => ({ ...c, app: 'c1' }))
+  const app: Card = {
+    id: 'app:c1',
+    kind: 'app',
+    title: 'Hyperliquid',
+    app: 'c1',
+    mode: 'test',
+    stat: '$9,963',
+    body: [{ text: '$9,963 total', tone: 'bright' }],
+    entries: [...owned]
+      .sort((a, b) => (a.row?.rank ?? 0) - (b.row?.rank ?? 0))
+      .map((c) => ({
+        id: c.id,
+        text: c.row?.text ?? c.title,
+        needs: c.row?.needs,
+        go: { to: 'card' as const, id: c.id },
+      })),
+    actions: [],
+  }
+  return [session, app, ...owned]
+}
+
 function nav() {
   const sent: { action: string; terms?: string }[] = []
   const skipped: string[] = []
@@ -98,7 +126,7 @@ function nav() {
     skip: (id) => skipped.push(id),
   })
   drawn = () => n.drawn()
-  n.setDeck([session, row('btc', 'BTC short', 30), row('eth', 'ETH short', 8, true)])
+  n.setDeck(deckOf(row('btc', 'BTC short', 30), row('eth', 'ETH short', 8, true)))
   return { n, sent, skipped, seen }
 }
 
@@ -106,27 +134,26 @@ beforeEach(() => mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1_000_0
 afterEach(() => mock.timers.reset())
 
 describe('Home', () => {
-  it('says the network, P/L and real danger; rows riskiest first; More last; lists stop at their ends', () => {
+  it('one app: its name, network and worth; its holdings riskiest first; then Watchlist, Activity, More', () => {
     const { n } = nav()
     const v = n.view(ctx())!
-    assert.equal(v.headerLeft, 'Practice · P/L +$500, 1 near liq')
+    assert.equal(v.headerLeft, 'Hyperliquid · Practice · $9,963')
     assert.deepEqual(
       v.body.map((l) => l.text),
-      ['▶ ETH short · +2.5% on margin', '   BTC short · +2.5% on margin', '   More'],
+      ['▶ ETH short · +2.5% on margin', '   BTC short · +2.5% on margin', '   Watchlist', '   Activity'],
     )
     assert.equal(v.hint, 'Tap: open · Double-tap: exit')
     n.gesture('up') // already first: stays
     assert.match(n.view(ctx())!.body[0]!.text, /^▶ ETH/)
-    n.gesture('down')
-    n.gesture('down')
-    n.gesture('down') // already last: stays on More
-    assert.equal(n.view(ctx())!.hint, 'Tap: more · Double-tap: exit')
+    for (let i = 0; i < 5; i++) n.gesture('down') // already last: stays on More
+    assert.equal(n.view(ctx())!.body[0]!.text, '▶ More')
+    assert.equal(n.view(ctx())!.hint, 'Tap: open · Double-tap: exit')
   })
 
   it('keeps the pointer on the same holding when the ranking changes', () => {
     const { n } = nav()
     n.gesture('down') // BTC
-    n.setDeck([session, row('btc', 'BTC short', 1, true), row('eth', 'ETH short', 8, true)])
+    n.setDeck(deckOf(row('btc', 'BTC short', 1, true), row('eth', 'ETH short', 8, true)))
     assert.match(n.view(ctx())!.body[0]!.text, /^▶ BTC/)
   })
 })
@@ -241,7 +268,7 @@ describe('Frames', () => {
     n.showInterrupt(fill(1, t0))
     n.showInterrupt(fill(2, t0))
     n.showInterrupt(fill(3, t0))
-    assert.match(n.view(ctx())!.headerLeft, /^Practice/) // not yet: the wearer was just here
+    assert.match(n.view(ctx())!.headerLeft, /^Hyperliquid · Practice/) // not yet: the wearer was just here
     mock.timers.tick(LENS.fillIdleMs + 100)
     const v = n.view(ctx())!
     assert.equal(v.headerLeft, 'Orders filled · Practice')
@@ -251,7 +278,7 @@ describe('Frames', () => {
     n.gesture('tap') // Done
     n.showInterrupt(fill(4, Date.now()))
     mock.timers.tick(LENS.fillIdleMs + 100)
-    assert.match(n.view(ctx())!.headerLeft, /^Practice/) // cooling down
+    assert.match(n.view(ctx())!.headerLeft, /^Hyperliquid · Practice/) // cooling down
     mock.timers.tick(LENS.fillCooldownMs)
     assert.equal(n.view(ctx())!.headerLeft, 'Order filled · Practice')
   })
@@ -416,7 +443,7 @@ describe('Protection (what interrupts when)', () => {
     const { n } = nav()
     n.overlay(true)
     n.showInterrupt(proposal('sc-1', Date.now() + 30_000))
-    assert.match(n.view(ctx())!.headerLeft, /^Practice · P\/L/)
+    assert.match(n.view(ctx())!.headerLeft, /^Hyperliquid · Practice/)
     n.overlay(false)
     assert.equal(n.view(ctx())!.headerLeft, 'Trim ETH · Practice')
   })
@@ -449,7 +476,7 @@ describe('Protection (what interrupts when)', () => {
     n.gesture('tap') // Done
     n.showInterrupt(fill(1, Date.now())) // the same fill again (a reconnect)
     mock.timers.tick(LENS.fillCooldownMs + LENS.fillIdleMs + 100)
-    assert.match(n.view(ctx())!.headerLeft, /^Practice · P\/L/)
+    assert.match(n.view(ctx())!.headerLeft, /^Hyperliquid · Practice/)
   })
 })
 
@@ -459,7 +486,7 @@ describe('Reviews that must not send', () => {
     let drawn = () => {}
     const n = new Navigator({ act: () => false, exit: () => {}, changed: () => drawn() })
     drawn = () => n.drawn()
-    n.setDeck([session, row('eth', 'ETH short', 8, true)])
+    n.setDeck(deckOf(row('eth', 'ETH short', 8, true)))
     n.gesture('tap')
     n.gesture('tap')
     n.gesture('tap')
@@ -481,7 +508,7 @@ describe('Reviews that must not send', () => {
       ...long.actions[0]!,
       confirm: [{ text: 'Close 25% of a position whose name is far too long for the lens', tone: 'bright' }],
     }
-    n.setDeck([session, long])
+    n.setDeck(deckOf(long))
     n.gesture('tap')
     n.gesture('tap')
     n.gesture('tap')
@@ -522,7 +549,7 @@ describe('Reviews that must not send', () => {
 describe('Stable selection', () => {
   it('keeps the first holding selected when the very first re-rank moves it', () => {
     const { n } = nav() // ETH first, selected
-    n.setDeck([session, row('btc', 'BTC short', 1, true), row('eth', 'ETH short', 8, true)])
+    n.setDeck(deckOf(row('btc', 'BTC short', 1, true), row('eth', 'ETH short', 8, true)))
     assert.match(n.view(ctx())!.body[1]!.text, /^▶ ETH/)
   })
 })
@@ -536,7 +563,7 @@ describe('Drawn means wholly on the lens', () => {
       changed: () => {},
       skip: (id) => skipped.push(id),
     })
-    n.setDeck([session, row('btc', 'BTC short', 30)])
+    n.setDeck(deckOf(row('btc', 'BTC short', 30)))
     n.showInterrupt(proposal('sc-9', Date.now() + 30_000))
     const first = n.view(ctx())!
     n.drawn({ ...first }) // a draw cut short, or of another view: not this screen
@@ -561,7 +588,7 @@ describe('Answers that come late', () => {
       exit: () => {},
       changed: () => {},
     })
-    n.setDeck([session, row('btc', 'BTC short', 30), row('eth', 'ETH short', 8, true)])
+    n.setDeck(deckOf(row('btc', 'BTC short', 30), row('eth', 'ETH short', 8, true)))
     for (let i = 0; i < 4; i++) n.gesture('tap') // Detail, Actions, review, send
     mock.timers.tick(GLASSES_TIMING.sendTimeoutMs + 100)
     assert.ok(n.view(ctx())!.body.some((l) => l.text === 'Status unknown'))
@@ -592,7 +619,7 @@ describe('Answers that come late', () => {
     mock.timers.tick(LENS.alertGuardMs)
     n.gesture('tap') // Done
     mock.timers.tick(LENS.fillCooldownMs + LENS.fillIdleMs + 100)
-    assert.match(n.view(ctx())!.headerLeft, /^Practice · P\/L/)
+    assert.match(n.view(ctx())!.headerLeft, /^Hyperliquid · Practice/)
   })
 })
 

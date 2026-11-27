@@ -113,6 +113,8 @@ export const LensActivitySchema = z.object({
   lines: z.array(z.string().max(60)).max(3),
   /** The holding it's about, when it's still open: the record offers View position. */
   cardId: z.string().optional(),
+  /** The app (connection id) it happened on: an app's History lists only its own. */
+  app: z.string().max(64).optional(),
   /** A proposal still waiting for its yes: its card on the lens and its deadline. */
   proposal: z.object({ cardId: z.string(), expiresAt: z.number() }).optional(),
   /** How many fills a batch stands for (more than `fills` lists when it's long). */

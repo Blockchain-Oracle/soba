@@ -12,7 +12,7 @@ import {
   RISK,
   VENUES,
 } from '@soba/core'
-import { lensSafe } from '@soba/glass-format'
+import { compactUsd, lensSafe } from '@soba/glass-format'
 import {
   closeSize,
   positionTerms,
@@ -24,7 +24,7 @@ import {
 } from '../trade/terms'
 import type { AccountSnapshot, Position, VenueAction } from '../venues/types'
 import { formatUsd, formatUsdPrice, signedUsd } from './numbers'
-import { liqAway, positionRow, signedCompact } from './rows'
+import { liqFrom, positionRow } from './rows'
 
 /** Characters on a lens body line, counted as the lens spells them. */
 const LINE = 40
@@ -133,7 +133,7 @@ function targetOf(p: Position): { instrument: string; side: Position['side'] } {
 }
 
 /** Venues whose take-profits Sōba reads back (so it never sets a second one blind). */
-const TARGET_VENUES: ReadonlySet<Position['venue']> = new Set(['hyperliquid'])
+const TARGET_VENUES: ReadonlySet<Position['venue']> = new Set(['hyperliquid', 'binance', 'bybit', 'okx'])
 
 /**
  * Up to `count` preset values around the user's own, low to high, and where
@@ -373,8 +373,11 @@ function positionActions(p: Position, presets: Presets, account?: string): CardA
           )
         : make({ ...targetOf(p), kind: 'clearTarget' }),
     )
-  if (p.marginMode === 'isolated')
+  // Margin moves only on isolated positions: add, and take some back.
+  if (p.marginMode === 'isolated') {
     actions.push(make({ ...targetOf(p), kind: 'margin', deltaUsd: presets.marginStepUsd }))
+    actions.push(make({ ...targetOf(p), kind: 'margin', deltaUsd: -presets.marginStepUsd }))
+  }
   return actions.slice(0, 8)
 }
 
@@ -393,12 +396,24 @@ export function positionCard(
 ): Card {
   const where = venueAccount(p, account)
   const liq = p.liquidationDistancePct
-  const stop = p.stopPrice === null ? 'no stop' : `stop ${usd(p.stopPrice)}`
+  // "Stop $59,307 (2% away) · 13% from liquidation", as much as the lens's 40 characters hold.
+  const stopAway = p.stopPrice === null ? null : (Math.abs(p.markPrice - p.stopPrice) / p.markPrice) * 100
+  const stop = p.stopPrice === null ? 'No stop' : `Stop ${usd(p.stopPrice)}`
+  const liqWords = liq === null ? 'liquidation unknown' : `${liqFrom(liq)} from liquidation`
+  const riskLine =
+    [
+      stopAway === null ? null : `${stop} (${liqFrom(stopAway)} away) ${GLYPH.dot} ${liqWords}`,
+      `${stop} ${GLYPH.dot} ${liqWords}`,
+      liq === null ? null : `${stop} ${GLYPH.dot} liq ${liqFrom(liq)} away`,
+    ].find((t): t is string => t !== null && t.length <= 40) ?? `${stop} ${GLYPH.dot} ${liqWords}`
   const urgent = liq !== null && liq < RISK.urgentLiqDistancePct && !protectedBeforeLiquidation(p)
   return {
     id: positionCardId(p),
     kind: 'position',
-    title: [`${p.symbol} ${p.side} ${Math.round(p.leverage)}x`, tag].filter(Boolean).join(` ${GLYPH.dot} `),
+    // "BTC long 6x · Hyperliquid": the app is named even when the chart takes the body.
+    title: [`${p.symbol} ${p.side} ${Math.round(p.leverage)}x`, VENUES[p.venue].name, tag]
+      .filter(Boolean)
+      .join(` ${GLYPH.dot} `),
     // Actions' header names the account too when there are two on this venue.
     subject: [`${p.symbol} ${p.side}`, tag].filter(Boolean).join(` ${GLYPH.dot} `),
     target: p.symbol,
@@ -411,10 +426,7 @@ export function positionCard(
         tone: 'bright',
       },
       {
-        text:
-          liq === null
-            ? `Liq distance unavailable ${GLYPH.dot} ${stop}`
-            : `Liq ${liqAway(liq)} ${GLYPH.dot} ${stop}`,
+        text: riskLine,
         tone: urgent ? 'bright' : 'normal',
       },
       { text: `Size ${showQty(p, p.size)} ${p.symbol} ${GLYPH.dot} ${where}`, tone: 'normal' },
@@ -502,7 +514,7 @@ export function liveSessionCard(input: {
     staleAfterMs: streamed.length ? undefined : FRESHNESS.polledStaleAfterMs,
     body,
     actions: [],
-    // Home's header: the network's open P/L; unknown until an account has answered.
-    stat: input.snapshots.length ? signedCompact(total) : undefined,
+    // Home's header: what everything is worth ("$4.73M"); unknown until an account has answered.
+    stat: values.length ? compactUsd(worth) : undefined,
   }
 }

@@ -73,17 +73,26 @@ test('blocked sole action and a pause or removal during review dispatch nothing'
       ...base,
       id: 'position',
       kind: 'position',
+      app: 'bybit',
       row: { text: 'BTC long', rank: 1 },
       actions: [change === 'sole' ? { ...action, blocked } : action],
     }
     const home: Card = { ...base, id: 'home', kind: 'session' }
-    nav.setDeck([home, card])
+    // One app: Home is its home, so the position is a Home row (Tap: Detail, Tap: review).
+    const app: Card = {
+      ...base,
+      id: 'app:bybit',
+      kind: 'app',
+      app: 'bybit',
+      entries: [{ id: 'position', text: 'BTC long', go: { to: 'card', id: 'position' } }],
+    }
+    nav.setDeck([home, app, card])
     nav.gesture('tap')
     nav.gesture('tap')
     if (change !== 'sole') {
       // The single-card detail opens a review on tap.
       assert.match(nav.view(ctx)!.headerLeft, /^Review/)
-      nav.setDeck([home, { ...card, actions: change === 'removed' ? [] : [{ ...action, blocked }] }])
+      nav.setDeck([home, app, { ...card, actions: change === 'removed' ? [] : [{ ...action, blocked }] }])
       nav.gesture('tap')
     }
     assert.equal(dispatched, 0, change)

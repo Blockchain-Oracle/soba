@@ -90,16 +90,7 @@ export async function executeCex(input: {
           action.price ??
           (native.side === 'long' ? position.markPrice * (1 - away) : position.markPrice * (1 + away))
         const trigger = Number(exchange.priceToPrecision(symbol, raw))
-        if (venue === 'bybit') {
-          // Bybit keeps the stop on the position ("trading stop"), as its own app does.
-          await bybitTradingStop(exchange, native, String(trigger))
-        } else {
-          await exchange.createOrder(symbol, 'market', closingSide, native.contracts, undefined, {
-            ...sideParams(venue, native, true),
-            stopLossPrice: trigger,
-            ...(venue === 'binance' ? { workingType: 'MARK_PRICE' } : { slTriggerPxType: 'mark' }),
-          })
-        }
+        await setLeg(exchange, venue, native, input.stops, 'stop', trigger)
         return {
           ok: true,
           headline: `Stop set at ${formatUsdPrice(trigger)}`,
@@ -108,13 +99,30 @@ export async function executeCex(input: {
       }
 
       case 'clearStop': {
-        const mine = input.stops.filter((s) => s.ccxtSymbol === symbol && s.protects === native.side)
-        if (mine.length === 0) return { ok: true, headline: 'No stop to clear', detail: position.symbol }
-        for (const stop of mine) {
-          if (stop.orderId === null) await bybitTradingStop(exchange, native, '0')
-          else await exchange.cancelOrder(stop.orderId, symbol, { trigger: true })
-        }
+        // Only stops: a target on the same position stays.
+        if ((await clearLegs(exchange, venue, native, input.stops, 'stop')) === 0)
+          return { ok: true, headline: 'No stop to clear', detail: position.symbol }
         return { ok: true, headline: 'Stop cleared', detail: `${position.symbol} ${position.side}` }
+      }
+
+      case 'target': {
+        const away = action.distancePct / 100
+        const raw =
+          action.price ??
+          (native.side === 'long' ? position.markPrice * (1 + away) : position.markPrice * (1 - away))
+        const trigger = Number(exchange.priceToPrecision(symbol, raw))
+        await setLeg(exchange, venue, native, input.stops, 'target', trigger)
+        return {
+          ok: true,
+          headline: `Target set at ${formatUsdPrice(trigger)}`,
+          detail: `${position.symbol} ${position.side} · closes all`,
+        }
+      }
+
+      case 'clearTarget': {
+        if ((await clearLegs(exchange, venue, native, input.stops, 'target')) === 0)
+          return { ok: true, headline: 'No target to clear', detail: position.symbol }
+        return { ok: true, headline: 'Target cleared', detail: `${position.symbol} ${position.side}` }
       }
 
       case 'leverage': {
@@ -134,12 +142,6 @@ export async function executeCex(input: {
           detail: `${position.symbol} ${position.side} · ${native.marginMode}`,
         }
       }
-
-      // Exchange take-profits need their orders read back first (the exchange ticket's stage);
-      // the cards don't offer them here, so this only answers a stale or hand-made id.
-      case 'target':
-      case 'clearTarget':
-        return { ok: false, headline: `Targets aren’t set from Sōba on ${VENUES[venue].name}` }
     }
   } catch (error) {
     return friendlyFailure(error, VENUES[venue].name)
@@ -173,16 +175,103 @@ function sideParams(venue: CexVenue, n: NativePosition, reduce: boolean): Params
   return params
 }
 
-async function bybitTradingStop(exchange: Exchange, n: NativePosition, stopLoss: string): Promise<void> {
+type Leg = StopInfo['kind']
+
+/**
+ * A position has one stop and one target. A new one is placed before the old
+ * one goes, so the position is never left unprotected in between. Bybit keeps
+ * both on the position itself ("trading stop"), where a new value replaces the old.
+ */
+async function setLeg(
+  exchange: Exchange,
+  venue: CexVenue,
+  native: NativePosition,
+  stops: StopInfo[],
+  kind: Leg,
+  trigger: number,
+): Promise<void> {
+  if (venue === 'bybit') {
+    await bybitTradingStop(
+      exchange,
+      native,
+      kind === 'stop' ? { stopLoss: String(trigger) } : { takeProfit: String(trigger) },
+    )
+    return
+  }
+  await placeLeg(exchange, venue, native, kind, trigger)
+  await clearLegs(exchange, venue, native, stops, kind)
+}
+
+/** A stop or target order that closes the whole position at the mark price. */
+async function placeLeg(
+  exchange: Exchange,
+  venue: CexVenue,
+  native: NativePosition,
+  kind: Leg,
+  trigger: number,
+): Promise<void> {
+  const markPrice =
+    venue === 'binance'
+      ? { workingType: 'MARK_PRICE' }
+      : kind === 'stop'
+        ? { slTriggerPxType: 'mark' }
+        : { tpTriggerPxType: 'mark' }
+  await exchange.createOrder(
+    native.ccxtSymbol,
+    'market',
+    native.side === 'long' ? 'sell' : 'buy',
+    native.contracts,
+    undefined,
+    {
+      ...sideParams(venue, native, true),
+      ...(kind === 'stop' ? { stopLossPrice: trigger } : { takeProfitPrice: trigger }),
+      ...markPrice,
+    },
+  )
+}
+
+/**
+ * Removes every stop (or every target) on this position and says how many
+ * there were. An order that held both (OKX's OCO) takes the other leg with it,
+ * so that leg is put back on its own.
+ */
+async function clearLegs(
+  exchange: Exchange,
+  venue: CexVenue,
+  native: NativePosition,
+  stops: StopInfo[],
+  kind: Leg,
+): Promise<number> {
+  const mine = stops.filter(
+    (s) => s.kind === kind && s.ccxtSymbol === native.ccxtSymbol && s.protects === native.side,
+  )
+  for (const leg of mine) {
+    if (leg.orderId === null) {
+      await bybitTradingStop(exchange, native, kind === 'stop' ? { stopLoss: '0' } : { takeProfit: '0' })
+      continue
+    }
+    await exchange.cancelOrder(leg.orderId, native.ccxtSymbol, { trigger: true })
+    const other = stops.find((s) => s.orderId === leg.orderId && s.kind !== kind)
+    if (other) await placeLeg(exchange, venue, native, other.kind, other.triggerPrice)
+  }
+  return mine.length
+}
+
+/** Bybit's stop and target on the position itself ("trading stop"); "0" removes one. */
+async function bybitTradingStop(
+  exchange: Exchange,
+  n: NativePosition,
+  set: { stopLoss?: string; takeProfit?: string },
+): Promise<void> {
   const market = exchange.market(n.ccxtSymbol)
   // CCXT exposes Bybit's raw endpoints as implicit methods.
   const raw = exchange as unknown as { privatePostV5PositionTradingStop: (p: Params) => Promise<unknown> }
   await raw.privatePostV5PositionTradingStop({
     category: 'linear',
     symbol: market.id,
-    stopLoss,
+    ...(set.stopLoss !== undefined ? { stopLoss: set.stopLoss, slTriggerBy: 'MarkPrice' } : {}),
+    ...(set.takeProfit !== undefined ? { takeProfit: set.takeProfit, tpTriggerBy: 'MarkPrice' } : {}),
     tpslMode: 'Full',
-    slTriggerBy: 'MarkPrice',
     positionIdx: n.hedged ? (n.side === 'long' ? 1 : 2) : 0,
   })
 }

@@ -82,6 +82,7 @@ import {
   UNMUTE_ACTION,
   unmuteAction,
 } from '../cards/alerts'
+import { type AppMain, appCard } from '../cards/apps'
 import {
   betAction,
   betName,
@@ -105,6 +106,7 @@ import {
 } from '../cards/calls'
 import { buildDeck, type DeckUser, demoCard, deviceCard, otherModeCard, resultCard } from '../cards/deck'
 import { earningCard, earnLabel, earnWords } from '../cards/earn'
+import { needsCard } from '../cards/needs'
 import { formatQty, formatUsd, formatUsdPrice, signedUsd } from '../cards/numbers'
 import {
   cancelWords,
@@ -151,7 +153,7 @@ import {
   walletSwapWords,
 } from '../cards/swap'
 import { walletCard } from '../cards/wallet'
-import { watchCards } from '../cards/watch'
+import { betWatchCards, watchlistCard } from '../cards/watch'
 import {
   type ConnectionRow,
   liveConnections,
@@ -165,6 +167,7 @@ import {
 import { isDemoUser } from '../demo/constants'
 import { hub } from '../gateway/hub'
 import type { ActivityLookups } from '../glasses/activity'
+import { portfolioHistory } from '../history/history'
 import { recordValue } from '../history/store'
 import { betMarketOf, betQuote, listBets } from '../market/bets'
 import { coins } from '../market/coins'
@@ -267,14 +270,14 @@ import { geographicRefusal, loginOf } from './login'
 
 /** The money menu's names and words (final spec, "System menu" and "Read-back"). */
 const BULK_NAME: Record<BulkKind, string> = {
-  protect: 'Add missing stops',
+  protect: 'Protect',
   lock: 'Add entry stops',
-  close: 'Close all perps',
+  close: 'Close all positions',
 }
 const BULK_NOTHING: Record<BulkKind, string> = {
-  protect: 'Every perp has a stop',
-  lock: 'No winning perp without a stop',
-  close: 'No open perps',
+  protect: 'Every position has a stop',
+  lock: 'No winning position without a stop',
+  close: 'No open positions',
 }
 const BULK_DONE: Record<BulkKind, string> = {
   protect: 'Added stops to',
@@ -316,6 +319,13 @@ export interface Executed {
 function addedWords(headline: string): string {
   return headline.replace(/^Opened (\S+) (\S+) (long|short)$/, 'Added $1 $2 to your $3')
 }
+
+/** How often an app's "New trade" list re-reads its network's busiest coins. */
+const LENS_TOP_COINS_MS = 10 * 60_000
+/** Coins in an app's "New trade" list, at most. */
+const LENS_PICKS = 6
+/** How often Home's "today" re-reads the day's history. */
+const LENS_TODAY_MS = 5 * 60_000
 
 /** A winner this close to its entry has nothing to lock yet. */
 const BULK_MIN_ENTRY_PCT = 0.1
@@ -978,17 +988,12 @@ export class UserLive {
   deckFor(sink: GlassesSink, opts: { rehearse?: boolean } = {}): Card[] {
     const user = sink.deckUser()
     if (!user) return []
-    // A watchlist that can open trades opens them on this network: its reviews say which one.
-    const watch = watchCards(
-      this.watchlist,
-      this.watchQuotes(),
-      Date.now(),
-      (symbol, price) => this.openActions(symbol, price),
-      (item) => {
-        const found = this.betMarkets.get(item.tokenId)
-        return found ? this.betActions(found.event, found.market) : []
-      },
-    ).map((card) => (card.actions.length ? { ...card, mode: this.mode } : card))
+    // Watched bets' cards (Bet Yes / Bet No where Polymarket can bet); watched coins open New trade.
+    const quotes = this.watchQuotes()
+    const watch = betWatchCards(this.watchlist, quotes, Date.now(), (item) => {
+      const found = this.betMarkets.get(item.tokenId)
+      return found ? this.betActions(found.event, found.market) : []
+    }).map((card) => (card.actions.length ? { ...card, mode: this.mode } : card))
     const trending = this.trendingCard()
     if (trending) watch.push(trending)
     if (this.connections.length === 0) {
@@ -1009,34 +1014,6 @@ export class UserLive {
       .flatMap((s) => s.predictions ?? [])
       .sort(byPredictionUrgency)
       .slice(0, DECK.maxPositionCards)
-    const accounts = [...snapshots]
-      .sort((a, b) => VENUE_ORDER.indexOf(a.venue) - VENUE_ORDER.indexOf(b.venue))
-      .map((s) =>
-        VENUES[s.venue].kind === 'wallet'
-          ? walletCard(s, {
-              sends: this.walletSends(s.connectionId),
-              swaps: this.walletLensSwaps(s),
-              pending: this.pendingSends.get(s.connectionId) ?? null,
-            })
-          : accountCard(s, {
-              // Swap and move first (they're what an account card is for), then cancels.
-              actions: [
-                ...this.spotActions(s),
-                ...(s.orders ?? []).slice(0, 8).map((o) => ({
-                  id: encodeCancel(s.connectionId, o.orderId),
-                  ...cancelWords(o, this.accountName(s.connectionId)),
-                  verb: 'cancel order',
-                })),
-              ],
-            }),
-      )
-      .filter((card): card is Card => card !== null)
-      // Which account, on every card that can act, when there's more than one on a venue.
-      .map((card) => {
-        const id = card.id.replace(/^(acct|wallet):/, '')
-        const tag = this.accountTag(id)
-        return tag ? { ...card, title: `${card.title} ${tag}`, account: this.accountName(id) } : card
-      })
     const presets = this.prefs.settings.presets
     // Nansen market cards: the first few coins held, each once, right after its position.
     const contextCoins = [...new Set(positions.map((p) => p.symbol))].slice(0, NANSEN.contextCoins)
@@ -1049,7 +1026,7 @@ export class UserLive {
       const account = this.accountName(p.connectionId)
       const tag = this.accountTag(p.connectionId)
       const base = positionCard(p, presets, account, tag)
-      const card = { ...base, chart: positionChart(p) }
+      const card: Card = { ...base, chart: positionChart(p), app: p.connectionId }
       if (shownContext.has(p.symbol) || !contextCoins.includes(p.symbol)) return [card]
       const context = cachedContext(p.symbol)
       const market = context ? contextCard(context, p.mode) : null
@@ -1058,27 +1035,310 @@ export class UserLive {
       // The coin's 24 hours, and Long or Short on it (priced from the position's own network).
       return [card, { ...market, actions: this.openActions(p.symbol, p.markPrice) }]
     })
+    const predictionCards = predictions.map((p): Card => {
+      const card = predictionCard(p, undefined, presets, this.accountName(p.connectionId))
+      // A bet's chart only fits under a one-line question; a longer one keeps its words (final spec, "Detail").
+      return { ...(betChartFits(p) ? { ...card, chart: predictionChart(p) } : card), app: p.connectionId }
+    })
+    const homes = this.appHomes(positionCards, predictionCards, watch)
     const session = liveSessionCard({
       firstName: user.firstName,
       snapshots,
       connectedApps: new Set(this.connections.map((c) => c.venue)).size,
       mode: this.mode,
     })
+    const today = this.todayUsd()
+    const logins = this.expiryCards()
+    const needs = needsCard({
+      mode: this.mode,
+      risky: positionCards
+        .filter((c) => c.kind === 'position' && c.row?.nearLiq)
+        .map((c) => ({
+          card: c.id,
+          text: c.row?.text ?? c.title,
+          app: c.app ? this.accountName(c.app) : '',
+        })),
+      logins: logins.map((c) => ({ card: c.id, text: c.body[0]?.text ?? c.title })),
+      unprotected: homes.protects,
+      claims: homes.claims,
+      calls: this.callCards().map((c) => ({ card: c.id, text: c.title })),
+    })
     return [
-      this.readOnly ? { ...session, title: `${session.title} demo` } : this.withMute(session, user.timeZone),
+      {
+        ...(this.readOnly
+          ? { ...session, title: `${session.title} demo` }
+          : this.withMute(session, user.timeZone)),
+        ...(today === null ? {} : { todayUsd: today }),
+      },
+      ...(needs ? [needs] : []),
+      ...homes.apps,
       ...this.callCards(),
-      ...this.expiryCards(),
+      ...logins,
       ...positionCards,
-      // A bet's chart only fits under a one-line question; a longer one keeps its words (final spec, "Detail").
-      ...predictions.map((p) => {
-        const card = predictionCard(p, undefined, presets, this.accountName(p.connectionId))
-        return betChartFits(p) ? { ...card, chart: predictionChart(p) } : card
-      }),
-      ...accounts,
+      ...predictionCards,
+      ...homes.extra,
       ...[earningCard(this.earnForLens())].filter((card): card is Card => card !== null),
+      watchlistCard({
+        items: this.watchlist,
+        quotes,
+        picks: (symbol) =>
+          homes.extra.filter((c) => c.id.startsWith('pick:') && c.id.endsWith(`:${symbol}`)).map((c) => c.id),
+        more: [...(trending ? [trending] : []), ...positionCards.filter((c) => c.kind === 'market')],
+        mode: this.mode,
+      }),
       ...watch,
       this.readOnly ? demoCard() : deviceCard(user),
     ].map((card) => (opts.rehearse ? card : this.withAvailability(card)))
+  }
+
+  /** The busiest coins per network, read now and then, for an app's "New trade" list. */
+  private readonly busiest = new Map<Mode, { coins: PerpMarket[]; at: number }>()
+
+  private busiestCoins(mode: Mode): PerpMarket[] {
+    const held = this.busiest.get(mode)
+    if (!held || Date.now() - held.at > LENS_TOP_COINS_MS) {
+      this.busiest.set(mode, { coins: held?.coins ?? [], at: Date.now() })
+      void perpList(mode)
+        .then((list) => {
+          // The whole list, busiest first: New trade shows the top few and prices every coin from it.
+          this.busiest.set(mode, { coins: list, at: Date.now() })
+          this.scheduleDeckPush()
+        })
+        .catch(() => {})
+    }
+    return held?.coins ?? []
+  }
+
+  /**
+   * Each connected app's home on the lens (`cards/apps.ts`), and the cards it
+   * opens: the coins to start a trade on, its orders, its swaps, the read-back
+   * that protects its positions without a stop. Apps in the venues' own order.
+   */
+  private appHomes(
+    positionCards: Card[],
+    predictionCards: Card[],
+    watch: Card[],
+  ): {
+    apps: Card[]
+    extra: Card[]
+    protects: { app: string; count: number; card: string; action: string }[]
+    claims: { app: string; usd: number }[]
+  } {
+    const apps: Card[] = []
+    const extra: Card[] = []
+    const protects: { app: string; count: number; card: string; action: string }[] = []
+    const claims: { app: string; usd: number }[] = []
+    const ordered = [...this.connections].sort(
+      (a, b) => VENUE_ORDER.indexOf(a.venue) - VENUE_ORDER.indexOf(b.venue),
+    )
+    const watchedCoins = this.watchlist.flatMap((i) => (i.kind === 'coin' ? [i.symbol.toUpperCase()] : []))
+    const betPicks = watch.filter((c) => c.id.startsWith('watch:m:') && c.actions.length > 0).map((c) => c.id)
+    ordered.forEach((conn, rank) => {
+      const s = this.snapshots.get(conn.id)
+      const watchEntry = this.watches.get(conn.id)
+      const name = this.accountName(conn.id).replace(` ${GLYPH.dot} `, ' ')
+      const kind = VENUES[conn.venue].kind
+      const action: Action =
+        kind === 'wallet'
+          ? 'send'
+          : conn.venue === 'polymarket'
+            ? 'bet'
+            : conn.venue === 'coinbase'
+              ? 'swap'
+              : 'open'
+      const decision = this.can(conn.id, action)
+      const blocked = this.readOnly || decision.allowed ? null : decision.condition
+      const holdings = [
+        ...positionCards.filter((c) => c.kind === 'position' && c.app === conn.id),
+        ...predictionCards.filter((c) => c.app === conn.id),
+      ]
+      // Its orders: one card of cancels, opened from "Orders (n)".
+      const orders = s?.orders ?? []
+      if (orders.length)
+        extra.push({
+          id: `orders:${conn.id}`,
+          kind: 'account',
+          title: `${name} orders`,
+          mode: conn.mode,
+          app: conn.id,
+          body: [{ text: `${orders.length} order${orders.length === 1 ? '' : 's'} waiting`, tone: 'bright' }],
+          actions: orders.slice(0, 8).map((o) => ({
+            id: encodeCancel(conn.id, o.orderId),
+            ...cancelWords(o, this.accountName(conn.id)),
+            verb: 'cancel order',
+          })),
+        })
+      // Swaps and moves (Hyperliquid spot, Coinbase), and a wallet's sends.
+      let swap: string | undefined
+      let fund: { text: string; card: string; action: string } | undefined
+      // A wallet sends and swaps from its own card, once its balances are in.
+      let main: AppMain = { kind: 'wallet', card: null }
+      if (kind === 'wallet' && s) {
+        const card = walletCard(s, {
+          sends: this.walletSends(conn.id),
+          swaps: this.walletLensSwaps(s),
+          pending: this.pendingSends.get(conn.id) ?? null,
+        })
+        extra.push({ ...card, title: name, app: conn.id })
+        main = { kind: 'wallet', card: card.id }
+      }
+      const spot = kind !== 'wallet' && s ? this.spotActions(s) : []
+      if (kind !== 'wallet') {
+        if (spot.length && s) {
+          const card = accountCard(s, { actions: spot })
+          if (card) {
+            extra.push({ ...card, title: name, app: conn.id })
+            swap = card.id
+          }
+        }
+        if (conn.venue === 'polymarket') main = { kind: 'bet', picks: betPicks }
+        else if (conn.venue === 'coinbase') main = { kind: 'spot', card: swap ?? null }
+        else {
+          main = { kind: 'trade', picks: this.pickCards(conn, watchedCoins, extra) }
+          // Money on spot but none free to trade with (Binance Demo starts this way): move it first.
+          const toTrading = spot.find((a) => decodeMove(a.id)?.order.to === 'perps')
+          if (swap && toTrading && (s?.freeUsd ?? 0) < 1) {
+            const quote = watchEntry?.watch?.quoteCoin ?? 'USDT'
+            fund = {
+              text: `Move ${quote} to ${conn.venue === 'hyperliquid' ? 'perps' : 'futures'}`,
+              card: swap,
+              action: toTrading.id,
+            }
+          }
+        }
+      }
+      // Protect: a stop at the preset on each of its positions without one (only where it can trade).
+      let protect: { count: number; card: string; action: string } | undefined
+      const bare = (s?.positions ?? []).filter((p) => p.stopPrice === null).length
+      if (bare > 0 && !blocked && this.can(conn.id, 'manage').allowed) {
+        const { card, open } = this.bulkCard('protect', conn.id)
+        if (open) {
+          extra.push({ ...card, app: conn.id })
+          protect = { count: bare, card: card.id, action: open }
+          protects.push({ app: name, ...protect })
+        }
+      }
+      const claimUsd = (s?.predictions ?? [])
+        .filter((p) => p.redeemable)
+        .reduce((sum, p) => sum + (p.valueUsd ?? 0), 0)
+      if (claimUsd > 0) claims.push({ app: name, usd: claimUsd })
+      apps.push(
+        appCard({
+          conn,
+          name,
+          valueUsd: s?.accountValueUsd ?? null,
+          freeUsd: kind === 'wallet' ? null : s?.freeUsd,
+          asOf: s?.asOf,
+          blocked,
+          main,
+          holdings,
+          coins:
+            kind === 'wallet' || conn.venue === 'coinbase'
+              ? (s?.holdings ?? [])
+                  .slice(0, 6)
+                  .map(
+                    (h) =>
+                      `${h.asset} ${formatQty(h.amount)}${h.valueUsd === null ? '' : ` ${GLYPH.dot} ${formatUsd(h.valueUsd)}`}`,
+                  )
+              : undefined,
+          protect,
+          claimUsd,
+          swap,
+          fund,
+          orders: orders.length ? { card: `orders:${conn.id}`, count: orders.length } : undefined,
+          rank,
+        }),
+      )
+    })
+    return { apps, extra, protects, claims }
+  }
+
+  /**
+   * An app's "New trade" coins (`20-lens.md`): the ones watched, then held,
+   * then its network's busiest, at most six, each with Long and Short at the
+   * preset sizes, priced on its own network.
+   */
+  private pickCards(conn: ConnectionRow, watched: string[], into: Card[]): string[] {
+    if (this.readOnly) return []
+    const watch = this.watches.get(conn.id)?.watch
+    // Hyperliquid has its own Practice network; the exchanges' Demo Trading follows real prices.
+    const hyperliquid = conn.venue === 'hyperliquid'
+    const markets = this.busiestCoins(hyperliquid ? conn.mode : 'live')
+    const top = markets.slice(0, LENS_PICKS)
+    const positions = this.snapshots.get(conn.id)?.positions ?? []
+    const held = positions.map((p) => p.symbol.toUpperCase())
+    const listed = (symbol: string) => watch?.lists?.(symbol) !== false
+    const shown = [...new Set([...watched, ...held, ...top.map((m) => m.symbol)])]
+      .filter(listed)
+      .slice(0, LENS_PICKS)
+    // Every watched coin gets its card too: the Watchlist opens New trade from any of them.
+    const symbols = [...new Set([...shown, ...watched.filter(listed)])]
+    const presets = this.prefs.settings.presets
+    const spread = presetSpread(PRESET_CHOICES.openMarginUsd, presets.openMarginUsd)
+    const name = this.accountName(conn.id)
+    return symbols.flatMap((symbol, i) => {
+      const market = markets.find((m) => m.symbol === symbol)
+      // The account's own price: the sandbox's paper mark, its own position's mark, then its network's
+      // (Hyperliquid's list on Hyperliquid; the shared real price on an exchange, as its tap re-prices).
+      // Hyperliquid Practice never borrows the real price: a coin it can't price waits for its list.
+      const price =
+        watch?.mark?.(symbol) ??
+        positions.find((p) => p.symbol.toUpperCase() === symbol)?.markPrice ??
+        (hyperliquid ? market?.price : null) ??
+        (hyperliquid && conn.mode === 'test' ? null : coins.quote(symbol).price)
+      if (!price || !(price > 0)) return []
+      const side = this.heldSide(conn.id, symbol)
+      const change = market?.change24h
+      into.push({
+        id: `pick:${conn.id}:${symbol}`,
+        kind: 'watch',
+        title: symbol,
+        mode: conn.mode,
+        app: conn.id,
+        subject: symbol,
+        target: symbol,
+        body: [
+          {
+            text: `${symbol} $${formatUsdPrice(price)}${change == null ? '' : ` ${GLYPH.dot} ${signedPct(change * 100)} today`}`,
+            tone: 'bright',
+          },
+          {
+            text: side ? `You hold a ${symbol} ${side}` : `Long or short at ${presets.openLeverage}x`,
+            tone: 'normal',
+          },
+          { text: name, tone: 'dim' },
+        ],
+        row: {
+          text: `${symbol} ${GLYPH.dot} $${formatUsdPrice(price)}${side ? ` ${GLYPH.dot} ${side} held` : ''}`,
+          rank: i,
+        },
+        actions: (['long', 'short'] as const).map((s) =>
+          withVariants(spread, (marginUsd) => this.openAction(conn, symbol, s, marginUsd, price), 'amount'),
+        ),
+      })
+      return shown.includes(symbol) ? [`pick:${conn.id}:${symbol}`] : []
+    })
+  }
+
+  /** Today's change since midnight, read now and then (`/api/history`'s own sum), for Home's header. */
+  private today: { usd: number | null; at: number; mode: Mode | null } = { usd: null, at: 0, mode: null }
+
+  private todayUsd(): number | null {
+    const stale = Date.now() - this.today.at > LENS_TODAY_MS || this.today.mode !== this.mode
+    if (stale && !this.readOnly && this.connections.length) {
+      const mode = this.mode
+      // Another network's figure never stands in for this one's while it loads.
+      const usd = this.today.mode === mode ? this.today.usd : null
+      this.today = { usd, at: Date.now(), mode }
+      void portfolioHistory({ connections: this.connections, mode, range: '1d' })
+        .then((h) => {
+          if (this.mode !== mode) return
+          this.today = { usd: h.change.usd, at: Date.now(), mode }
+          this.scheduleDeckPush()
+        })
+        .catch(() => {})
+    }
+    return this.today.mode === this.mode ? this.today.usd : null
   }
 
   /**
@@ -1162,11 +1422,7 @@ export class UserLive {
               kind: 'notice',
               title: VENUES[conn.venue].name,
               mode: conn.mode,
-              row: {
-                text: `${VENUES[conn.venue].name} · ${blocked ? 'approval needed' : 'check approval'}`,
-                needs: true,
-                rank: blocked ? 0 : 22,
-              },
+              app: conn.id,
               body: lines.slice(0, 4).map((text) => ({ text, tone: 'normal' as const })),
               actions: [],
             } satisfies Card,
@@ -2467,8 +2723,10 @@ export class UserLive {
         title: 'Shortcut test',
         result: { ok: true, headline: 'Test only', detail: 'Nothing was sent' },
       }
-    const bulk = (Object.keys(BULK) as BulkKind[]).find((k) => BULK[k] === actionId)
-    if (bulk) return this.executeBulk(bulk, terms)
+    const bulk = (Object.keys(BULK) as BulkKind[]).find(
+      (k) => actionId === BULK[k] || actionId.startsWith(`${BULK[k]}:`),
+    )
+    if (bulk) return this.executeBulk(bulk, terms, actionId.slice(BULK[bulk].length + 1) || undefined)
     const copy = decodeCopy(actionId)
     if (copy) return this.executeCopy(copy.callId, copy.connectionId)
     const ignore = decodeIgnore(actionId)
@@ -2490,7 +2748,7 @@ export class UserLive {
         return { title: 'Sōba', result: { ok: false, headline: `No price for ${opening.symbol} right now` } }
       // The reviewed stop and target, while still valid at this price; otherwise a new review.
       const order = checkOpenTerms(
-        presetOpen({ ...opening, mark }, presets),
+        this.asOpened(opening.connectionId, presetOpen({ ...opening, mark }, presets)),
         unsealTerms(actionId, terms) ?? undefined,
         mark,
       )
@@ -2724,9 +2982,10 @@ export class UserLive {
    * What a money menu item would do right now, on every app in this network.
    * Worked out again when it's confirmed, so it never acts on a stale list.
    */
-  private bulkPlan(kind: BulkKind): { position: Position; action: VenueAction }[] {
+  private bulkPlan(kind: BulkKind, connectionId?: string): { position: Position; action: VenueAction }[] {
     const stop = this.prefs.settings.presets.stopDistancePct
     const positions = [...this.snapshots.values()]
+      .filter((s) => !connectionId || s.connectionId === connectionId)
       .flatMap((s) => s.positions)
       // The demo shows the real read-back; sending it then says the demo is read-only.
       .filter((p) => this.readOnly || this.can(p.connectionId, 'manage').allowed)
@@ -2760,9 +3019,13 @@ export class UserLive {
     }
   }
 
-  /** The lens's read-back for a money menu item, or why there's nothing to do. */
-  bulkCard(kind: BulkKind): { card: Card; open?: string } {
-    const plan = this.bulkPlan(kind)
+  /**
+   * The read-back for a money action over several positions, or why there's
+   * nothing to do: across every app (a Shortcut), or one app's "Protect N
+   * without a stop" from its home (`connectionId`).
+   */
+  bulkCard(kind: BulkKind, connectionId?: string): { card: Card; open?: string } {
+    const plan = this.bulkPlan(kind, connectionId)
     const n = plan.length
     const s = n === 1 ? '' : 's'
     const name = BULK_NAME[kind]
@@ -2783,7 +3046,9 @@ export class UserLive {
     // The review names every perp it covers (final spec, "Bulk"): "BTC short, ETH long, NEAR short",
     // with account tags when there's more than one account. A set too long for the lens isn't sent from it.
     const stop = this.prefs.settings.presets.stopDistancePct
-    const total = [...this.snapshots.values()].flatMap((x) => x.positions).length
+    const total = [...this.snapshots.values()]
+      .filter((x) => !connectionId || x.connectionId === connectionId)
+      .flatMap((x) => x.positions).length
     const others = total - n
     const accounts = new Set(plan.map(({ position: p }) => p.connectionId))
     // Whole entries per line ("ETH short" never splits), each account's last one tagged when there are several.
@@ -2805,16 +3070,16 @@ export class UserLive {
     }
     const what =
       kind === 'protect'
-        ? `Add stops to ${n} perp${s} at ${stop}%`
+        ? `Add stops to ${n} position${s} at ${stop}%`
         : kind === 'lock'
-          ? `Add entry stops to ${n} winning perp${s}`
-          : `Close ${n} perp${s} ${GLYPH.dot} ~${formatUsd(plan.reduce((sum, { position: p }) => sum + p.size * p.markPrice, 0))} at market`
+          ? `Add entry stops to ${n} winning position${s}`
+          : `Close ${n} position${s} ${GLYPH.dot} ~${formatUsd(plan.reduce((sum, { position: p }) => sum + p.size * p.markPrice, 0))} at market`
     const rest =
       others === 0
         ? ''
         : kind === 'close'
-          ? `${others} other perp${others === 1 ? ' stays' : 's stay'} open`
-          : `${others} other perp${others === 1 ? ' stays' : 's stay'} unchanged`
+          ? `${others} other position${others === 1 ? ' stays' : 's stay'} open`
+          : `${others} other position${others === 1 ? ' stays' : 's stay'} unchanged`
     const where = [...accounts].map((c) => this.accountName(c)).join(', ')
     const last =
       kind === 'protect'
@@ -2822,9 +3087,9 @@ export class UserLive {
         : kind === 'lock'
           ? 'Fees and slippage still apply'
           : where
-    const id = BULK[kind]
+    const id = connectionId ? `${BULK[kind]}:${connectionId}` : BULK[kind]
     const card = (confirm: CardLine[], actions: boolean): Card => ({
-      id: `bulk-${kind}`,
+      id: connectionId ? `bulk-${kind}:${connectionId}` : `bulk-${kind}`,
       kind: 'notice',
       title: name,
       mode: this.mode,
@@ -2834,7 +3099,7 @@ export class UserLive {
           ? [VENUES[plan[0]!.position.venue].name, this.accountTag(plan[0]!.position.connectionId)]
               .filter(Boolean)
               .join(' ')
-          : 'perps',
+          : 'positions',
       account: where,
       body: confirm,
       actions: actions
@@ -2855,7 +3120,7 @@ export class UserLive {
         card: card(
           [
             { text: 'Review this trade on the website', tone: 'bright' },
-            { text: `${n} perps don't fit on the lens`, tone: 'normal' },
+            { text: `${n} positions don't fit on the lens`, tone: 'normal' },
             { text: 'Nothing was sent', tone: 'dim' },
           ],
           false,
@@ -2884,17 +3149,23 @@ export class UserLive {
    * a time, each stop at its reviewed price. A different set now (a perp
    * opened or closed, a size changed) sends nothing and comes back as a new review.
    */
-  private async executeBulk(kind: BulkKind, terms?: string): Promise<Executed> {
+  private async executeBulk(kind: BulkKind, terms?: string, connectionId?: string): Promise<Executed> {
     const title = BULK_NAME[kind]
-    const plan = this.bulkPlan(kind)
-    const answer = (result: ActionResult): Executed => ({ title, target: 'perps', mode: this.mode, result })
+    const plan = this.bulkPlan(kind, connectionId)
+    const id = connectionId ? `${BULK[kind]}:${connectionId}` : BULK[kind]
+    const answer = (result: ActionResult): Executed => ({
+      title,
+      target: 'positions',
+      mode: this.mode,
+      result,
+    })
     if (plan.length === 0) return answer({ ok: false, headline: 'Not sent', detail: BULK_NOTHING[kind] })
-    const frozen = checkBulkTerms(plan, unsealTerms(BULK[kind], terms) ?? undefined)
+    const frozen = checkBulkTerms(plan, unsealTerms(id, terms) ?? undefined)
     if (!frozen) {
-      const { card, open } = this.bulkCard(kind)
+      const { card, open } = this.bulkCard(kind, connectionId)
       return open
         ? { ...answer({ ok: false, headline: 'Order changed' }), changed: { card, actionId: open } }
-        : answer({ ok: false, headline: 'Not sent', detail: 'The set of perps changed' })
+        : answer({ ok: false, headline: 'Not sent', detail: 'The set of positions changed' })
     }
     // Every member checked before the first is sent: a refusal sends nothing at all.
     const refused = this.preflight(
@@ -2918,10 +3189,10 @@ export class UserLive {
         )
     }
     const done = frozen.length - failed.length
-    const word = kind === 'close' ? 'perps' : 'stops'
+    const word = kind === 'close' ? 'positions' : 'stops'
     const result: ActionResult =
       failed.length === 0
-        ? { ok: true, headline: `${BULK_DONE[kind]} ${done} perp${done === 1 ? '' : 's'}`, lines: [] }
+        ? { ok: true, headline: `${BULK_DONE[kind]} ${done} position${done === 1 ? '' : 's'}`, lines: [] }
         : done === 0
           ? { ok: false, outcome: 'rejected', headline: 'Not done', lines: failed.slice(0, 2) }
           : {
@@ -2929,7 +3200,7 @@ export class UserLive {
               outcome: 'partial',
               headline:
                 kind === 'close'
-                  ? `Closed ${done} of ${frozen.length} perps`
+                  ? `Closed ${done} of ${frozen.length} positions`
                   : `Added ${done} of ${frozen.length} ${word}`,
               lines: [`${failed.length} failed ${GLYPH.dot} see Activity`, failed[0] ?? ''],
             }
@@ -3935,6 +4206,19 @@ export class UserLive {
     )
   }
 
+  /**
+   * A preset open as this account will run it (review = result): adding to a
+   * position keeps that position's margin mode (Binance refuses to change it
+   * while one is open), and the sandbox's paper account opens isolated only.
+   */
+  private asOpened(connectionId: string, order: OpenOrder): OpenOrder {
+    const held = this.snapshots
+      .get(connectionId)
+      ?.positions.find((p) => p.symbol.toUpperCase() === order.symbol.toUpperCase() && p.side === order.side)
+    if (held?.marginMode) return { ...order, marginMode: held.marginMode }
+    return this.watches.get(connectionId)?.watch?.nudge ? { ...order, marginMode: 'isolated' } : order
+  }
+
   /** One preset open on a coin, worded from `mark`, its reviewed terms carried for the tap. */
   private openAction(
     conn: ConnectionRow,
@@ -3943,7 +4227,10 @@ export class UserLive {
     marginUsd: number,
     mark: number,
   ): CardAction {
-    const order = presetOpen({ symbol, side, marginUsd, mark }, this.prefs.settings.presets)
+    const order = this.asOpened(
+      conn.id,
+      presetOpen({ symbol, side, marginUsd, mark }, this.prefs.settings.presets),
+    )
     const id = encodeOpen(conn.id, symbol, side, marginUsd)
     return {
       id,

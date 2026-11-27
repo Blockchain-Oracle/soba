@@ -26,12 +26,16 @@ export interface NativePosition {
   /** Position-level stop (Bybit "trading stop"), if the exchange reports one. */
   positionStop: number | null
   positionStopFull?: boolean
+  /** Bybit's take-profit kept on the position itself. */
+  positionTarget: number | null
   hedged: boolean
 }
 
 export interface StopInfo {
   ccxtSymbol: string
-  /** Which position side this stop closes. */
+  /** A stop (on the losing side of the price) or a target (take-profit, on the winning side). */
+  kind: 'stop' | 'target'
+  /** Which position side it closes. */
   protects: 'long' | 'short'
   triggerPrice: number
   /** null = a position-level stop (Bybit), not a separate order. */
@@ -76,6 +80,7 @@ export function fromCcxt(p: CcxtPosition, market: Market | undefined): NativePos
     liquidationPrice: liq && liq > 0 ? liq : null,
     positionStop: num(p.stopLossPrice) || null,
     positionStopFull: p.info?.tpslMode === 'Full',
+    positionTarget: num(p.takeProfitPrice) || null,
     hedged: p.hedged === true,
   }
 }
@@ -98,7 +103,9 @@ export function toPosition(
   // Linear contracts: PnL in the quote currency (USDT ≈ USD).
   const unrealizedPnlUsd = (mark - n.entryPrice) * size * direction
   const margin = (size * n.entryPrice) / n.leverage
-  const orderStop = ctx.stops.find((s) => s.ccxtSymbol === n.ccxtSymbol && s.protects === n.side)
+  const mine = (kind: StopInfo['kind']) =>
+    ctx.stops.find((s) => s.kind === kind && s.ccxtSymbol === n.ccxtSymbol && s.protects === n.side)
+  const orderStop = mine('stop')
   return {
     connectionId: ctx.connectionId,
     venue: ctx.venue,
@@ -119,8 +126,7 @@ export function toPosition(
     ...(ctx.venue === 'bybit' && n.positionStopFull && n.positionStop
       ? { fullPositionStop: n.positionStop }
       : {}),
-    // Exchange take-profits arrive with R4-3's order reading; until then, none shown.
-    takeProfitPrice: null,
+    takeProfitPrice: n.positionTarget ?? mine('target')?.triggerPrice ?? null,
     asOf: ctx.asOf,
   }
 }

@@ -11,7 +11,7 @@ import {
 import { formatCents, formatQty, formatUsd, formatUsdPrice, signedPct, signedUsd } from '@soba/glass-format'
 import { marginPct, venueWords } from '../cards/positions'
 import { predictionCardId, predictionWords, questionLines } from '../cards/predictions'
-import { liqAway } from '../cards/rows'
+import { liqFrom } from '../cards/rows'
 import type { TradeOrder } from '../trade/orders'
 import { STOP_RANGE_PCT } from '../trade/orders'
 import { concreteAction, concreteBet, showPrice, showQty, venuePrice, venueSize } from '../trade/terms'
@@ -106,7 +106,10 @@ function reasonOf(
       const at = { connectionId: p.connectionId, opens: `pos:${p.connectionId}:${p.instrument}:${p.side}` }
       switch (s.when.k) {
         case 'liq':
-          return { ...at, line: `${name} ${GLYPH.dot} liq ${liqAway(p.liquidationDistancePct ?? 0)}` }
+          return {
+            ...at,
+            line: `${name} ${GLYPH.dot} ${liqFrom(p.liquidationDistancePct ?? 0)} from liquidation`,
+          }
         case 'roi':
           return {
             ...at,

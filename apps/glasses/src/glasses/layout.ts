@@ -12,6 +12,7 @@ import {
   LENS_ICON,
   type LensAccess,
   lensMenu,
+  type MenuState,
   type Tone,
 } from '@soba/core'
 import { type FitFn, lensSafe, type WrapFn } from '@soba/glass-format'
@@ -216,10 +217,16 @@ export function toContainer(item: SlotContent): TextContainerProperty {
   })
 }
 
+/** Who's wearing, and what the menu's switches say now. */
+export interface LensMenu {
+  access: LensAccess
+  state: MenuState
+}
+
 /** The contextual menu must be re-sent on every create/rebuild or the OS clears it. */
-export function menuObject(access: LensAccess): MenuContainerProperty {
+export function menuObject(menu: LensMenu): MenuContainerProperty {
   return new MenuContainerProperty({
-    menuItems: lensMenu(access).map(
+    menuItems: lensMenu(menu.access, menu.state).map(
       (item) => new MenuItemProperty({ itemID: item.id, itemName: lensSafe(item.label) }),
     ),
   })

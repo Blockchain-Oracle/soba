@@ -19,8 +19,11 @@ describe('Binance keys', () => {
   })
   it('refuses anything that lets money leave or borrows', () => {
     assert.ok(refused(binancePolicy({ ...trading, enableWithdrawals: true })))
-    assert.ok(refused(binancePolicy({ ...trading, enableInternalTransfer: true })))
-    assert.ok(refused(binancePolicy({ ...trading, enableMargin: true })))
+    // Moving money between the user's own accounts, and margin, are theirs to allow.
+    assert.ok(!refused(binancePolicy({ ...trading, enableInternalTransfer: true })))
+    assert.ok(!refused(binancePolicy({ ...trading, enableMargin: true })))
+    // A Demo key's money is fake: even withdrawals don't stop it.
+    assert.ok(!refused(binancePolicy({ ...trading, enableWithdrawals: true }, 'test')))
   })
   it('asks for futures, and for the IP lock Binance needs first', () => {
     const noLock = binancePolicy({ enableFutures: false, ipRestrict: false })
@@ -43,21 +46,31 @@ describe('Bybit keys', () => {
     })
     assert.deepEqual(result, { spot: true, transfer: true })
   })
-  it('refuses withdrawals, sub-account transfers, P2P, Pay, Card and fiat conversion', () => {
+  it('refuses a real key that can pay money out: withdrawals, P2P, Pay and the Card', () => {
     for (const extra of [
       { Wallet: ['Withdraw'] },
-      { Wallet: ['AccountTransfer', 'SubMemberTransfer'] },
-      { Wallet: ['SubMemberTransferList'] },
       { FiatP2P: ['FiatP2POrder'] },
       { FiatBitPay: ['FiatBitPayOrder'] },
       { BitCard: ['QueryCard'] },
-      { FiatConvertBroker: ['FiatConvertBrokerOrder'] },
     ]) {
       assert.ok(
         refused(bybitPolicy({ ...trading, permissions: { ...trading.permissions, ...extra } })),
         JSON.stringify(extra),
       )
     }
+  })
+  it('allows sub-account transfers and conversion; a Demo key only needs to trade', () => {
+    for (const extra of [
+      { Wallet: ['AccountTransfer', 'SubMemberTransfer'] },
+      { Wallet: ['SubMemberTransferList'] },
+      { FiatConvertBroker: ['FiatConvertBrokerOrder'] },
+    ])
+      assert.ok(!refused(bybitPolicy({ ...trading, permissions: { ...trading.permissions, ...extra } })))
+    assert.ok(
+      !refused(
+        bybitPolicy({ ...trading, permissions: { ...trading.permissions, Wallet: ['Withdraw'] } }, 'test'),
+      ),
+    )
   })
   it('refuses read-only keys and keys with no contract trading', () => {
     assert.ok(refused(bybitPolicy({ ...trading, readOnly: 1 })))
@@ -72,7 +85,8 @@ describe('OKX keys', () => {
   })
   it('refuses withdrawals, loans, no trading and Spot mode accounts', () => {
     assert.ok(refused(okxPolicy({ perm: 'read_only,trade,withdraw', acctLv: '2' })))
-    assert.ok(refused(okxPolicy({ perm: 'read_only,trade,loan', acctLv: '2' })))
+    assert.ok(!refused(okxPolicy({ perm: 'read_only,trade,loan', acctLv: '2' })))
+    assert.ok(!refused(okxPolicy({ perm: 'read_only,trade,withdraw', acctLv: '2' }, 'test')))
     assert.ok(refused(okxPolicy({ perm: 'read_only', acctLv: '2' })))
     assert.ok(refused(okxPolicy({ perm: 'read_only,trade', acctLv: '1' })))
   })

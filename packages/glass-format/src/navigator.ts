@@ -1,6 +1,7 @@
 import {
   type Card,
   type CardActionVariant,
+  type CardEntry,
   DEMO_EXIT_ACTION,
   type Gesture,
   GLASSES_TIMING,
@@ -29,6 +30,8 @@ import {
   activityView,
   alertChoices,
   alertView,
+  appsOf,
+  appView,
   awayView,
   closedFrame,
   detailView,
@@ -41,6 +44,7 @@ import {
   homeView,
   isPending,
   isProposal,
+  listView,
   type MoreItem,
   moreView,
   recordChoice,
@@ -83,10 +87,20 @@ type Screen =
   /** A deck without a session card (not linked yet): plain cards. */
   | { k: 'cards'; index: number }
   | { k: 'home'; id?: string; index: number }
-  | { k: 'detail'; id: string; index: number; back: Back }
+  /** One app's home: its reason or New trade, its holdings, Orders, History. */
+  | { k: 'app'; card: string; index: number; id?: string }
+  /** What needs the wearer, across apps; each row opens its fix. */
+  | { k: 'needs'; index: number; id?: string }
+  /** A short list of cards to pick from (New trade's coins, New bet's markets). */
+  | { k: 'pick'; title: string; ids: string[]; index: number; id?: string }
+  /** New trade from the menu with several apps that can trade: which one. */
+  | { k: 'choose'; index: number; id?: string }
+  /** A holding opened; swipes move among `ids` (its app's holdings), or every holding. */
+  | { k: 'detail'; id: string; index: number; back: Back; ids?: string[] }
   | { k: 'more'; sel: number; key?: string }
   | { k: 'group'; key: string; index: number; id?: string }
-  | { k: 'activity'; id?: string; index: number }
+  /** Activity, or one app's History (`app`: its connection id). */
+  | { k: 'activity'; id?: string; index: number; app?: string }
   /** An Activity record, frozen as opened: a batch that regroups underneath never changes it. */
   | { k: 'record'; item: LensActivity }
   | { k: 'fills'; item: LensActivity; sel: number }
@@ -121,7 +135,25 @@ type Screen =
   | { k: 'away'; items: LensActivity[] }
 
 /** Screens a frame may take over (final spec, "What interrupts when"). */
-const PASSIVE = new Set<Screen['k']>(['home', 'detail', 'more', 'group', 'activity', 'cards'])
+const PASSIVE = new Set<Screen['k']>([
+  'home',
+  'app',
+  'needs',
+  'pick',
+  'choose',
+  'detail',
+  'more',
+  'group',
+  'activity',
+  'cards',
+])
+
+/** A holding: it opens as Detail, with its chart and its risk in words. */
+const isHolding = (card: Card) => card.kind === 'position' || card.kind === 'prediction'
+
+/** An app's "New trade" (or why it can't trade: its reason row) for the menu's New trade. */
+const tradeEntry = (app: Card): CardEntry | undefined =>
+  app.entries?.find((e) => e.id.startsWith('new:')) ?? app.entries?.find((e) => e.id.startsWith('off:'))
 
 interface Group {
   key: string
@@ -131,9 +163,9 @@ interface Group {
 
 /** Cards that live in More, by what they are. */
 function groupsOf(deck: Card[]): Group[] {
-  const of = (test: (c: Card) => boolean) => deck.filter((c) => !c.row && test(c))
+  // A card an app owns (its holdings, coins, orders, swaps) lives in that app's home.
+  const of = (test: (c: Card) => boolean) => deck.filter((c) => !c.app && !isHolding(c) && test(c))
   const glasses = of((c) => c.id === 'device' || c.id === 'demo')
-  const session = deck.filter((c) => c.kind === 'session')
   return [
     // Watched prices and bets first, then the market context cards.
     {
@@ -141,12 +173,8 @@ function groupsOf(deck: Card[]): Group[] {
       label: 'Watchlist',
       cards: [...of((c) => c.kind === 'watch'), ...of((c) => c.kind === 'market')],
     },
-    {
-      key: 'accounts',
-      label: 'Accounts',
-      cards: [...session, ...of((c) => c.kind === 'account' || c.kind === 'wallet')],
-    },
     { key: 'calls', label: 'Trade calls', cards: of((c) => c.kind === 'call') },
+    { key: 'earn', label: 'Earn', cards: of((c) => c.id === 'earn') },
     { key: 'glasses', label: glasses[0]?.id === 'demo' ? 'Read-only demo' : 'Glasses', cards: glasses },
   ].filter((g) => g.cards.length > 0 || g.key === 'watch')
 }
@@ -258,29 +286,56 @@ export class Navigator {
     return modeLabel(session?.mode, session?.readOnlyDemo)
   }
 
-  private get rows(): Card[] {
-    return homeEntries(this.deck).flatMap((e) => (e.k === 'row' ? [e.card] : []))
+  /** Every holding, riskiest first as the server sends them. */
+  private get holdings(): Card[] {
+    return this.deck.filter(isHolding)
+  }
+
+  /** The holdings an app's home lists, in its order (Detail swipes among them). */
+  private holdingIds(app: Card | undefined): string[] | undefined {
+    if (!app) return undefined
+    return (app.entries ?? []).flatMap((e) => {
+      const card = e.go?.to === 'card' ? this.card(e.go.id) : undefined
+      return card && isHolding(card) ? [card.id] : []
+    })
+  }
+
+  /** What Detail swipes through: the opener's list when it has one, else every holding. */
+  private siblings(top: Extract<Screen, { k: 'detail' }>): Card[] {
+    const ids = top.ids?.filter((id) => this.card(id))
+    return ids?.length ? ids.flatMap((id) => this.card(id) ?? []) : this.holdings
+  }
+
+  /** The apps that can start a trade now, for New trade from the menu. */
+  private tradeApps(): Card[] {
+    return appsOf(this.deck).filter((a) => a.entries?.some((e) => e.id.startsWith('new:')))
   }
 
   private moreItems(): (MoreItem & { group?: Group })[] {
-    const groups = groupsOf(this.deck)
+    const groups = groupsOf(this.deck).filter((g) => g.key !== 'watch')
     const head = groups.filter((g) => g.key !== 'glasses')
     const glasses = groups.find((g) => g.key === 'glasses')
     return [
-      { key: 'activity', label: 'Activity' },
       ...head.map((g) => ({ key: g.key, label: g.label, group: g })),
       ...(glasses ? [{ key: glasses.key, label: glasses.label, group: glasses }] : []),
       { key: 'help', label: 'How to use' },
     ]
   }
 
+  /** What the Even menu's switches say now: Pause or Resume, Practice or Real. */
+  menuState(): { paused: boolean; mode?: 'live' | 'test' } {
+    const session = this.deck.find((card) => card.kind === 'session')
+    return { paused: Boolean(session?.actions.length), mode: session?.mode }
+  }
+
   /** The Activity list as it reads: requests still pending first (soonest deadline), then the rest, newest first. */
-  private activityEntries(): ActivityEntry[] {
+  private activityEntries(app?: string): ActivityEntry[] {
     const now = Date.now()
-    const pending = this.activity
+    const mine = app ? this.activity.filter((a) => a.app === app) : this.activity
+    const pending = mine
       .filter((a) => isPending(a, now))
       .sort((a, b) => (a.proposal?.expiresAt ?? 0) - (b.proposal?.expiresAt ?? 0))
-    const rest = this.activity.filter((a) => !isPending(a, now))
+    const rest = mine.filter((a) => !isPending(a, now))
     const entries: ActivityEntry[] = [...pending, ...rest].map((item) => ({ k: 'event', item }))
     return this.activityMore ? [...entries, { k: 'older' }] : entries
   }
@@ -320,7 +375,35 @@ export class Navigator {
 
   setDeck(cards: Card[]): void {
     const wasOrganised = this.organised
+    const before = this.deck.find((c) => c.kind === 'session')?.mode
     this.deck = cards
+    const after = this.deck.find((c) => c.kind === 'session')?.mode
+    if (wasOrganised && this.organised && before && after && before !== after) {
+      // Real ⇄ Practice: nothing reviewed on the other network can be sent. Home, and say so.
+      const home = { k: 'home' as const, index: 0, id: entryId(homeEntries(this.deck)[0]) }
+      const reviewing = this.stack.some((s) => s.k === 'review' || s.k === 'actions')
+      // A send already on its way finishes in front; under it there is only Home, so Back never
+      // lands on the other network's review.
+      if (this.top.k === 'sending') this.stack = [home, this.top]
+      else this.stack = [home]
+      if (reviewing && this.top.k !== 'sending')
+        this.push({
+          k: 'notice',
+          card: {
+            id: `switched:${after}`,
+            kind: 'notice',
+            title: `Switched to ${modeLabel(after)}`,
+            mode: after,
+            body: [
+              { text: 'Nothing was sent', tone: 'bright' },
+              { text: `You're on ${modeLabel(after)} now`, tone: 'normal' },
+            ],
+            actions: [],
+          },
+        })
+      this.emit()
+      return
+    }
     if (!this.organised) {
       const index = this.stack[0]?.k === 'cards' ? this.stack[0].index : 0
       this.stack = [{ k: 'cards', index: clamp(index, cards.length) }]
@@ -340,7 +423,6 @@ export class Navigator {
    */
   private keepPlaces(): void {
     const entries = homeEntries(this.deck)
-    const rows = this.rows
     const kept: Screen[] = []
     for (const s of this.stack) {
       if (s.k === 'home') {
@@ -348,11 +430,42 @@ export class Navigator {
         const index = at >= 0 ? at : clamp(s.index, entries.length)
         kept.push({ k: 'home', id: entryId(entries[index]), index })
       } else if (s.k === 'detail') {
+        const rows = this.siblings(s)
         const at = rows.findIndex((c) => c.id === s.id)
         if (at >= 0) kept.push({ ...s, index: at })
         else if (rows.length) {
           const index = clamp(s.index, rows.length)
           kept.push({ ...s, id: rows[index]!.id, index })
+        }
+      } else if (s.k === 'app') {
+        // The app is gone (disconnected, or the other network): its home goes with it.
+        const app = this.card(s.card)
+        const list = app?.entries ?? []
+        if (app) {
+          const at = s.id ? list.findIndex((e) => e.id === s.id) : -1
+          const index = at >= 0 ? at : clamp(s.index, list.length)
+          kept.push({ ...s, index, id: list[index]?.id })
+        }
+      } else if (s.k === 'needs') {
+        const list = this.card('needs')?.entries ?? []
+        if (list.length) {
+          const at = s.id ? list.findIndex((e) => e.id === s.id) : -1
+          const index = at >= 0 ? at : clamp(s.index, list.length)
+          kept.push({ ...s, index, id: list[index]?.id })
+        }
+      } else if (s.k === 'pick') {
+        const ids = s.ids.filter((id) => this.card(id))
+        if (ids.length) {
+          const at = s.id ? ids.indexOf(s.id) : -1
+          const index = at >= 0 ? at : clamp(s.index, ids.length)
+          kept.push({ ...s, index, id: ids[index] })
+        }
+      } else if (s.k === 'choose') {
+        const apps = this.tradeApps()
+        if (apps.length) {
+          const at = s.id ? apps.findIndex((a) => a.id === s.id) : -1
+          const index = at >= 0 ? at : clamp(s.index, apps.length)
+          kept.push({ ...s, index, id: apps[index]?.id })
         }
       } else if (s.k === 'group') {
         const group = groupsOf(this.deck).find((g) => g.key === s.key)
@@ -427,10 +540,127 @@ export class Navigator {
     this.emit()
   }
 
-  private openActivity(): void {
-    const first = this.activityEntries()[0]
-    this.push({ k: 'activity', index: 0, id: first?.k === 'event' ? first.item.id : undefined })
+  private openActivity(app?: string): void {
+    const first = this.activityEntries(app)[0]
+    this.push({ k: 'activity', index: 0, id: first?.k === 'event' ? first.item.id : undefined, app })
     this.markSeen()
+  }
+
+  /**
+   * Menu → New trade: the coins of the app in view, or of the only app that
+   * can trade; with several, which app first. An app that can't trade says why.
+   */
+  newTrade(): void {
+    if (!this.organised || this.top.k === 'sending') return
+    const apps = appsOf(this.deck)
+    const inView = [...this.stack]
+      .reverse()
+      .map((s) =>
+        s.k === 'app'
+          ? s.card
+          : s.k === 'pick'
+            ? this.card(s.ids[0] ?? '')?.app && `app:${this.card(s.ids[0] ?? '')?.app}`
+            : s.k === 'detail'
+              ? this.card(s.id)?.app && `app:${this.card(s.id)?.app}`
+              : undefined,
+      )
+      .find((id): id is string => Boolean(id))
+    const tradeable = this.tradeApps()
+    const viewed = inView ? apps.find((a) => a.id === inView) : undefined
+    // The app on screen when it trades (or says why it can't); else the only app, or the only one that trades.
+    const target = [
+      viewed,
+      apps.length === 1 ? apps[0] : undefined,
+      tradeable.length === 1 ? tradeable[0] : undefined,
+    ].find((a) => a !== undefined && tradeEntry(a) !== undefined)
+    const entry = target ? tradeEntry(target) : undefined
+    if (target && entry) this.go(entry, target)
+    else if (tradeable.length > 1) this.push({ k: 'choose', index: 0, id: tradeable[0]?.id })
+    else
+      this.push({
+        k: 'notice',
+        card: {
+          id: 'no-trade',
+          kind: 'notice',
+          title: 'New trade',
+          body: apps.length
+            ? [
+                { text: 'No app here can open a trade now', tone: 'bright' },
+                ...apps
+                  .slice(0, 3)
+                  .map((a) => ({ text: `${a.title} · ${a.off ?? 'no trading'}`, tone: 'normal' as const })),
+              ]
+            : [
+                { text: 'No app connected here', tone: 'bright' },
+                { text: 'Connect one on the website', tone: 'normal' },
+              ],
+          actions: [],
+        },
+      })
+    this.emit()
+  }
+
+  /**
+   * A list row's Tap: a holding's Detail (swipes stay in its app), a card's
+   * actions, straight to a review, a list of coins, this app's History, or a
+   * few words on what to do. False when the row only informs.
+   */
+  private go(entry: CardEntry, owner?: Card, from: 'home' | 'list' = 'list'): boolean {
+    const go = entry.go
+    if (!go) return false
+    switch (go.to) {
+      case 'card': {
+        const card = this.card(go.id)
+        if (!card) return false
+        if (isHolding(card)) {
+          const ids = owner?.kind === 'app' ? this.holdingIds(owner) : undefined
+          const list = ids ?? this.holdings.map((c) => c.id)
+          this.push({
+            k: 'detail',
+            id: card.id,
+            index: Math.max(0, list.indexOf(card.id)),
+            back: from === 'home' ? 'home' : 'back',
+            ids,
+          })
+          return true
+        }
+        if (this.open(card, 'deck', true)) return true
+        this.push({ k: 'notice', card })
+        return true
+      }
+      case 'action': {
+        const card = this.card(go.card)
+        if (!card || !sizesOf(card, go.action)) return false
+        if (this.blockedAction(card, go.action)) return true
+        this.push({ k: 'review', card, actionId: go.action, origin: 'deck', since: 0 })
+        return true
+      }
+      case 'pick': {
+        const ids = go.ids.filter((id) => this.card(id))
+        if (!ids.length) return false
+        this.push({ k: 'pick', title: go.title, ids, index: 0, id: ids[0] })
+        return true
+      }
+      case 'history':
+        this.openActivity(go.app)
+        return true
+      case 'say':
+        this.push({
+          k: 'notice',
+          card: {
+            id: `say:${entry.id}`,
+            kind: 'notice',
+            title: go.title,
+            mode: owner?.mode,
+            body: go.lines.map((text, i) => ({
+              text,
+              tone: i === 0 ? ('bright' as const) : ('normal' as const),
+            })),
+            actions: [],
+          },
+        })
+        return true
+    }
   }
 
   // ── Things arriving ───────────────────────────────────────────────────────
@@ -859,6 +1089,14 @@ export class Navigator {
         return this.onCards(top, gesture, step)
       case 'home':
         return this.onHome(top, gesture, step)
+      case 'app':
+        return this.onApp(top, gesture, step)
+      case 'needs':
+        return this.onNeeds(top, gesture, step)
+      case 'pick':
+        return this.onPick(top, gesture, step)
+      case 'choose':
+        return this.onChoose(top, gesture, step)
       case 'detail':
         return this.onDetail(top, gesture, step)
       case 'more':
@@ -908,6 +1146,13 @@ export class Navigator {
       case 'frame':
         return this.onFrame(top, gesture, step)
       case 'notice':
+        if (gesture === 'tap' && top.card.kind === 'receipt' && top.card.record) {
+          const record = this.activity.find((a) => a.id === top.card.record)
+          this.stack.pop()
+          if (record) this.push({ k: 'record', item: record })
+          else this.openActivity()
+          return true
+        }
         if (gesture === 'tap' && this.open(top.card, 'notice', false)) return true
         if (gesture !== 'tap' && gesture !== 'double') return false
         this.pop()
@@ -1025,27 +1270,120 @@ export class Navigator {
     }
     const entry = entries[top.index]
     if (!entry) return false
-    if (entry.k === 'more') this.push({ k: 'more', sel: 0 })
-    else if (entry.k === 'row') {
-      const index = this.rows.findIndex((c) => c.id === entry.card.id)
-      this.push({ k: 'detail', id: entry.card.id, index, back: 'home' })
-    } else return this.open(entry.card, 'deck', true)
-    return true
+    switch (entry.k) {
+      case 'resume':
+        return this.open(entry.card, 'deck', true)
+      case 'needs':
+        this.push({ k: 'needs', index: 0, id: entry.card.entries?.[0]?.id })
+        return true
+      case 'app':
+        this.push({ k: 'app', card: entry.card.id, index: 0, id: entry.card.entries?.[0]?.id })
+        return true
+      case 'entry':
+        return this.go(entry.entry, entry.card, 'home')
+      case 'watchlist': {
+        // The Watchlist list: a coin opens its New trade, a bet its card.
+        const list = this.card('watchlist')
+        if (list?.entries) {
+          this.push({ k: 'app', card: 'watchlist', index: 0, id: list.entries[0]?.id })
+          return true
+        }
+        const watch = groupsOf(this.deck).find((g) => g.key === 'watch')
+        this.push({ k: 'group', key: 'watch', index: 0, id: watch?.cards[0]?.id })
+        return true
+      }
+      case 'activity':
+        this.openActivity()
+        return true
+      case 'more':
+        this.push({ k: 'more', sel: 0 })
+        return true
+    }
+  }
+
+  /** A list of entries (an app's home, Needs you): swipe, Tap goes, Double-tap back. */
+  private onEntries(
+    top: Extract<Screen, { k: 'app' } | { k: 'needs' }>,
+    owner: Card | undefined,
+    gesture: Gesture,
+    step: number,
+  ): boolean {
+    const list = owner?.entries ?? []
+    if (gesture === 'double') {
+      this.pop()
+      return true
+    }
+    if (step) {
+      const index = clamp(top.index + step, list.length)
+      if (index === top.index) return false
+      this.replaceTop({ ...top, index, id: list[index]?.id })
+      return true
+    }
+    const entry = list[top.index]
+    return entry ? this.go(entry, owner) : false
+  }
+
+  private onApp(top: Extract<Screen, { k: 'app' }>, gesture: Gesture, step: number): boolean {
+    return this.onEntries(top, this.card(top.card), gesture, step)
+  }
+
+  private onNeeds(top: Extract<Screen, { k: 'needs' }>, gesture: Gesture, step: number): boolean {
+    return this.onEntries(top, this.card('needs'), gesture, step)
+  }
+
+  private onPick(top: Extract<Screen, { k: 'pick' }>, gesture: Gesture, step: number): boolean {
+    const cards = top.ids.flatMap((id) => this.card(id) ?? [])
+    if (gesture === 'double') {
+      this.pop()
+      return true
+    }
+    if (step) {
+      const index = clamp(top.index + step, cards.length)
+      if (index === top.index) return false
+      this.replaceTop({ ...top, index, id: cards[index]?.id })
+      return true
+    }
+    const card = cards[top.index]
+    return card ? this.open(card, 'deck', true) : false
+  }
+
+  private onChoose(top: Extract<Screen, { k: 'choose' }>, gesture: Gesture, step: number): boolean {
+    const apps = this.tradeApps()
+    if (gesture === 'double') {
+      this.pop()
+      return true
+    }
+    if (step) {
+      const index = clamp(top.index + step, apps.length)
+      if (index === top.index) return false
+      this.replaceTop({ ...top, index, id: apps[index]?.id })
+      return true
+    }
+    const app = apps[top.index]
+    const entry = app ? tradeEntry(app) : undefined
+    if (!app || !entry) return false
+    // The choice is made: New trade's coins replace it, so Back goes to where the menu was opened.
+    this.stack.pop()
+    return this.go(entry, app)
   }
 
   private onDetail(top: Extract<Screen, { k: 'detail' }>, gesture: Gesture, step: number): boolean {
-    const rows = this.rows
+    const rows = this.siblings(top)
     const at = rows.findIndex((c) => c.id === top.id)
     if (step) {
       const index = clamp(at + step, rows.length)
       const next = rows[index]
       if (index === at || !next) return false
       this.replaceTop({ ...top, id: next.id, index })
-      // Home's pointer follows, so Back lands on the holding last looked at.
+      // The list's pointer follows, so Back lands on the holding last looked at.
       const below = this.stack[this.stack.length - 2]
       if (below?.k === 'home') {
         const home = homeEntries(this.deck).findIndex((e) => entryId(e) === next.id)
         if (home >= 0) this.stack[this.stack.length - 2] = { k: 'home', index: home, id: next.id }
+      } else if (below?.k === 'app' || below?.k === 'needs') {
+        const list = (below.k === 'app' ? this.card(below.card) : this.card('needs'))?.entries ?? []
+        const at2 = list.findIndex((e) => e.go?.to === 'card' && e.go.id === next.id)
+        if (at2 >= 0) this.stack[this.stack.length - 2] = { ...below, index: at2, id: list[at2]?.id }
       }
       return true
     }
@@ -1071,8 +1409,7 @@ export class Navigator {
     }
     const item = items[top.sel]
     if (!item) return false
-    if (item.key === 'activity') this.openActivity()
-    else if (item.key === 'help') this.push({ k: 'help', page: 0 })
+    if (item.key === 'help') this.push({ k: 'help', page: 0 })
     else if (item.group) this.push({ k: 'group', key: item.key, index: 0, id: item.group.cards[0]?.id })
     else return false
     return true
@@ -1096,14 +1433,14 @@ export class Navigator {
   }
 
   private onActivity(top: Extract<Screen, { k: 'activity' }>, gesture: Gesture, step: number): boolean {
-    const entries = this.activityEntries()
+    const entries = this.activityEntries(top.app)
     const at = top.id ? entries.findIndex((e) => e.k === 'event' && e.item.id === top.id) : -1
     const current = at >= 0 ? at : clamp(top.index, entries.length)
     if (step) {
       const index = clamp(current + step, entries.length)
       if (index === current) return false
       const entry = entries[index]
-      this.replaceTop({ k: 'activity', index, id: entry?.k === 'event' ? entry.item.id : undefined })
+      this.replaceTop({ ...top, index, id: entry?.k === 'event' ? entry.item.id : undefined })
       return true
     }
     if (gesture === 'double') {
@@ -1138,7 +1475,8 @@ export class Navigator {
     }
     if (step) {
       // The records around it in this list (pending requests open frames, not records).
-      const records = this.activityEntries().flatMap((e) =>
+      const below = this.stack[this.stack.length - 2]
+      const records = this.activityEntries(below?.k === 'activity' ? below.app : undefined).flatMap((e) =>
         e.k === 'event' && !isPending(e.item, Date.now()) ? [e.item] : [],
       )
       const at = records.findIndex((a) => a.id === item.id)
@@ -1150,7 +1488,7 @@ export class Navigator {
     const choice = recordChoice(item, Boolean(item.cardId && this.card(item.cardId)))
     if (choice === 'fills') this.push({ k: 'fills', item, sel: 0 })
     else if (choice === 'position' && item.cardId) {
-      const index = this.rows.findIndex((c) => c.id === item.cardId)
+      const index = this.holdings.findIndex((c) => c.id === item.cardId)
       this.push({ k: 'detail', id: item.cardId, index: Math.max(0, index), back: 'back' })
     } else return false
     return true
@@ -1304,7 +1642,7 @@ export class Navigator {
     this.closeFrame(top)
     const holding = card.opens && card.status === undefined ? this.card(card.opens) : undefined
     if (holding) {
-      const index = this.rows.findIndex((c) => c.id === holding.id)
+      const index = this.holdings.findIndex((c) => c.id === holding.id)
       this.push({ k: 'detail', id: holding.id, index: Math.max(0, index), back: 'back' })
     } else this.openActivity()
     return true
@@ -1344,7 +1682,10 @@ export class Navigator {
       case 'frame':
         return alertView(top.card, top.sel, ctx)
       case 'notice':
-        return cardView(top.card, ctx)
+        // A Result that arrived later (an Unknown settled, a wallet answered) reads like any Result.
+        return top.card.kind === 'receipt' && top.card.status
+          ? resultView(top.card, ctx)
+          : cardView(top.card, ctx)
       case 'actions': {
         const card = top.live ? (this.card(top.card.id) ?? top.card) : top.card
         return actionsView(card, clamp(top.sel, card.actions.length), ctx)
@@ -1387,8 +1728,64 @@ export class Navigator {
       }
       case 'home':
         return this.deck.length ? homeView(this.deck, top.index, ctx) : null
+      case 'app': {
+        const app = this.card(top.card)
+        return app
+          ? appView(app, clamp(top.index, app.entries?.length ?? 0), ctx)
+          : homeView(this.deck, 0, ctx)
+      }
+      case 'needs': {
+        const needs = this.card('needs')
+        const list = needs?.entries ?? []
+        return listView(
+          {
+            header: [['Needs you', this.mode].filter(Boolean).join(' · '), 'Needs you'],
+            rows: list.map((e) => ({ text: e.text, needs: e.needs, tap: e.go ? 'Tap: fix' : null })),
+            selected: clamp(top.index, list.length),
+            back: 'back',
+          },
+          ctx,
+        )
+      }
+      case 'pick': {
+        const cards = top.ids.flatMap((id) => this.card(id) ?? [])
+        // One coin on several apps (from the Watchlist): each row names its app.
+        const several = new Set(cards.map((c) => c.app)).size > 1
+        const appOf = (c: Card) => (c.app ? this.card(`app:${c.app}`)?.title : undefined)
+        const app = !several && cards[0]?.app ? this.card(`app:${cards[0].app}`) : undefined
+        return listView(
+          {
+            header: [
+              [top.title, app?.title, this.mode].filter(Boolean).join(' · '),
+              [top.title, app?.title].filter(Boolean).join(' · '),
+              top.title,
+            ],
+            rows: cards.map((c) => ({
+              text: several
+                ? [appOf(c), c.row?.text ?? c.title].filter(Boolean).join(' · ')
+                : (c.row?.text ?? c.title),
+              tap: c.actions.length > 1 ? 'Tap: long or short' : c.actions.length ? 'Tap: review' : null,
+            })),
+            selected: clamp(top.index, cards.length),
+            back: 'back',
+          },
+          ctx,
+        )
+      }
+      case 'choose': {
+        const apps = this.tradeApps()
+        return listView(
+          {
+            header: [['New trade', this.mode].filter(Boolean).join(' · '), 'New trade'],
+            rows: apps.map((a) => ({ text: a.row?.text ?? a.title, tap: 'Tap: choose' })),
+            selected: clamp(top.index, apps.length),
+            back: 'back',
+          },
+          ctx,
+        )
+      }
       case 'detail': {
-        const rows = this.rows
+        const rows = this.siblings(top)
         const index = rows.findIndex((c) => c.id === top.id)
         const card = rows[index] ?? this.card(top.id)
         return card
@@ -1404,7 +1801,7 @@ export class Navigator {
         return emptyGroup(group?.label ?? 'More', this.mode, ctx)
       }
       case 'activity': {
-        const entries = this.activityEntries()
+        const entries = this.activityEntries(top.app)
         const at = top.id ? entries.findIndex((e) => e.k === 'event' && e.item.id === top.id) : -1
         return activityView(
           entries,
@@ -1412,6 +1809,7 @@ export class Navigator {
           this.mode,
           ctx,
           this.activityLoading,
+          top.app ? this.card(`app:${top.app}`)?.title : undefined,
         )
       }
       case 'record': {

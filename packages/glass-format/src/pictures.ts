@@ -236,6 +236,10 @@ const ICON_DRAW: Record<LensIcon, IconDraw> = {
   up: icons.arrowUp,
   down: icons.arrowDown,
   bell: icons.bell,
+  // A Result's mark: sent, waiting (or Sōba still checking), not sent.
+  check: icons.check,
+  clock: icons.clock,
+  cross: icons.cross,
 }
 
 /** An alert's icon as one 48×48 tile, at the right of its first two lines. */

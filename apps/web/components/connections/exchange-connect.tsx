@@ -279,6 +279,8 @@ function GuideParts({ guide, venue }: { guide: AccountGuide; venue: ExchangeVenu
 
 function Chips({ label, items, tone }: { label: string; items: string[]; tone: 'on' | 'off' }) {
   const Icon = tone === 'on' ? Check : X
+  // A Demo key has nothing to leave off: its money is fake.
+  if (items.length === 0) return null
   return (
     <div className="flex flex-col gap-1.5">
       <p className="text-xs text-muted-ink">{label}</p>
