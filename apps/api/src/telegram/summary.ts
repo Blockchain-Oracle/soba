@@ -4,6 +4,7 @@ import { liveConnections } from '../connections/repo'
 import { portfolioHistory } from '../history/history'
 import { liveFor } from '../live/user-live'
 import { html, send } from './api'
+import { sendPanel } from './panels'
 import { allLinks, type TelegramLinkRow, updateLink } from './repo'
 
 /**
@@ -56,7 +57,9 @@ async function sendDue(link: TelegramLinkRow): Promise<void> {
   const { day, hour } = localNow(link.timeZone)
   if (hour < link.summaryHour || link.lastSummaryOn === day) return
   await updateLink(link.userId, { lastSummaryOn: day })
-  await send(link.chatId, await summaryText(link.userId))
+  // The day as a picture (R6-10); the text if the picture can't be sent.
+  if (!(await sendPanel(link.chatId, link.userId, 'today')))
+    await send(link.chatId, await summaryText(link.userId))
 }
 
 export function startTelegramSummaries(): void {

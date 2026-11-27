@@ -1,0 +1,266 @@
+import { BRAND } from '@soba/brand'
+import { formatUsd, type Mode, VENUES, type VenueId } from '@soba/core'
+import { appLogo, box, coinLogo, DOWN, disc, type El, FAINT, INK, img, MUTED, spark, stage, UP } from './draw'
+
+const signed = (n: number) => `${n >= 0 ? '+' : '−'}${formatUsd(Math.abs(n))}`
+const pct = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(1)}%`
+
+/** What the home and the day pictures show. */
+export interface DayData {
+  mode: Mode
+  worthUsd: number | null
+  todayUsd: number | null
+  todayPct: number | null
+  /** The day's values, oldest first, for the line. */
+  day: (number | null)[]
+  open: number
+  callsWaiting: number
+  glassesOn: boolean
+  apps: { venue: VenueId; valueUsd: number | null }[]
+}
+
+function worthBlock(d: DayData, label: string): El {
+  const up = (d.todayUsd ?? 0) >= 0
+  return box(
+    { alignItems: 'flex-end', justifyContent: 'space-between', gap: 40 },
+    box(
+      { flexDirection: 'column', gap: 6 },
+      box({ fontSize: 26, color: MUTED }, label),
+      box(
+        { fontSize: 112, letterSpacing: -4, lineHeight: 1 },
+        d.worthUsd === null ? '—' : formatUsd(d.worthUsd),
+      ),
+      d.todayUsd !== null
+        ? box(
+            { fontSize: 34, color: up ? UP : DOWN, marginTop: 8 },
+            `${signed(d.todayUsd)}${d.todayPct !== null ? ` · ${pct(d.todayPct)}` : ''} today`,
+          )
+        : box({ fontSize: 30, color: FAINT, marginTop: 8 }, 'The day’s change shows after a day of history'),
+    ),
+    spark(d.day, 420, 150, up),
+  )
+}
+
+function appRow(apps: DayData['apps']): El {
+  return box(
+    { gap: 28, alignItems: 'center' },
+    ...apps
+      .slice(0, 4)
+      .map((a) =>
+        box(
+          { alignItems: 'center', gap: 12, fontSize: 26 },
+          disc(appLogo(a.venue), 40),
+          box(
+            { flexDirection: 'column' },
+            box({ fontSize: 20, color: FAINT }, VENUES[a.venue].name),
+            a.valueUsd === null ? '—' : formatUsd(a.valueUsd),
+          ),
+        ),
+      ),
+  )
+}
+
+const glasses = (on: boolean) =>
+  box(
+    { alignItems: 'center', gap: 10, fontSize: 24, color: on ? BRAND.lens : FAINT },
+    box({ width: 12, height: 12, borderRadius: 999, background: on ? BRAND.lens : FAINT }),
+    on ? 'Glasses on' : 'Glasses off',
+  )
+
+/** Home: what everything is worth, today's change and its line, the apps, what's open, and the glasses. */
+export function homeCard(d: DayData): El {
+  return stage(
+    { glow: (d.todayUsd ?? 0) >= 0 ? 'up' : 'down', right: [glasses(d.glassesOn)], mode: d.mode },
+    worthBlock(d, 'Worth'),
+    box(
+      { alignItems: 'flex-end', justifyContent: 'space-between' },
+      appRow(d.apps),
+      box(
+        { flexDirection: 'column', alignItems: 'flex-end', fontSize: 26, color: MUTED, gap: 4 },
+        `${d.open} open`,
+        d.callsWaiting
+          ? box({ color: INK }, `${d.callsWaiting} ${d.callsWaiting === 1 ? 'call' : 'calls'} waiting`)
+          : null,
+      ),
+    ),
+  )
+}
+
+/** Your day: the same numbers under a date, for the daily picture. */
+export function dayCard(d: DayData, date: string): El {
+  return stage(
+    { glow: (d.todayUsd ?? 0) >= 0 ? 'up' : 'down', right: [date], mode: d.mode },
+    worthBlock(d, 'Your day'),
+    box(
+      { alignItems: 'flex-end', justifyContent: 'space-between' },
+      appRow(d.apps),
+      box({ fontSize: 26, color: MUTED }, `${d.open} open`),
+    ),
+  )
+}
+
+/** What's open, across apps: up to six rows, biggest first. */
+export interface OpenRow {
+  symbol: string
+  side: 'long' | 'short' | 'yes' | 'no'
+  leverage: number | null
+  venue: VenueId
+  valueUsd: number
+  pnlUsd: number
+  pnlPct: number | null
+}
+
+export function openCard(rows: OpenRow[], mode: Mode): El {
+  const shown = rows.slice(0, 6)
+  return stage(
+    { right: ['Open now'], mode },
+    box(
+      { flexDirection: 'column', gap: 14, marginTop: 16 },
+      ...(shown.length
+        ? shown.map((r) =>
+            box(
+              { alignItems: 'center', gap: 18, fontSize: 30 },
+              disc(coinLogo(r.symbol), 44),
+              box(
+                { width: 330, gap: 10, alignItems: 'baseline' },
+                r.symbol,
+                box(
+                  { color: r.side === 'long' || r.side === 'yes' ? UP : DOWN, fontSize: 26 },
+                  r.side === 'long' ? 'Long' : r.side === 'short' ? 'Short' : r.side === 'yes' ? 'Yes' : 'No',
+                ),
+                r.leverage ? box({ color: MUTED, fontSize: 24 }, `${r.leverage}x`) : null,
+              ),
+              img(appLogo(r.venue), 30, { borderRadius: 8 }),
+              box({ width: 220, justifyContent: 'flex-end', color: MUTED }, formatUsd(r.valueUsd)),
+              box(
+                { width: 300, justifyContent: 'flex-end', color: r.pnlUsd >= 0 ? UP : DOWN },
+                `${signed(r.pnlUsd)}${r.pnlPct !== null ? ` · ${pct(r.pnlPct)}` : ''}`,
+              ),
+            ),
+          )
+        : [box({ fontSize: 40, color: MUTED }, 'Nothing open right now')]),
+    ),
+    rows.length > shown.length
+      ? box({ fontSize: 24, color: FAINT }, `and ${rows.length - shown.length} more`)
+      : box({}),
+  )
+}
+
+/** Someone who hasn't linked yet: the promise, and the lens showing the kind of line Sōba puts there. */
+export function bannerCard(): El {
+  return stage(
+    { glow: 'lens' },
+    box(
+      { flexDirection: 'column', gap: 18 },
+      box(
+        { fontSize: 68, letterSpacing: -2, lineHeight: 1.08, maxWidth: 900 },
+        'Trading calls and alerts, on your glasses',
+      ),
+      box({ fontSize: 30, color: MUTED }, 'Forward a call here. Copy it with a tap. See how it ends.'),
+    ),
+    box(
+      {
+        flexDirection: 'column',
+        gap: 10,
+        alignSelf: 'flex-start',
+        padding: '22px 28px',
+        borderRadius: 18,
+        background: BRAND.lensGround,
+        color: BRAND.lens,
+        fontSize: 26,
+        fontFamily: 'monospace',
+      },
+      'Call · SOL long 3x',
+      box({ opacity: 0.75 }, '▶ Copy $25 on Hyperliquid'),
+    ),
+  )
+}
+
+/** Calls waiting for you: the coin, the trade, who sent it. */
+export interface CallRowData {
+  symbol: string
+  side: 'long' | 'short'
+  leverage: number | null
+  source: string
+  age: string
+}
+
+export function callsCard(rows: CallRowData[], mode: Mode): El {
+  const shown = rows.slice(0, 5)
+  return stage(
+    { right: ['Calls'], mode },
+    box(
+      { flexDirection: 'column', gap: 16, marginTop: 16 },
+      ...(shown.length
+        ? shown.map((r) =>
+            box(
+              { alignItems: 'center', gap: 18, fontSize: 30 },
+              disc(coinLogo(r.symbol), 44),
+              box(
+                { width: 360, gap: 10, alignItems: 'baseline' },
+                r.symbol,
+                box(
+                  { color: r.side === 'long' ? UP : DOWN, fontSize: 26 },
+                  r.side === 'long' ? 'Long' : 'Short',
+                ),
+                r.leverage ? box({ color: MUTED, fontSize: 24 }, `${r.leverage}x`) : null,
+              ),
+              box({ flexGrow: 1, color: MUTED, fontSize: 26 }, r.source),
+              box({ color: FAINT, fontSize: 24 }, r.age),
+            ),
+          )
+        : [
+            box({ fontSize: 40, color: MUTED }, 'No calls waiting'),
+            box({ fontSize: 28, color: FAINT }, 'Forward a trading call to this chat.'),
+          ]),
+    ),
+    box({}),
+  )
+}
+
+/** Add money: each app, what's free where it trades, and what stands in the way. */
+export interface MoneyRow {
+  venue: VenueId
+  freeUsd: number | null
+  totalUsd: number | null
+  /** "all on spot", "$9,988 free", or null when ready. */
+  short: string | null
+  /** The readiness state (`36-money-readiness.md`): ready, checking, unreadable, elsewhere… */
+  state: string
+}
+
+/** A row's state in words and colour: green only when ready, quiet while reading, amber when something's in the way. */
+const moneyState = (r: MoneyRow): { text: string; colour: string } =>
+  r.state === 'ready'
+    ? { text: 'Ready', colour: UP }
+    : r.state === 'checking'
+      ? { text: 'Checking…', colour: FAINT }
+      : r.state === 'unreadable'
+        ? { text: 'Can’t read it now', colour: FAINT }
+        : { text: r.short ?? 'Needs money', colour: '#f4b93c' }
+const unread = (r: MoneyRow) => r.state === 'checking' || r.state === 'unreadable'
+
+export function moneyCard(rows: MoneyRow[], mode: Mode): El {
+  return stage(
+    { right: ['Add money'], mode },
+    box(
+      { flexDirection: 'column', gap: 16, marginTop: 16 },
+      ...rows
+        .slice(0, 5)
+        .map((r) =>
+          box(
+            { alignItems: 'center', gap: 18, fontSize: 30 },
+            disc(appLogo(r.venue), 44),
+            box({ width: 300 }, VENUES[r.venue].name),
+            box(
+              { flexDirection: 'column', width: 300 },
+              box({ fontSize: 20, color: FAINT }, 'Free to trade'),
+              r.freeUsd === null || unread(r) ? '—' : formatUsd(r.freeUsd),
+            ),
+            box({ color: moneyState(r).colour, fontSize: 26 }, moneyState(r).text),
+          ),
+        ),
+    ),
+    box({}),
+  )
+}

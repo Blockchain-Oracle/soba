@@ -1817,6 +1817,17 @@ export class UserLive {
     this.setPrefs({ ...this.prefs, settings })
   }
 
+  /** Until when alerts are paused, from the saved settings (null: not paused). For Telegram's Settings. */
+  async pausedUntil(): Promise<number | null> {
+    const until = (await getAlertPrefs(this.userId)).mutedUntil
+    return until !== null && until > Date.now() ? until : null
+  }
+
+  /** Whether a pair of glasses is worn and connected now (Telegram's home says where calls go first). */
+  get glassesOn(): boolean {
+    return this.looking().length > 0
+  }
+
   /** Mute alerts for ALERTS.muteMs (again restarts the clock), or unmute. Returns the end, or null. */
   async mute(on: boolean): Promise<number | null> {
     const until = await setMuted(this.userId, on)

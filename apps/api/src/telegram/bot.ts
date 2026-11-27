@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { type Bot, InlineKeyboard } from 'grammy'
+import {
+  type Bot,
+  type CallbackQueryContext,
+  type Context,
+  GrammyError,
+  InlineKeyboard,
+  InputFile,
+} from 'grammy'
 import type { Message, User } from 'grammy/types'
 import { callEvents } from '../calls/events'
 import { parsingAvailable } from '../calls/parse'
@@ -16,9 +23,12 @@ import { receiveCall } from '../calls/service'
 import { refreshStatus } from '../calls/status'
 import { env } from '../env'
 import { liveFor } from '../live/user-live'
+import type { FundAction } from '../money/fund'
 import { html, send, setBotUsername } from './api'
 import { telegramClient } from './client'
+import { moneyFor, type Panel, type PanelId, panelFor, sendBanner, sendPanel, settingsPanel } from './panels'
 import { syncBotProfile } from './profile'
+import { png } from './render/draw'
 import { consumeLinkCode, linkForTelegramUser, linkForUser, linkTelegram, updateLink } from './repo'
 import { SHORTCUT_CALLBACK } from './shortcuts'
 
@@ -72,6 +82,15 @@ const HOW_TO = [
 const consentKeyboard = () => new InlineKeyboard().text('Allow', 'consent:yes').text('Not now', 'consent:no')
 
 const fullName = (u: User) => [u.first_name, u.last_name].filter(Boolean).join(' ')
+
+/** The daily picture's hours, in the person's time zone (Settings cycles through them). */
+const SUMMARY_HOURS = [7, 8, 9, 12, 18, 20, 21, 22]
+
+/** Telegram refuses an edit that changes nothing; that's fine. */
+const notModified = (error: unknown) => {
+  if (error instanceof GrammyError && /not modified/i.test(error.description)) return
+  console.warn(`[telegram] panel edit failed: ${String(error).slice(0, 120)}`)
+}
 
 let bot: Bot | null = null
 
@@ -203,23 +222,143 @@ function build(b: Bot): Bot {
         username: ctx.from.username ?? null,
         name: fullName(ctx.from),
       })
+      await sendPanel(String(ctx.chat.id), userId)
       await ctx.reply(`<b>Linked to your Sōba account.</b>\n\n${howTo()}`, { parse_mode: 'HTML' })
       await ctx.reply(CONSENT_TEXT, { parse_mode: 'HTML', reply_markup: consentKeyboard() })
       return
     }
     const link = await linkForTelegramUser(String(ctx.from.id))
-    await ctx.reply(
-      link
-        ? howTo()
-        : 'Hi, I’m Sōba’s bot. I bring trading calls to your glasses and tell you how your trades end.\n\nSign in to link this chat, or try Sōba first: practice accounts, nothing to set up.',
-      {
-        parse_mode: 'HTML',
-        ...(!link ? { reply_markup: connectKeyboard() } : {}),
-      },
-    )
+    if (link) await sendPanel(String(ctx.chat.id), link.userId)
+    else
+      await sendBanner(
+        String(ctx.chat.id),
+        'I bring trading calls to your glasses and tell you how your trades end.\n\nSign in to link this chat, or try Sōba first: practice accounts, nothing to set up.',
+        connectKeyboard(),
+      )
   })
 
   b.command('help', (ctx) => ctx.reply(howTo(), { parse_mode: 'HTML' }))
+
+  // The home panel, and Settings, on request (Telegram asks every bot for /settings).
+  for (const [command, panel] of [
+    ['home', 'home'],
+    ['settings', 'settings'],
+    ['today', 'today'],
+  ] as const)
+    b.command(command, async (ctx) => {
+      if (ctx.chat.type !== 'private' || !ctx.from) return
+      const link = await linkForTelegramUser(String(ctx.from.id))
+      if (!link) {
+        await ctx.reply('Sign in to link this chat to Sōba, or try Sōba first.', {
+          reply_markup: connectKeyboard(),
+        })
+        return
+      }
+      await sendPanel(String(ctx.chat.id), link.userId, panel)
+    })
+
+  /** The person behind a panel tap, only from their own private chat. */
+  const owner = async (ctx: CallbackQueryContext<Context>) => {
+    const link = await linkForTelegramUser(String(ctx.from.id))
+    if (!link || ctx.chat?.type !== 'private' || String(ctx.chat.id) !== link.chatId) {
+      await ctx.answerCallbackQuery({ text: 'Open your own Sōba chat for this.' })
+      return null
+    }
+    return link
+  }
+  /** Show a panel in the tapped message: picture, caption and buttons together. */
+  const show = async (ctx: CallbackQueryContext<Context>, panel: Panel) => {
+    await ctx
+      .editMessageMedia(
+        {
+          type: 'photo',
+          media: new InputFile(await png(panel.picture), 'soba.png'),
+          caption: panel.caption,
+          parse_mode: 'HTML',
+        },
+        { reply_markup: panel.keyboard },
+      )
+      .catch(notModified)
+  }
+  /** Change only the words and buttons (the picture stays). */
+  const words = (ctx: CallbackQueryContext<Context>, caption: string, keyboard: InlineKeyboard) =>
+    ctx.editMessageCaption({ caption, parse_mode: 'HTML', reply_markup: keyboard }).catch(notModified)
+
+  b.callbackQuery(/^p:(home|open|today|calls|money|settings)$/, async (ctx) => {
+    const link = await owner(ctx)
+    if (!link) return
+    await ctx.answerCallbackQuery()
+    await show(ctx, await panelFor(link.userId, ctx.match[1] as PanelId))
+  })
+
+  // Settings switches, edited in place. The same fields as the website's Telegram settings.
+  b.callbackQuery(/^ps:(consent|receipts|alerts|daily|hour|pause)$/, async (ctx) => {
+    const link = await owner(ctx)
+    if (!link) return
+    const what = ctx.match[1]
+    if (what === 'consent') await updateLink(link.userId, { consentAt: link.consentAt ? null : new Date() })
+    if (what === 'receipts') await updateLink(link.userId, { receipts: !link.receipts })
+    if (what === 'alerts') await updateLink(link.userId, { alerts: !link.alerts })
+    if (what === 'daily') await updateLink(link.userId, { dailySummary: !link.dailySummary })
+    if (what === 'hour') {
+      const at = SUMMARY_HOURS.indexOf(link.summaryHour)
+      await updateLink(link.userId, { summaryHour: SUMMARY_HOURS[(at + 1) % SUMMARY_HOURS.length] ?? 20 })
+    }
+    if (what === 'pause') {
+      const live = liveFor(link.userId)
+      await live.mute((await live.pausedUntil()) === null)
+    }
+    await ctx.answerCallbackQuery({ text: 'Saved' })
+    const panel = await settingsPanel(link.userId)
+    if (panel) await words(ctx, panel.caption, panel.keyboard)
+  })
+
+  // Add money: an app's ways in, then a read-back before anything is sent.
+  b.callbackQuery(/^pm:(.+)$/, async (ctx) => {
+    const link = await owner(ctx)
+    if (!link) return
+    await ctx.answerCallbackQuery()
+    const panel = await moneyFor(link.userId, ctx.match[1] ?? '')
+    if (panel) await words(ctx, panel.caption, panel.keyboard)
+  })
+  b.callbackQuery(/^p(t|f)(?<go>!?):(.+)$/, async (ctx) => {
+    const link = await owner(ctx)
+    if (!link) return
+    const [, kind, go, connectionId = ''] = ctx.match
+    const live = liveFor(link.userId)
+    const view = live.fundView(connectionId)
+    const route = view?.routes.find((r) => r.kind === (kind === 't' ? 'top-up' : 'move-funding'))
+    if (!view || !route) {
+      await ctx.answerCallbackQuery({ text: 'That isn’t available now.' })
+      return
+    }
+    const action: FundAction =
+      route.kind === 'move-funding'
+        ? { connectionId, kind: 'funding', coin: route.coin, amountUsd: route.amountUsd }
+        : { connectionId, kind: 'topup' }
+    if (!go) {
+      await ctx.answerCallbackQuery()
+      await words(
+        ctx,
+        [`<b>${html(route.title)}?</b>`, `${html(view.app)} · ${view.world}`, html(route.detail ?? '')]
+          .filter(Boolean)
+          .join('\n'),
+        new InlineKeyboard()
+          .text(kind === 't' ? '✅ Add it' : '✅ Move it', `p${kind}!:${connectionId}`)
+          .text('← Back', `pm:${connectionId}`),
+      )
+      return
+    }
+    await ctx.answerCallbackQuery({ text: 'Sending…' })
+    const { result } = await live.fund(action, { via: 'telegram' })
+    await words(
+      ctx,
+      result.ok
+        ? `✅ <b>${html(result.headline)}</b>${result.detail ? `\n${html(result.detail)}` : ''}`
+        : `❌ <b>Not done:</b> ${html(result.headline)}${result.detail ? `\n${html(result.detail)}` : ''}\nNothing was sent.`,
+      new InlineKeyboard().text('← Add money', 'p:money').text('← Home', 'p:home'),
+    )
+  })
 
   b.command('privacy', async (ctx) => {
     if (!ctx.from) return

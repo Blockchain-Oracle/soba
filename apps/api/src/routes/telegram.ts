@@ -15,6 +15,7 @@ import {
 import { refreshStatus } from '../calls/status'
 import { env } from '../env'
 import { botUsername, send } from '../telegram/api'
+import { sendPanel } from '../telegram/panels'
 import { createLinkCode, linkForUser, unlinkTelegram, updateLink } from '../telegram/repo'
 import { summaryText } from '../telegram/summary'
 import type { AuthedEnv } from './middleware'
@@ -102,7 +103,10 @@ telegramRoutes.post('/summary', async (c) => {
   const userId = c.get('userId')
   const link = await linkForUser(userId)
   if (!link) return c.json({ error: 'Telegram isn’t linked.' }, 404)
-  const sent = await send(link.chatId, await summaryText(userId))
+  // The day as a picture, as the daily one is sent; the text if the picture can't go.
+  const sent =
+    (await sendPanel(link.chatId, userId, 'today')) ||
+    Boolean(await send(link.chatId, await summaryText(userId)))
   return sent ? c.json({ ok: true }) : c.json({ error: 'Telegram didn’t take the message.' }, 502)
 })
 

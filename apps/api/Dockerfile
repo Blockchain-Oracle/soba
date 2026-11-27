@@ -7,6 +7,7 @@ WORKDIR /repo
 FROM base AS deps
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/api/package.json apps/api/
+COPY packages/brand/package.json packages/brand/
 COPY packages/core/package.json packages/core/
 COPY packages/glass-format/package.json packages/glass-format/
 RUN pnpm install --frozen-lockfile --filter @soba/api...
