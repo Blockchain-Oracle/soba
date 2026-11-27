@@ -1,0 +1,7 @@
+{
+  "title": "Build",
+  "description": "How Sōba is built and run",
+  "icon": "Blocks",
+  "root": true,
+  "pages": ["index", "plugin", "api", "run-locally", "judges"]
+}

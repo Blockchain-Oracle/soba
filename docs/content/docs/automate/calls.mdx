@@ -1,0 +1,50 @@
+---
+title: Trade calls
+description: Forward a trading call from Telegram and it lands on your glasses as a ticket you can copy with one read-back, while Sōba scores the caller.
+icon: Megaphone
+---
+
+<Lens src="/lens/call.png" label="On the lens · a Telegram call" alt="Lens 3.0 call frame from @alpha_desk, 2m ago: LONG SOL 5X in bold, 'entry 182-184 · stop 176 · target 198', 'Your size: $2,000 · Bybit · Practice', with Skip this call selected and Review copy below; hint Tap: skip · Double-tap: back" caption="A call on the lens: the ticket, your size and where it would go. Skip is selected first. Drawn by Sōba's Lens 3.0 renderer on a sample account; live, the second choice reads Review this call." />
+
+## Send calls in
+
+Three ways, all in Telegram:
+
+1. **Forward or type** a call in your private chat with the bot.
+2. **Tag the bot** under a call in any group.
+3. **Add the bot** as an admin of a channel.
+
+OpenAI reads the message (screenshots too) into a **ticket**: coin, side, leverage, entry range, stop and targets. Plain checks follow: the entry range is in order, and the stop and targets sit on the right side of it. Only the ticket is kept, never the message.
+
+## On the glasses
+
+| Rule | Value |
+|---|---|
+| Stays on the lens | 4 hours |
+| At once | Up to 3 calls |
+| Choices | **Skip this call** or **Review this call** → "Copy $25 on Bybit" for each app that can trade, plus **Ignore this call** |
+| Too old | A forward older than 24 hours can't be copied |
+
+## How a copy is sized
+
+| | |
+|---|---|
+| Margin | Your preset, $25 by default (or all that's free, when less) |
+| Leverage | The lower of the call's leverage and your preset maximum (5x by default) |
+| Exits | The call's stop and its first target ride with the entry |
+| Refused | When the price is already past the first target or the stop |
+| Apps | Hyperliquid, Binance, Bybit, OKX |
+
+Every copy is read back and checked against your free money and your per-order cap, the same as any trade. Copy from the lens or from Telegram (Copy → pick the app → read-back → ✅ Copy it). The website lists calls and can ignore them, but it can't copy one: review it on your glasses or in Telegram.
+
+## Callers
+
+**Automate → Callers** lists who your calls come from, with "N calls · last …" and a hit rate: how often the first target came before the stop. Sōba follows each call's price for 7 days to score it. Open a caller for their last 10 calls and **Mute this caller**: muted calls are still read and scored, and shown nowhere.
+
+## The result card
+
+When a copied call closes (within 14 days), Telegram gets a result picture with **Share ↗**. It opens a public page on the website, `/share/pnl`, showing the percent and the prices, never the amounts, with **Try Sōba free**.
+
+<Callout type="warn" title="Where copies happen">
+Copying needs an app that can open trades (Hyperliquid, Binance, Bybit or OKX). The website's Callers tab doesn't copy; review the call on your glasses or in Telegram.
+</Callout>

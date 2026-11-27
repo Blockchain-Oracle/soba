@@ -1,0 +1,56 @@
+---
+title: Alerts and the watchlist
+description: Price lines you set once, plus every fill, stop, call and wallet move, arriving on the lens, the website and Telegram together.
+icon: Bell
+---
+
+<Lens src="/lens/liquidation.png" label="On the lens · a liquidation alert" alt="Lens 3.0 danger card titled Liquidation: a circled warning icon, LIQUIDATION and ~4 min pills, ETH SHORT 25X in bold, '4.8% from liquidation · Hyperliquid', 'Close half or add margin now', with Done selected and View position below; hint Tap: done · Double-tap: back" caption="The danger card for a position near liquidation. Alerts never carry trade buttons: View position leads to the position's own read-back. Drawn by Sōba's Lens 3.0 renderer on a sample account; live, the pill reads RISK." />
+
+## Price alerts
+
+<Shot src="/shots/price-alerts.webp" alt="Automate on the website, Price alerts tab: the search field 'Add a coin or market: BTC, HYPE, Fed rate cut' and the starter coins BTC, ETH, SOL and HYPE" url="usesoba.xyz/app/automate?tab=prices" caption="Automate → Price alerts: search a coin or a Polymarket outcome, or start from BTC, ETH, SOL or HYPE." />
+
+| Step | On the website |
+|---|---|
+| Watch | Search "Add a coin or market: BTC, HYPE, Fed rate cut" — Hyperliquid coins and Polymarket outcomes. Each row shows the price and today's change. |
+| Set | **Alert** → the coin's price in dollars, or the outcome's odds in cents → "Alert once when it rises above / falls below…" → **Save alert** |
+| Fired | The chip reads "Hit $X at 14:05" with **Turn on again**. Each alert fires **once**. |
+| Limits | 12 watched items, 3 alerts each ("N of 12") |
+
+The same list is the **Watchlist** on Home and on the lens, where each coin reads like "BTC · $63,050 · +2.1%" and a tap opens its New trade.
+
+<Lens src="/lens/watchlist.png" size="sm" label="On the lens · Watchlist" alt="Lens 3.0 Watchlist: a ticker line with HYPE and SOL moves, then rows BTC 91,230 +0.4% (selected), ETH, HYPE and SOL with their prices and changes; hint Tap: open BTC · Double-tap: back" caption="Watchlist on the lens. Sample account." />
+
+## Every alert Sōba sends
+
+| Alert | When |
+|---|---|
+| Price alert | A watched coin or outcome crosses your line, once |
+| Near liquidation · Big move · Odds swing | The three starter shortcuts (notify only; tune them in Automate) |
+| Orders filled | A fill you didn't place through Sōba (Hyperliquid, Binance, Bybit, OKX, Polymarket), batched |
+| Stop hit · Target hit · Liquidated | The venue closed it, with P/L after fees |
+| A Telegram call arrives | A new call from a caller you follow |
+| Money moves in a wallet | $25 or more in or out of a Real Trust Wallet (Nansen) |
+| A shortcut's notice | Any shortcut whose action is **Notify me** |
+
+Fills outside Sōba, Telegram calls and wallet moves each have a switch under **Also tell me when** in Automate.
+
+## Where alerts go
+
+Each alert reaches the **lens**, a **toast** on the website and **Telegram** (when linked and alerts are on) at the same time, and is saved in **Activity**. The website's bell keeps the latest 8.
+
+On the lens an alert takes over only a passive screen (Home, an app, a list). Over a read-back, a send, a result or voice, a **▲N** blinks at the top right instead. A new frame ignores taps for its first second, and Done is selected first.
+
+## Quiet rules
+
+| Rule | Value |
+|---|---|
+| **Pause 15 min** | From the lens menu, the phone page, the website, Telegram or by voice. Nothing reaches the lens, toasts or Telegram; alerts are still logged in Activity as muted, and Home's first row reads "Alerts paused till 14:47". |
+| Cooldown | The same alert at most once every 10 min |
+| Fills | Batched: shown after 2 s idle, at most one fill frame a minute |
+| Liquidation | Stays quiet while a full-size stop sits before the liquidation price |
+| Glasses off | Nothing is drawn; proposals go to Telegram, and **While away** sums it up when you put them back on |
+
+<Callout title="Notices only tell you">
+An alert never sends an order. To act, open the position from the alert and use its read-back, or let a shortcut propose the trade.
+</Callout>

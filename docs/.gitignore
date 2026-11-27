@@ -1,0 +1,5 @@
+.source
+out
+.next
+node_modules
+*.tsbuildinfo

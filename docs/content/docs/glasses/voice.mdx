@@ -1,0 +1,59 @@
+---
+title: Voice
+description: Hold the temple and say "close half my ETH"; Sōba hears you, works it out and puts the exact read-back on the lens for one tap.
+icon: Mic
+---
+
+<VoiceFigure />
+
+<Lens
+  src="/lens/ask.png"
+  alt="Ask · Real, with a heard marker. The spoken words in quotes: buy fifty more on the Fed bet. Below: Buy 50 YES · Fed cuts in December at 98c · $49.00 · Polymarket. Hint: Tap: review · Double-tap: cancel."
+  label="Ask Soba"
+  caption="What you said, in quotes, and what Sōba made of it, ready to review (sample account)."
+  size="lg"
+/>
+
+## Two ways to talk
+
+| How | Start | Finish | Cancel |
+|---|---|---|---|
+| **Hold to talk** | Hold the temple | Release | Double-tap |
+| **Tap to talk** | Menu ▸ **Ask Soba** | Tap | Double-tap |
+
+The lens shows `Listening...` and the live caption in quotes (the last 3 lines), then `Working it out...`. With nothing said yet it suggests `Ask, act or set an alert / "close half my ETH"`.
+
+The answer comes back as a card: either a two-line answer, or a [read-back](/docs/glasses/read-back) opened straight away. **Voice only fills in the read-back.** A tap sends it, or a spoken "yes" with its 5 s bar. A spoken ticket lasts 2 min.
+
+## How it hears you
+
+| Step | What happens |
+|---|---|
+| Mic | The glasses' own microphones open the moment you press, so your first word isn't lost, and stay open 300 ms after you let go |
+| Audio | 16 kHz mono PCM, sent to Sōba's server over the plugin's WebSocket |
+| Speech to text | ElevenLabs realtime Scribe (`scribe_v3_live`), primed with your own coins and apps (up to 50 words) |
+| Understanding | OpenAI reads what you meant into one of: answer, price, action, alert, rule, today, money, pause, help |
+| Limits | Up to 20 s a command; under 0.3 s is ignored; 6 commands a minute per pair (`That's a lot in a minute`) |
+
+The same reader answers [Ask Sōba on the website](/docs/guide/ask) and in Telegram, so a question gets the same answer everywhere.
+
+## What you can say
+
+| You say | You get |
+|---|---|
+| "What's my P/L?" · "How am I doing today?" | A two-line answer from your own numbers |
+| "Which position is losing most?" · "What's BTC at?" | The answer, with no advice or predictions |
+| "Close half my ETH" | The close read-back |
+| "Put a stop 3% away on BTC" · "Add 50 dollars margin" | Stop, target or margin read-back |
+| "Long BTC 10x with 50 dollars" | An open read-back |
+| "Cancel my ETH order" | A cancel read-back |
+| "Buy fifty more on the Fed bet" · "Sell my Fed bet" | A Polymarket read-back |
+| "Swap 20 dollars of USDC to ETH" | A swap read-back, then your wallet approves |
+| "Tell me when BTC hits 70k" | A one-time price alert |
+| "When I say protect all, put stops on everything" | A [shortcut](/docs/automate) made by voice |
+| "Mute alerts" | Alerts paused for 15 min |
+| "Help with Telegram" | A short how-to (connect, glasses, Telegram, add money, shortcuts, calls, practice, voice) |
+
+<Callout type="warn">
+Voice can't withdraw, and can't move money between apps: Sōba refuses both. Spoken amounts over **$1,000** are refused (swaps go up to $100,000). It never guesses a trade: if it isn't sure, it says so. Before your glasses are linked it answers `Link your glasses first / Then hold the temple to talk`.
+</Callout>

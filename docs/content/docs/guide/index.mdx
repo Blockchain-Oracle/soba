@@ -1,0 +1,58 @@
+---
+title: Introduction
+description: Sōba puts eight trading apps on Even G2 glasses, riskiest first, and lets you act with a tap or your voice, always after a read-back.
+icon: Glasses
+---
+
+<Lens src="/lens/overview.png" alt="Sōba's Home on the G2 lens: Real · $5.28M, rows for Hyperliquid $2.67M, Polymarket $2.62M, Bybit $41.2K and Binance 'no stop', and +12.4K today across all apps in large dot digits. Hint: Tap: open · Double-tap: exit" label="Home · on the lens" caption="Home on the G2: every app, today's P/L, and what Tap does. Lens 3.0 drawn by the Even Hub simulator on a sample account." eager size="lg" />
+
+**Sōba** (相場, "the market") is a trading companion for **Even Realities G2** glasses. It reads the apps you already use, puts what matters on the lens in one glance, and lets you act with a tap, a swipe or a sentence. Every move of money is read back first and only sent when you say so.
+
+## Four ways in
+
+<Cards>
+  <Card icon={<Icon name="Glasses" />} title="On the glasses" href="/docs/glasses">
+    Home, your apps, alerts and new trades on the 576 × 288 lens. Every screen ends with what Tap does.
+  </Card>
+  <Card icon={<Icon name="Mic" />} title="By voice" href="/docs/glasses/voice">
+    Hold the temple and say "close half my ETH". It comes back as a read-back, never as a sent order.
+  </Card>
+  <Card icon={<Icon name="Monitor" />} title="On the website" href="/docs/guide/website">
+    usesoba.xyz: connect apps, trade, set shortcuts and alerts, link your glasses.
+  </Card>
+  <Card icon={<Icon name="Send" />} title="In Telegram" href="/docs/automate/telegram">
+    @soba1_bot: alerts, receipts, trade calls to copy, and a daily picture.
+  </Card>
+</Cards>
+
+## Eight apps, one glance
+
+<Apps />
+
+| Kind | Apps | What you can do from Sōba |
+|---|---|---|
+| Perps | <Logo name="hyperliquid.png" /> Hyperliquid · <Logo name="binance.svg" /> Binance · <Logo name="bybit.jpg" /> Bybit · <Logo name="okx.png" /> OKX | Open, close, stops, targets, margin, cancel, swap |
+| Prediction | <Logo name="polymarket.png" /> Polymarket | New bets, sell, buy more, cancel |
+| Spot | <Logo name="coinbase.svg" /> Coinbase | Buy and sell |
+| Wallets | <Logo name="gram.png" /> Gram Wallet · <Logo name="trust.svg" /> Trust Wallet | Send to saved contacts, swap, earn, approved in your wallet |
+
+Each app has a **Real** login and, where the app offers one, a **Practice** login. One switch moves the website, the glasses and Telegram together. [The eight apps in detail →](/docs/apps)
+
+## How it works
+
+<SystemFigure />
+
+## What it never does
+
+<Callout type="info" title="Your money stays where it is">
+Sōba never withdraws and never moves money between apps. Exchange keys that can withdraw are refused, Hyperliquid and Polymarket keys can't withdraw, and wallets approve every send themselves. Nothing is sent without a read-back you confirm. [Safety →](/docs/guide/safety)
+</Callout>
+
+## Start here
+
+<Cards>
+  <Card icon={<Icon name="Rocket" />} title="Quickstart" href="/docs/guide/quickstart">Try it with no account, or sign in, connect an app and link your glasses.</Card>
+  <Card icon={<Icon name="FlaskConical" />} title="Real and Practice" href="/docs/guide/real-and-practice">Practice accounts, Try, the landing lens, the sandbox and the public demo.</Card>
+  <Card icon={<Icon name="ShieldCheck" />} title="Read-back" href="/docs/glasses/read-back">How a tap becomes an order, and why "Unknown" never reads as failed.</Card>
+  <Card icon={<Icon name="Blocks" />} title="Architecture" href="/docs/build">The plugin, the server, the sockets, every service.</Card>
+</Cards>
