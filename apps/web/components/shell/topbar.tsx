@@ -1,12 +1,14 @@
 'use client'
 
-import { Bell, Eye, EyeOff, LogOut, Search, Settings } from 'lucide-react'
+import { ALERTS, type VenueId } from '@soba/core'
+import { Bell, BellOff, CheckCheck, Eye, EyeOff, LogOut, Search, Settings, Zap } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Popover } from 'radix-ui'
 import { useEffect, useState } from 'react'
 import { ModeSwitch } from '@/components/app/mode-switch'
 import { LogoMark } from '@/components/brand/logo'
+import { VenueLogo } from '@/components/kit/asset-icon'
 import { ChangePill, Money } from '@/components/kit/money'
 import { usePrivacy } from '@/components/kit/privacy'
 import { Button, buttonClasses } from '@/components/ui/button'
@@ -21,10 +23,11 @@ import {
 import { Kbd } from '@/components/ui/kbd'
 import { Tip } from '@/components/ui/tooltip'
 import { accountLabel, initialOf } from '@/lib/account'
+import type { ActivityDto } from '@/lib/api'
 import { authClient } from '@/lib/auth-client'
-import { ago, sumKnown } from '@/lib/format'
-import { useActivity, useHistory, usePortfolio } from '@/lib/queries'
-import { ROUTES } from '@/lib/routes'
+import { ago, clock, sumKnown } from '@/lib/format'
+import { useActivity, useAlertPrefs, useHistory, useMute, usePortfolio } from '@/lib/queries'
+import { appRoute, ROUTES, tradeRoute } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import { useShell } from './shell-state'
 
@@ -109,10 +112,28 @@ function PrivacyButton() {
   )
 }
 
-/** The bell: the latest alerts, a dot for ones not seen yet, and the way to all of them. */
+/** Where an alert leads: the coin, the app, the callers or the shortcuts it is about. */
+function alertHref(a: ActivityDto): string {
+  const symbol = typeof a.detail.symbol === 'string' ? a.detail.symbol : null
+  if (a.kind === 'call') return `${ROUTES.automate}?tab=callers`
+  if (a.kind === 'shortcut') return ROUTES.automate
+  if (a.venue) return appRoute(a.venue)
+  if (symbol) return tradeRoute(symbol)
+  return `${ROUTES.activity}?kind=alerts`
+}
+
+/**
+ * The bell (`50-look.md`: Supercut's notification panel): the latest alerts,
+ * a dot on each one you haven't seen, each opening what it is about; Pause
+ * for 15 minutes, Mark all read, and the way to all of them in Activity.
+ */
 function AlertsMenu() {
   const alerts = useActivity('alerts', 8)
   const items = alerts.data?.pages[0]?.activity ?? []
+  const prefs = useAlertPrefs()
+  const mute = useMute()
+  const pausedUntil = prefs.data?.mutedUntil ?? null
+  const [open, setOpen] = useState(false)
   const [seenAt, setSeenAt] = useState<number>(Number.POSITIVE_INFINITY)
   useEffect(() => {
     try {
@@ -121,7 +142,8 @@ function AlertsMenu() {
       setSeenAt(0)
     }
   }, [])
-  const unseen = items.filter((a) => Date.parse(a.createdAt) > seenAt).length
+  const isNew = (a: ActivityDto) => Date.parse(a.createdAt) > seenAt
+  const unseen = items.filter(isNew).length
   const markSeen = () => {
     const now = Date.now()
     setSeenAt(now)
@@ -130,14 +152,18 @@ function AlertsMenu() {
     } catch {}
   }
   return (
-    <Popover.Root onOpenChange={(open) => open && markSeen()}>
+    <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
         <button
           type="button"
           aria-label={unseen ? `Alerts, ${unseen} new` : 'Alerts'}
           className={cn(buttonClasses('ghost', 'md', undefined, { icon: true }), 'relative')}
         >
-          <Bell className="size-[18px]" strokeWidth={1.75} aria-hidden />
+          {pausedUntil !== null ? (
+            <BellOff className="size-[18px] text-warn" strokeWidth={1.75} aria-hidden />
+          ) : (
+            <Bell className="size-[18px]" strokeWidth={1.75} aria-hidden />
+          )}
           {unseen > 0 && (
             <span
               aria-hidden
@@ -150,42 +176,91 @@ function AlertsMenu() {
         <Popover.Content
           align="end"
           sideOffset={8}
-          className="z-50 w-[min(360px,calc(100vw-24px))] rounded-lg bg-surface p-2 shadow-lg data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+          className="z-50 w-[min(380px,calc(100vw-24px))] rounded-lg bg-surface p-2 shadow-lg data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
         >
-          <div className="flex items-center justify-between px-2 pt-1 pb-2">
+          <div className="flex items-center justify-between gap-2 px-2 pt-1 pb-2">
             <p className="text-md font-semibold text-ink">Alerts</p>
-            <Link href={ROUTES.shortcuts} className="text-xs font-medium text-accent-ink hover:underline">
-              Shortcuts
-            </Link>
+            <div className="flex items-center gap-1">
+              {unseen > 0 && (
+                <Button variant="ghost" size="sm" onClick={markSeen}>
+                  <CheckCheck className="size-3.5" aria-hidden />
+                  Mark all read
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={mute.isPending}
+                onClick={() => mute.mutate(pausedUntil === null)}
+              >
+                <BellOff className="size-3.5" aria-hidden />
+                {pausedUntil !== null
+                  ? `Paused till ${clock(pausedUntil)} · Resume`
+                  : `Pause ${ALERTS.muteMs / 60_000} min`}
+              </Button>
+            </div>
           </div>
-          {items.length === 0 ? (
+          {alerts.isError ? (
+            <p className="px-2 pt-2 pb-4 text-sm text-down">
+              Alerts didn’t load. Open Activity to try again.
+            </p>
+          ) : items.length === 0 ? (
             <p className="px-2 pt-2 pb-4 text-sm text-muted-ink">
-              No alerts yet. Set them on coins and positions in Alerts.
+              No alerts yet.{' '}
+              <Link
+                href={`${ROUTES.automate}?tab=prices`}
+                onClick={() => setOpen(false)}
+                className="font-medium text-accent-ink hover:underline"
+              >
+                Set a price alert
+              </Link>{' '}
+              or a shortcut in Automate.
             </p>
           ) : (
             <ul className="flex flex-col">
               {items.map((a) => (
-                <li key={a.id} className="flex items-start gap-2.5 rounded-md px-2 py-2 hover:bg-raised">
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'mt-1.5 size-1.5 shrink-0 rounded-full',
-                      a.status === 'muted' ? 'bg-faint' : 'bg-accent',
+                <li key={a.id}>
+                  <Link
+                    href={alertHref(a)}
+                    onClick={() => setOpen(false)}
+                    className="flex items-start gap-2.5 rounded-md px-2 py-2 transition-colors hover:bg-raised"
+                  >
+                    {a.venue ? (
+                      <VenueLogo venue={a.venue as VenueId} size="xs" className="mt-0.5" />
+                    ) : (
+                      <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-sm bg-control text-muted-ink">
+                        {a.kind === 'shortcut' ? (
+                          <Zap className="size-3" aria-hidden />
+                        ) : (
+                          <Bell className="size-3" aria-hidden />
+                        )}
+                      </span>
                     )}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm text-ink">{a.summary}</p>
-                    <p className="text-2xs text-muted-ink">
-                      {ago(a.createdAt)}
-                      {a.status === 'muted' ? ' · while muted' : ''}
-                    </p>
-                  </div>
+                    <div className="min-w-0 flex-1">
+                      <p className={cn('truncate text-sm', isNew(a) ? 'font-medium text-ink' : 'text-body')}>
+                        {a.summary}
+                      </p>
+                      <p className="text-2xs text-muted-ink">
+                        {ago(a.createdAt)}
+                        {a.status === 'muted' ? ' · while paused' : ''}
+                      </p>
+                    </div>
+                    {isNew(a) && (
+                      <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent">
+                        <span className="sr-only">New</span>
+                      </span>
+                    )}
+                  </Link>
                 </li>
               ))}
             </ul>
           )}
           <Link
             href={`${ROUTES.activity}?kind=alerts`}
+            onClick={() => {
+              markSeen()
+              setOpen(false)
+            }}
             className={cn(buttonClasses('secondary', 'sm'), 'mt-1 w-full')}
           >
             See all in Activity

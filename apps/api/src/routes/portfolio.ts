@@ -18,6 +18,11 @@ portfolio.get('/', async (c) => {
   return c.json(await liveFor(c.get('userId')).readPortfolio())
 })
 
+/** Which coins each of your trading apps lists (Markets' logos, the ticket's app picker). */
+portfolio.get('/listings', async (c) => {
+  return c.json({ apps: await liveFor(c.get('userId')).readListings() })
+})
+
 /** Value and PnL over a range (1d, 1w, 1m, all), on one grid for the chart. */
 portfolio.get('/history', async (c) => {
   const range = z.enum(HISTORY_RANGES).safeParse(c.req.query('range') ?? '1d')

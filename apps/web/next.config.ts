@@ -15,7 +15,20 @@ const config: NextConfig = {
   poweredByHeader: false,
   // Renamed pages keep their old addresses working.
   async redirects() {
-    return [{ source: '/app/connections', destination: '/app/apps', permanent: true }]
+    return [
+      { source: '/app/connections', destination: '/app?connect=apps', permanent: true },
+      // R6-9: five places. Old pages land on the tab that took them over.
+      { source: '/app/shortcuts', destination: '/app/automate', permanent: true },
+      { source: '/app/alerts', destination: '/app/automate?tab=prices', permanent: true },
+      { source: '/app/telegram', destination: '/app/settings?tab=telegram', permanent: true },
+      { source: '/app/glasses', destination: '/app/settings?tab=glasses', permanent: true },
+      // Swap and Earn live on each app's page now.
+      { source: '/app/swap', destination: '/app', permanent: true },
+      { source: '/app/earn', destination: '/app', permanent: true },
+      // A coin's trading view lives in Markets.
+      { source: '/app/trade', destination: '/app/markets', permanent: true },
+      { source: '/app/trade/:symbol', destination: '/app/markets/:symbol', permanent: true },
+    ]
   },
 }
 

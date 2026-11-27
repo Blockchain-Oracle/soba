@@ -13,6 +13,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { Money } from '@/components/kit/money'
 import { OrderList } from '@/components/kit/order-list'
+import { TradeActions } from '@/components/kit/trade-actions'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardHeader } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -167,8 +168,10 @@ function YourBets({ event }: { event: BetEvent }) {
   const portfolio = usePortfolio('me')
   const conns = (portfolio.data?.connections ?? []).filter((c) => c.venue === 'polymarket')
   const conditions = new Set(event.markets.map((m) => m.conditionId))
-  const held: PredictionPosition[] = conns.flatMap((c) =>
-    c.predictions.filter((p) => p.eventSlug === event.slug || conditions.has(p.conditionId)),
+  const held: { conn: (typeof conns)[number]; p: PredictionPosition }[] = conns.flatMap((conn) =>
+    conn.predictions
+      .filter((p) => p.eventSlug === event.slug || conditions.has(p.conditionId))
+      .map((p) => ({ conn, p })),
   )
   const waiting = conns.flatMap((c) => c.orders.filter((o) => o.bet?.slug === event.slug))
   if (!held.length && !waiting.length) return null
@@ -177,7 +180,7 @@ function YourBets({ event }: { event: BetEvent }) {
       <CardHeader title="Your bets here" />
       {held.length > 0 && (
         <ul className="flex flex-col">
-          {held.map((p) => (
+          {held.map(({ conn, p }) => (
             <li
               key={`${p.connectionId}:${p.tokenId}`}
               className="flex flex-wrap items-center gap-3 border-b border-hairline py-3 last:border-b-0"
@@ -198,7 +201,11 @@ function YourBets({ event }: { event: BetEvent }) {
                   <Money value={p.pnlUsd} signed />
                 </span>
               </span>
-              {p.redeemable && <ClaimButton positions={[p]} className="w-full sm:w-auto" />}
+              {p.redeemable ? (
+                <ClaimButton positions={[p]} className="w-full sm:w-auto" />
+              ) : (
+                <TradeActions conn={conn} target={{ kind: 'bet', p }} readOnly={false} />
+              )}
             </li>
           ))}
         </ul>

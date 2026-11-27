@@ -278,7 +278,7 @@ export const conditionLines = (c: Condition): string[] => [c.copy, ...(c.fixCopy
  */
 export function fixHref(c: Condition): string | null {
   if (!c.fix) return null
-  if (c.fix === 'lens:copy') return '/app/glasses'
+  if (c.fix === 'lens:copy') return '/app/settings?tab=trading'
   const world = c.fix === 'switch:real' ? 'live' : modeOf(c.network)
   return `/app/${c.app}?${new URLSearchParams({ tab: 'settings', world })}`
 }

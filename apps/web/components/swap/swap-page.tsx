@@ -23,20 +23,9 @@ function swappers(connections: SpotConnection[]): SpotConnection[] {
 }
 
 /**
- * Swap (Cryven's layout in Zentra's frame): the coin, its price and line on
- * the left with what you hold under it; the swap card in the rail with its
- * other jobs as tabs (Move and Deposit, or a wallet's Send and Receive). A
- * wallet also picks its network. On a phone the card comes first, so the one
- * job of the page is on screen without scrolling.
- */
-export function SwapPage() {
-  return <WalletPanel />
-}
-
-/**
- * Spot, swap, move, deposit and send for one app (its Wallet tab) or, with no
- * app given, any app that can swap (the Swap page until it folds into each
- * app's page).
+ * An app's Wallet or Coins tab (Cryven's layout in Zentra's frame): the coin,
+ * its price and line, what you hold, and the card for swap, move, deposit, or
+ * a wallet's send and receive. On a phone the card comes first.
  */
 export function WalletPanel({ connectionId }: { connectionId?: string }) {
   const portfolio = usePortfolio('me')

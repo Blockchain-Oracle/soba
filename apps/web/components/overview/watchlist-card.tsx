@@ -30,7 +30,7 @@ export function WatchlistCard() {
             <Tip label="Add a coin or market">
               {/* Price alerts has the add search, which watches what you pick straight away. */}
               <Link
-                href={`${ROUTES.shortcuts}?tab=prices`}
+                href={`${ROUTES.automate}?tab=prices`}
                 aria-label="Add to watchlist"
                 className={buttonClasses('ghost', 'sm', 'size-8 px-0')}
               >
@@ -38,7 +38,7 @@ export function WatchlistCard() {
               </Link>
             </Tip>
             <Link
-              href={`${ROUTES.shortcuts}?tab=prices`}
+              href={`${ROUTES.automate}?tab=prices`}
               className="text-xs font-medium text-accent-ink hover:underline"
             >
               Price alerts

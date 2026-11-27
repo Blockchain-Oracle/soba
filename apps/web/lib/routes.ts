@@ -12,26 +12,24 @@ export const ROUTES = {
   markets: '/app/markets',
   /** Polymarket bets: the Bets tab of Markets; one event is `betRoute(slug)`. */
   bets: '/app/markets?tab=bets',
-  /** A coin's trade page: use `tradeRoute(symbol)`. */
-  trade: '/app/trade',
-  swap: '/app/swap',
-  /** Staking, vaults, lending and savings on the apps you've connected (plan R4-6). */
-  earn: '/app/earn',
   /** Opens the connect dialog (any page reads `?connect=`; `apps` shows the app list). */
   connect: '/app?connect=apps',
   activity: '/app/activity',
-  alerts: '/app/alerts',
-  shortcuts: '/app/shortcuts',
-  telegram: '/app/telegram',
-  glasses: '/app/glasses',
+  /** Shortcuts · Price alerts · Callers. */
+  automate: '/app/automate',
+  /** Account · Glasses · Telegram · Trading: use `settingsRoute(tab)` for one tab. */
   settings: '/app/settings',
 } as const
+
+/** One Settings tab ("glasses" → /app/settings?tab=glasses). */
+export const settingsRoute = (tab: 'account' | 'glasses' | 'telegram' | 'trading') =>
+  tab === 'account' ? ROUTES.settings : `${ROUTES.settings}?tab=${tab}`
 
 /** One app's own page ("hyperliquid" → /app/hyperliquid): its money, positions, orders and settings. */
 export const appRoute = (venue: string) => `/app/${encodeURIComponent(venue)}`
 
-/** The trade page for a coin ("BTC" → /app/trade/BTC). */
-export const tradeRoute = (symbol: string) => `${ROUTES.trade}/${encodeURIComponent(symbol)}`
+/** A coin's trading view, inside Markets ("BTC" → /app/markets/BTC). */
+export const tradeRoute = (symbol: string) => `${ROUTES.markets}/${encodeURIComponent(symbol)}`
 
 /** One Polymarket event's page ("fed-decision-in-december" → /app/bets/fed-decision-in-december). */
 export const betRoute = (slug: string, tokenId?: string) =>

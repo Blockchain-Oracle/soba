@@ -2,7 +2,7 @@
 
 import { VENUES } from '@soba/core'
 import { useConnections, useGlassesList, usePortfolio, useTelegram, useWatchlist } from '@/lib/queries'
-import { appRoute, ROUTES } from '@/lib/routes'
+import { appRoute, ROUTES, settingsRoute } from '@/lib/routes'
 
 type SetupStepId = 'glasses' | 'app' | 'money' | 'watch' | 'telegram'
 
@@ -51,7 +51,7 @@ export function useSetupSteps(): { steps: SetupStep[]; loading: boolean } {
     steps.push({
       id: 'telegram',
       label: 'Connect Telegram',
-      href: ROUTES.telegram,
+      href: settingsRoute('telegram'),
       done: Boolean(telegram.data.linked),
     })
   }

@@ -27,6 +27,7 @@ import type {
   TicketView,
   TradeReceipt,
   TradeRequest,
+  VenueId,
   WalletTx,
   WatchCandidate,
   WhenKind,
@@ -442,6 +443,22 @@ export function useAsk() {
         method: 'POST',
         json: { text },
       }).then((r) => r.reply),
+  })
+}
+
+/**
+ * Which coins each of your trading apps lists, in the world you're viewing.
+ * `coins: null` is Hyperliquid (every coin Markets shows) or not known yet.
+ */
+export function useListings() {
+  const mode = useMe().data?.viewMode ?? 'live'
+  return useQuery({
+    queryKey: keys.listings(mode),
+    queryFn: () =>
+      api<{ apps: { connectionId: string; venue: VenueId; coins: string[] | null }[] }>(
+        '/api/portfolio/listings',
+      ).then((r) => r.apps),
+    staleTime: 10 * 60_000,
   })
 }
 

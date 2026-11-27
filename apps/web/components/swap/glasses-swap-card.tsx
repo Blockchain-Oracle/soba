@@ -9,7 +9,7 @@ import { Lens } from '@/components/lens/lens'
 import { Card, CardHeader } from '@/components/ui/card'
 import { ChoiceMenu } from '@/components/ui/choice-menu'
 import { useAlertPrefs, useSaveGlassesSettings } from '@/lib/queries'
-import { ROUTES } from '@/lib/routes'
+import { settingsRoute } from '@/lib/routes'
 import { perpsName, type SwapVenue } from './coins'
 
 const SIZES = PRESET_CHOICES.swapUsd.map((n) => ({ value: String(n), label: `$${n}` }))
@@ -79,7 +79,7 @@ export function GlassesSwapCard({ venue }: { venue: SwapVenue }) {
         title="On your glasses"
         action={
           <Link
-            href={ROUTES.glasses}
+            href={settingsRoute('glasses')}
             aria-label="Glasses settings"
             className="flex items-center gap-0.5 text-sm font-medium text-accent-ink hover:underline"
           >

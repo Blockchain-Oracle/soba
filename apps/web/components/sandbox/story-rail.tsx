@@ -122,7 +122,7 @@ export function StoryRail({
             your own accounts.
           </p>
           <Link
-            href={`${ROUTES.signIn}?next=${encodeURIComponent(ROUTES.shortcuts)}`}
+            href={`${ROUTES.signIn}?next=${encodeURIComponent(ROUTES.automate)}`}
             className="self-start rounded-lg bg-ink px-3 py-1.5 text-sm font-medium text-canvas transition-opacity hover:opacity-90"
           >
             Sign up free

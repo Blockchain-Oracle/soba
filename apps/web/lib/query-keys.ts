@@ -26,6 +26,7 @@ export const keys = {
   telegram: ['telegram'] as const,
   calls: ['calls'] as const,
   perps: (mode: Mode) => ['perps', mode] as const,
+  listings: (mode: Mode) => ['listings', mode] as const,
   spotPrice: (connectionId: string, coin: string, network = '') =>
     ['spot-price', connectionId, coin, network] as const,
   spotChart: (connectionId: string, coin: string, range: SpotChartRange) =>

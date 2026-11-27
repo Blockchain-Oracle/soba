@@ -335,7 +335,7 @@ function shortcutsCard(): string {
     <section class="card">
       <span class="label">Shortcuts</span>
       <ul class="shortcuts">${rows}</ul>
-      ${copyButton(`${WEBSITE}/app/shortcuts`, 'Copy link to make one')}
+      ${copyButton(`${WEBSITE}/app/automate`, 'Copy link to make one')}
     </section>`
 }
 

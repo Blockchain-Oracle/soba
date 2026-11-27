@@ -15,6 +15,7 @@ import { useConnectDialog } from '@/features/connect/connect-dialog'
 import { useConnections, useMe, usePortfolio, useSetMode } from '@/lib/queries'
 import { AppHeader } from './app-header'
 import { type AppTab, countFor, TAB_LABEL, tabsFor } from './app-tabs'
+import { ClaimTab, EarnTab } from './earn-claim-tabs'
 import { HistoryTab } from './history-tab'
 import { SettingsTab } from './settings-tab'
 
@@ -89,7 +90,10 @@ export function AppPage({ venue }: { venue: VenueId }) {
   const portfolio = usePortfolio('me')
   useWorldFromLink()
   const connection = portfolio.data?.connections.find((c) => c.venue === venue)
-  const tabs = tabsFor(venue)
+  const tabs = tabsFor(
+    venue,
+    portfolio.data?.connections.find((c) => c.venue === venue),
+  )
   const [tab, setTab] = useTabParam<AppTab>(tabs)
 
   if (portfolio.isPending)
@@ -132,6 +136,12 @@ export function AppPage({ venue }: { venue: VenueId }) {
         </TabsContent>
         <TabsContent value="wallet">
           <WalletPanel connectionId={connection.connectionId} />
+        </TabsContent>
+        <TabsContent value="earn">
+          <EarnTab connection={connection} />
+        </TabsContent>
+        <TabsContent value="claim">
+          <ClaimTab connection={connection} />
         </TabsContent>
         <TabsContent value="history">
           <HistoryTab connectionId={connection.connectionId} />

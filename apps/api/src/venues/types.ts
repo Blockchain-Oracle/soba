@@ -252,6 +252,8 @@ export interface VenueWatch {
   maxLeverage?: (symbol: string) => number | undefined
   /** Whether this venue lists a perp for the symbol (undefined while unknown). */
   lists?: (symbol: string) => boolean | undefined
+  /** Every coin this venue lists a perp for (undefined while unknown, or when it lists every coin Sōba shows). */
+  listed?: () => string[] | undefined
   /** The smallest order this venue takes on the symbol's perp, in dollars at `price` (null while unknown). */
   minOrderUsd?: (symbol: string, price: number) => number | null
   /** Spot venues that can trade: swap a coin for the quote coin, or back. */

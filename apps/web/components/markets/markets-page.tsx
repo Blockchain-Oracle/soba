@@ -3,8 +3,9 @@
 import { type Mode, type PerpMarket, VENUES, type VenueId } from '@soba/core'
 import { ChevronDown, ChevronUp, Search, Star } from 'lucide-react'
 import Link from 'next/link'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
+import { Watchlist } from '@/components/alerts/watchlist'
 import { MODE_NAME } from '@/components/app/mode-switch'
 import { BetsBrowser } from '@/components/bets/bets-browser'
 import { AssetIcon, VenueLogo } from '@/components/kit/asset-icon'
@@ -14,12 +15,20 @@ import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { InlineAlert } from '@/components/ui/inline-alert'
 import { PageHeader } from '@/components/ui/page-header'
-import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Loading, Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger, useTabParam } from '@/components/ui/tabs'
 import { Tip } from '@/components/ui/tooltip'
 import { coinPrice, compactMoney, signedPercent } from '@/lib/format'
 import { tabsFor } from '@/lib/graph'
-import { useAddWatch, useMe, usePerps, usePortfolio, useRemoveWatch, useWatchlist } from '@/lib/queries'
+import {
+  useAddWatch,
+  useListings,
+  useMe,
+  usePerps,
+  usePortfolio,
+  useRemoveWatch,
+  useWatchlist,
+} from '@/lib/queries'
 import { ROUTES, tradeRoute } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 
@@ -83,37 +92,37 @@ export function WatchStar({ symbol, watchedId }: { symbol: string; watchedId: st
   )
 }
 
-type Tab = 'coins' | 'bets'
+const MARKET_TABS = ['coins', 'bets', 'watchlist'] as const
 
-/** Coins or Bets, kept in the address (`?tab=bets`) so links and Back land on the right one. */
-function MarketTabs({ tab }: { tab: Tab }) {
-  const router = useRouter()
-  const pathname = usePathname()
-  return (
-    <SegmentedControl
-      label="Markets"
-      value={tab}
-      onChange={(v) => router.replace(v === 'bets' ? `${pathname}?tab=bets` : pathname, { scroll: false })}
-      options={[
-        { value: 'coins', label: 'Coins' },
-        { value: 'bets', label: 'Bets' },
-      ]}
-      className="mb-4 w-full sm:w-fit"
-      equalWidth
-    />
-  )
-}
-
-/** Markets: Hyperliquid's coins, or Polymarket's bets. */
+/** Markets: Hyperliquid's coins, Polymarket's bets, and what you watch. The tab is in the address. */
 export function MarketsPage() {
-  const tab: Tab = useSearchParams().get('tab') === 'bets' ? 'bets' : 'coins'
-  if (tab === 'coins') return <CoinMarkets tabs={<MarketTabs tab="coins" />} />
+  const [tab, setTab] = useTabParam(MARKET_TABS)
+  const watched = useWatchlist().data?.items.length
+  const tabs = (
+    <TabsList aria-label="Markets" className="mb-4">
+      <TabsTrigger value="coins">Coins</TabsTrigger>
+      <TabsTrigger value="bets">Bets</TabsTrigger>
+      <TabsTrigger value="watchlist" count={watched}>
+        Watchlist
+      </TabsTrigger>
+    </TabsList>
+  )
   return (
-    <>
-      <PageHeader title="Markets" description="Polymarket · bet on what happens next" />
-      <MarketTabs tab="bets" />
-      <BetsBrowser />
-    </>
+    <Tabs value={tab} onValueChange={setTab}>
+      <TabsContent value="coins">
+        <CoinMarkets tabs={tabs} />
+      </TabsContent>
+      <TabsContent value="bets">
+        <PageHeader title="Markets" description="Polymarket · bet on what happens next" />
+        {tabs}
+        <BetsBrowser />
+      </TabsContent>
+      <TabsContent value="watchlist">
+        <PageHeader title="Markets" description="Coins and bets you follow, with their price alerts" />
+        {tabs}
+        <Watchlist />
+      </TabsContent>
+    </Tabs>
   )
 }
 
@@ -128,6 +137,7 @@ function CoinMarkets({ tabs }: { tabs: React.ReactNode }) {
   const me = useMe()
   const mode: Mode = me.data?.viewMode ?? 'live'
   const perps = usePerps(mode)
+  const listings = useListings()
   const watchlist = useWatchlist()
   const router = useRouter()
   const [query, setQuery] = useState('')
@@ -145,7 +155,10 @@ function CoinMarkets({ tabs }: { tabs: React.ReactNode }) {
   /** Your apps (in this mode) that can trade each coin: perps where you can open, spot where you can swap. */
   const tradeOn = useMemo(() => {
     const conns = portfolio.data?.connections ?? []
-    const perpsVenues = conns.filter((c) => tabsFor(c.venue).includes('open')).map((c) => c.venue)
+    const lists = new Map((listings.data ?? []).map((l) => [l.connectionId, l.coins]))
+    const perps = conns
+      .filter((c) => tabsFor(c.venue).includes('open'))
+      .map((c) => ({ venue: c.venue, coins: lists.get(c.connectionId) }))
     const spot = conns
       .filter((c) => tabsFor(c.venue).includes('swap'))
       .map((c) => ({
@@ -153,9 +166,14 @@ function CoinMarkets({ tabs }: { tabs: React.ReactNode }) {
         coins: new Set([...(c.spot?.coins ?? []), ...(c.spot?.networks ?? []).flatMap((n) => n.coins)]),
       }))
     return (symbol: string): VenueId[] => [
-      ...new Set([...perpsVenues, ...spot.filter((x) => x.coins.has(symbol)).map((x) => x.venue)]),
+      ...new Set([
+        ...perps
+          .filter((x) => (x.venue === 'hyperliquid' ? true : (x.coins?.includes(symbol) ?? false)))
+          .map((x) => x.venue),
+        ...spot.filter((x) => x.coins.has(symbol)).map((x) => x.venue),
+      ]),
     ]
-  }, [portfolio.data])
+  }, [portfolio.data, listings.data])
 
   const rows = useMemo(() => {
     const q = query.trim().toUpperCase()

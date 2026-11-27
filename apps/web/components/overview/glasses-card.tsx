@@ -13,7 +13,7 @@ import { StatusDot } from '@/components/ui/status-dot'
 import { authClient, isGuest } from '@/lib/auth-client'
 import { SITE_ORIGIN } from '@/lib/config'
 import { useGlassesList } from '@/lib/queries'
-import { ROUTES } from '@/lib/routes'
+import { ROUTES, settingsRoute } from '@/lib/routes'
 
 const OFF_VIEW: GlassView = {
   headerLeft: 'Soba',
@@ -78,7 +78,7 @@ export function GlassesCard() {
         <Lens view={on ? live.view : OFF_VIEW} bare />
       </div>
       <Link
-        href={ROUTES.glasses}
+        href={settingsRoute('glasses')}
         className="mt-3 flex items-center justify-between text-sm font-medium text-accent-ink hover:underline"
       >
         Manage glasses <ChevronRight className="size-4" aria-hidden />

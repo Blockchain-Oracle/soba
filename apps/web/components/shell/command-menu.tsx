@@ -13,7 +13,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { SiriOrb } from '@/components/ui/siri-orb'
 import { authClient } from '@/lib/auth-client'
 import { useAddWatch, useConnections, useMe, useSetMode, useWatchSearch } from '@/lib/queries'
-import { appRoute, ROUTES, tradeRoute } from '@/lib/routes'
+import { appRoute, betRoute, ROUTES, tradeRoute } from '@/lib/routes'
 import { ALL_NAV } from './nav'
 import { useShell } from './shell-state'
 
@@ -139,19 +139,21 @@ export function CommandMenu() {
                         value={`${query} ${name}`}
                         onSelect={() =>
                           run(() =>
-                            // A coin opens its trade page (chart, book, ticket, star to watch); a bet is watched.
+                            // A coin opens its trading view; a bet opens its page (both have a star to watch).
                             c.kind === 'coin'
                               ? router.push(tradeRoute(c.symbol))
-                              : addWatch.mutate(
-                                  { kind: 'market', tokenId: c.tokenId },
-                                  {
-                                    onSuccess: () =>
-                                      toast.success(`Watching ${c.outcome}`, {
-                                        description: 'On your glasses and in Alerts',
-                                      }),
-                                    onError: () => toast.error('Couldn’t add that. Try again.'),
-                                  },
-                                ),
+                              : betSlug(c.url)
+                                ? router.push(betRoute(betSlug(c.url)!, c.tokenId))
+                                : addWatch.mutate(
+                                    { kind: 'market', tokenId: c.tokenId },
+                                    {
+                                      onSuccess: () =>
+                                        toast.success(`Watching ${c.outcome}`, {
+                                          description: 'On your glasses and in Alerts',
+                                        }),
+                                      onError: () => toast.error('Couldn’t add that. Try again.'),
+                                    },
+                                  ),
                           )
                         }
                         className={itemClass}
@@ -222,4 +224,9 @@ export function CommandMenu() {
       </Dialog.Portal>
     </Dialog.Root>
   )
+}
+
+/** A Polymarket event's slug from its address (https://polymarket.com/event/<slug>). */
+function betSlug(url: string): string | null {
+  return /^https:\/\/polymarket\.com\/event\/([^/?#]+)/.exec(url)?.[1] ?? null
 }

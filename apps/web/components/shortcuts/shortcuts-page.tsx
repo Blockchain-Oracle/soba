@@ -9,21 +9,19 @@ import {
   type ShortcutRule,
   VENUES,
 } from '@soba/core'
-import { BellOff, History, Plus, Zap } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
-import { ActivityRow } from '@/components/activity/activity-page'
+import { BellOff, Plus, Zap } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { Watchlist } from '@/components/alerts/watchlist'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { InlineAlert } from '@/components/ui/inline-alert'
-import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Loading, Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { Tabs, TabsContent, TabsList, TabsTrigger, useTabParam } from '@/components/ui/tabs'
 import { friendlyError } from '@/lib/api'
 import { clock } from '@/lib/format'
 import {
-  useActivity,
   useAlertPrefs,
   useCreateShortcut,
   useDeleteShortcut,
@@ -38,48 +36,54 @@ import {
   useWatchlist,
 } from '@/lib/queries'
 import { cn } from '@/lib/utils'
+import { Callers } from './callers'
 import { type Held, ShortcutEditor } from './shortcut-editor'
 import { ShortcutTile } from './shortcut-tile'
 
-type Tab = 'shortcuts' | 'prices' | 'history'
+const AUTOMATE_TABS = ['shortcuts', 'prices', 'callers'] as const
 
 /**
- * Shortcuts (plan §R5.5): When something happens → Sōba proposes the fix on
- * your glasses (or in Telegram when they're off), and runs it only on your
- * yes. They keep running with nothing open. Price alerts on watched coins and
- * bets live here too, and Shortcut history shows how every run ended.
+ * Automate (`31-website-pass.md`): things that act or watch for you.
+ * Shortcuts: when something happens, Sōba proposes the fix on your glasses
+ * (or in Telegram when they're off) and runs it only on your yes. Price
+ * alerts on coins and bets you watch. Callers: the Telegram calls you send
+ * Sōba and how each source has done. How each run ended is in Activity.
  */
-export function ShortcutsPage() {
-  const [tab, setTab] = useState<Tab>('shortcuts')
-  // Links can open a tab directly (the watchlist card opens ?tab=prices).
-  useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get('tab')
-    if (wanted === 'prices' || wanted === 'history') setTab(wanted)
-  }, [])
-  const watched = useWatchlist().data?.items.length ?? 0
+export function AutomatePage() {
+  const [tab, setTab] = useTabParam(AUTOMATE_TABS)
+  const watched = useWatchlist().data?.items.length
+  const shortcuts = useShortcuts().data?.items.length
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Shortcuts</h1>
-          <p className="mt-1 text-md text-muted-ink">Trade shortcuts ask before sending.</p>
-          <p className="text-md text-muted-ink">Notice shortcuts only notify.</p>
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Automate</h1>
+          <p className="mt-1 text-md text-muted-ink">
+            Trade shortcuts ask before sending. Alerts only tell you.
+          </p>
         </div>
         <MuteControl />
       </div>
-      <SegmentedControl
-        label="Show"
-        equalWidth
-        value={tab}
-        onChange={(v) => setTab(v as Tab)}
-        options={[
-          { value: 'shortcuts', label: 'Shortcuts' },
-          { value: 'prices', label: watched ? `Price alerts · ${watched}` : 'Price alerts' },
-          { value: 'history', label: 'Shortcut history' },
-        ]}
-        className="w-full sm:w-fit"
-      />
-      {tab === 'shortcuts' ? <ShortcutList /> : tab === 'prices' ? <Watchlist /> : <ShortcutHistory />}
+      <Tabs value={tab} onValueChange={setTab} className="flex flex-col gap-5">
+        <TabsList aria-label="Automate sections">
+          <TabsTrigger value="shortcuts" count={shortcuts}>
+            Shortcuts
+          </TabsTrigger>
+          <TabsTrigger value="prices" count={watched}>
+            Price alerts
+          </TabsTrigger>
+          <TabsTrigger value="callers">Callers</TabsTrigger>
+        </TabsList>
+        <TabsContent value="shortcuts">
+          <ShortcutList />
+        </TabsContent>
+        <TabsContent value="prices">
+          <Watchlist />
+        </TabsContent>
+        <TabsContent value="callers">
+          <Callers />
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }
@@ -117,6 +121,7 @@ function ShortcutList() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<{ tone: 'info' | 'error'; text: string } | null>(null)
   const [testing, setTesting] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<Shortcut | null>(null)
   const items = shortcuts.data?.items ?? []
   const full = items.length >= (shortcuts.data?.max ?? Number.POSITIVE_INFINITY)
 
@@ -153,6 +158,36 @@ function ShortcutList() {
 
   return (
     <div className="flex flex-col gap-5">
+      {deleting && (
+        <InlineAlert
+          tone="error"
+          action={
+            <span className="flex gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setDeleting(null)}>
+                Keep it
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={remove.isPending}
+                onClick={() =>
+                  remove.mutate(deleting.id, {
+                    onSuccess: () => setDeleting(null),
+                    onError: (err) => {
+                      setDeleting(null)
+                      setNotice({ tone: 'error', text: friendlyError(err, 'Couldn’t delete it. Try again.') })
+                    },
+                  })
+                }
+              >
+                {remove.isPending ? 'Deleting…' : 'Delete'}
+              </Button>
+            </span>
+          }
+        >
+          Delete “{deleting.name}”? It stops watching right away.
+        </InlineAlert>
+      )}
       {notice && (
         <InlineAlert
           tone={notice.tone}
@@ -198,7 +233,7 @@ function ShortcutList() {
                 setError(null)
                 setOpen(true)
               }}
-              onDelete={() => remove.mutate(s.id)}
+              onDelete={() => setDeleting(s)}
             />
           ))}
           {!full && (
@@ -292,48 +327,6 @@ function AlsoTell() {
 }
 
 /** Every run: asked, done, not done, expired, skipped, notified; newest first. */
-function ShortcutHistory() {
-  const activity = useActivity('shortcuts')
-  const items = activity.data?.pages.flatMap((p) => p.activity) ?? []
-  return (
-    <Card padded={false} aria-label="Shortcut history">
-      {activity.isPending ? (
-        <Loading label="Loading history" className="flex flex-col gap-2 p-5">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-12" />
-          ))}
-        </Loading>
-      ) : items.length === 0 ? (
-        <EmptyState
-          icon={History}
-          title="No shortcut events yet"
-          body="Each time a shortcut fires, how it ended shows here. Fills are in Activity."
-        />
-      ) : (
-        <>
-          <ul>
-            {items.map((item) => (
-              <ActivityRow key={item.id} item={item} />
-            ))}
-          </ul>
-          {activity.hasNextPage && (
-            <div className="p-3 text-center">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => activity.fetchNextPage()}
-                disabled={activity.isFetchingNextPage}
-              >
-                {activity.isFetchingNextPage ? 'Loading…' : 'Show more'}
-              </Button>
-            </div>
-          )}
-        </>
-      )}
-    </Card>
-  )
-}
-
 /** Pause everything on the lens for 15 minutes (shortcuts still record what they'd have asked), or unpause. */
 function MuteControl() {
   const prefs = useAlertPrefs()

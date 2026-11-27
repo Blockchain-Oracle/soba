@@ -122,12 +122,22 @@ function ProductRow({
  * from an EVM wallet, and flexible savings on Binance and Bybit. Each move is
  * reviewed like a trade; wallet moves are approved in the wallet.
  */
-export function EarnPage() {
+export function EarnPage({
+  connectionId,
+  embedded = false,
+}: {
+  connectionId?: string
+  embedded?: boolean
+} = {}) {
   const earn = useEarn()
   const mode = useMe().data?.viewMode ?? 'live'
   const connections = useConnections()
   const [open, setOpen] = useState<{ product: EarnProduct; action: EarnAction } | null>(null)
-  const products = earn.data ?? []
+  // On an app's page: only that app's products.
+  const products = useMemo(
+    () => (earn.data ?? []).filter((p) => !connectionId || p.connectionId === connectionId),
+    [earn.data, connectionId],
+  )
   const earning = useMemo(
     () =>
       products
@@ -148,6 +158,7 @@ export function EarnPage() {
   return (
     <>
       <PageHeader
+        className={embedded ? 'sr-only' : undefined}
         title="Earn"
         description={`What your money earns where it already sits · ${MODE_NAME[mode]}`}
         actions={

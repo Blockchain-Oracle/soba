@@ -21,13 +21,12 @@ import {
   useUnlinkTelegram,
 } from '@/lib/queries'
 import { useConfirmFocus } from '@/lib/use-confirm-focus'
-import { CallsPanel, Scorecards } from './calls-panel'
 
 /**
- * Telegram (T1–T6, W8): link the Sōba bot, then calls you send it land on your
- * glasses for review, alongside shortcut approvals and trade updates.
+ * Settings → Telegram (T1–T6, W8): link the Sōba bot, choose what it sends,
+ * and how to send it calls. The calls themselves live in Automate → Callers.
  */
-export function TelegramPage() {
+export function TelegramSettings() {
   const [waiting, setWaiting] = useState(false)
   const telegram = useTelegram(waiting)
   const linked = telegram.data?.linked ?? null
@@ -38,26 +37,19 @@ export function TelegramPage() {
   }, [linked])
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Telegram</h1>
-          <p className="mt-1 text-md text-muted-ink">Trading calls, straight to your glasses.</p>
-        </div>
-        {bot && (
-          <a
-            href={`https://t.me/${bot}`}
-            target="_blank"
-            rel="noreferrer"
-            className={buttonClasses('secondary', 'sm')}
-          >
-            <Image src="/logos/telegram.svg" alt="" width={16} height={16} className="size-4" />@{bot}
-            <ExternalLink aria-hidden className="size-3.5 text-muted-ink" />
-            <span className="sr-only">(opens Telegram in a new tab)</span>
-          </a>
-        )}
-      </div>
-
+    <div className="flex flex-col gap-5">
+      {bot && linked && (
+        <a
+          href={`https://t.me/${bot}`}
+          target="_blank"
+          rel="noreferrer"
+          className={buttonClasses('secondary', 'sm', 'self-start')}
+        >
+          <Image src="/logos/telegram.svg" alt="" width={16} height={16} className="size-4" />@{bot}
+          <ExternalLink aria-hidden className="size-3.5 text-muted-ink" />
+          <span className="sr-only">(opens Telegram in a new tab)</span>
+        </a>
+      )}
       {telegram.isPending ? (
         <Loading label="Loading Telegram">
           <Skeleton className="h-48 rounded-xl" />
@@ -74,13 +66,9 @@ export function TelegramPage() {
       ) : !linked ? (
         <ConnectHero bot={bot} />
       ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
-          <div className="flex min-w-0 flex-col gap-5">
-            <CallsPanel bot={bot} />
-            <Scorecards />
-          </div>
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+          <LinkedCard linked={linked} parsing={telegram.data.parsing} />
           <div className="flex flex-col gap-5">
-            <LinkedCard linked={linked} parsing={telegram.data.parsing} />
             <HowToSend bot={bot} />
             <Channels />
           </div>

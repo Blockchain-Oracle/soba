@@ -7,13 +7,17 @@ import { Check, Monitor, Smartphone, Wallet } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { type ReactNode, useCallback, useState } from 'react'
 import { ConnectedWallet, SwitchWalletButton } from '@/components/connections/connected-wallet'
+import { ActionSizes } from '@/components/glasses/action-sizes'
+import { GlassesSettings } from '@/components/glasses/glasses-page'
 import { WalletProvider, walletsEnabled } from '@/components/providers/wallet-provider'
+import { TelegramSettings } from '@/components/telegram/telegram-page'
 import { Button, buttonClasses } from '@/components/ui/button'
 import { type Choice, ChoiceMenu } from '@/components/ui/choice-menu'
 import { InlineAlert } from '@/components/ui/inline-alert'
 import { Input } from '@/components/ui/input'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp'
 import { Loading, Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger, useTabParam } from '@/components/ui/tabs'
 import { api, friendlyError } from '@/lib/api'
 import { authClient } from '@/lib/auth-client'
 import { ago } from '@/lib/format'
@@ -33,21 +37,49 @@ import { shortAddress } from '@/lib/venues'
 /** Placeholder addresses stand in for an email on wallet and Telegram accounts. */
 const hasRealEmail = (email: string) => !email.endsWith('.invalid')
 
-/** Settings (§R8, J7): how you sign in, where you're signed in, theme, and leaving. */
+const SETTINGS_TABS = ['account', 'glasses', 'telegram', 'trading'] as const
+type SettingsTab = (typeof SETTINGS_TABS)[number]
+const TAB_LABEL: Record<SettingsTab, string> = {
+  account: 'Account',
+  glasses: 'Glasses',
+  telegram: 'Telegram',
+  trading: 'Trading',
+}
+
+/**
+ * Settings (§R8, J7; `31-website-pass.md`): Account (how you sign in, where,
+ * leaving) · Glasses · Telegram · Trading (your limit and what one tap does).
+ */
 export function SettingsPage() {
+  const [tab, setTab] = useTabParam(SETTINGS_TABS)
   return (
     <WalletProvider>
-      <div className="flex max-w-[760px] flex-col gap-6">
-        <div>
-          <h1 className="text-heading text-ink">Settings</h1>
-          <p className="text-support mt-1 text-muted-ink">
-            Your account, your limit and where you're signed in.
-          </p>
-        </div>
-        <SignInMethods />
-        <TradingLimit />
-        <Sessions />
-        <DeleteAccount />
+      <div className="flex flex-col gap-5">
+        <h1 className="text-heading text-ink">Settings</h1>
+        <Tabs value={tab} onValueChange={setTab} className="flex flex-col gap-5">
+          <TabsList aria-label="Settings sections">
+            {SETTINGS_TABS.map((t) => (
+              <TabsTrigger key={t} value={t}>
+                {TAB_LABEL[t]}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <TabsContent value="account" className="flex max-w-[760px] flex-col gap-6">
+            <SignInMethods />
+            <Sessions />
+            <DeleteAccount />
+          </TabsContent>
+          <TabsContent value="glasses">
+            <GlassesSettings />
+          </TabsContent>
+          <TabsContent value="telegram">
+            <TelegramSettings />
+          </TabsContent>
+          <TabsContent value="trading" className="flex max-w-[760px] flex-col gap-6">
+            <TradingLimit />
+            <ActionSizes />
+          </TabsContent>
+        </Tabs>
       </div>
     </WalletProvider>
   )
@@ -356,7 +388,7 @@ function deviceName(userAgent: string | null | undefined): { name: string; phone
   return { name: os ? `${browser} on ${os}` : browser, phone }
 }
 
-/** Browsers signed in to this account (glasses are on the Glasses page). */
+/** Browsers signed in to this account (glasses are in the Glasses tab). */
 /** Browsers listed before "Show more": this one and the latest others. */
 const SESSIONS_SHOWN = 4
 
@@ -387,10 +419,7 @@ function Sessions() {
   const refresh = () => void client.invalidateQueries({ queryKey: ['sessions'] })
 
   return (
-    <Card
-      title="Signed in"
-      note="Browsers signed in to your account. Glasses are listed on the Glasses page."
-    >
+    <Card title="Signed in" note="Browsers signed in to your account. Your glasses are in the Glasses tab.">
       {sessions.isPending ? (
         <Loading label="Loading sessions" className="flex flex-col gap-2">
           {[0, 1].map((i) => (

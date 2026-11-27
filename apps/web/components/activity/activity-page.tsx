@@ -17,7 +17,9 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { useCallback, useMemo, useState } from 'react'
 import { MODE_NAME, otherMode, ShowModeButton } from '@/components/app/mode-switch'
 import { VenueLogo } from '@/components/kit/asset-icon'
 import { Money } from '@/components/kit/money'
@@ -25,11 +27,13 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
+import { InlineAlert } from '@/components/ui/inline-alert'
 import { PageHeader } from '@/components/ui/page-header'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Loading, Skeleton } from '@/components/ui/skeleton'
+import { useTabParam } from '@/components/ui/tabs'
 import { KIND_LABEL } from '@/lib/activity'
-import type { ActivityDto } from '@/lib/api'
+import { type ActivityDto, friendlyError } from '@/lib/api'
 import { compactQty, splitSummary } from '@/lib/format'
 import {
   type ActivityKind,
@@ -39,6 +43,7 @@ import {
   usePortfolio,
   useWalletTxs,
 } from '@/lib/queries'
+import { appRoute } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 
 /** "All" and Sōba's own kinds, plus on-chain: everything the wallets did, wherever it was done. */
@@ -89,21 +94,19 @@ function recordedBySoba(tx: WalletTx, items: ActivityDto[]): boolean {
  * transactions with their explorer links.
  */
 export function ActivityPage() {
-  const [filter, setFilter] = useState<Filter>('all')
-  // Links can open a filter directly (an alert toast opens ?kind=alerts).
-  useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get('kind')
-    if (wanted && (FILTERS as string[]).includes(wanted)) setFilter(wanted as Filter)
-  }, [])
+  // Filters live in the address (an alert toast opens ?kind=alerts; an app page links ?app=<id>).
+  const [filter, setFilter] = useTabParam(FILTERS, 'kind')
+  const [app, setApp] = useAppParam()
   const sobaKind: ActivityKind = filter === 'chain' ? 'all' : filter
-  const activity = useActivity(sobaKind)
-  const chainWanted = filter === 'all' || filter === 'chain'
+  const activity = useActivity(sobaKind, 30, app ?? undefined)
+  const connections = usePortfolio('me').data?.connections ?? []
+  const appVenue = connections.find((c) => c.connectionId === app)?.venue
+  const chainWanted =
+    (filter === 'all' || filter === 'chain') && (!app || VENUES[appVenue ?? 'hyperliquid'].kind === 'wallet')
   const wallets = useWalletTxs(chainWanted)
   const items = useMemo(() => activity.data?.pages.flatMap((p) => p.activity) ?? [], [activity.data])
   const mode = useMe().data?.viewMode ?? 'live'
-  const hasWallet = (usePortfolio('me').data?.connections ?? []).some(
-    (c) => VENUES[c.venue].kind === 'wallet',
-  )
+  const hasWallet = connections.some((c) => VENUES[c.venue].kind === 'wallet')
 
   const rows = useMemo(() => {
     const out: Row[] =
@@ -114,12 +117,12 @@ export function ActivityPage() {
       // While older Sōba pages are still to load, wallet rows stop at the oldest one shown.
       const oldest = filter === 'all' && activity.hasNextPage ? (out.at(-1)?.at ?? 0) : 0
       for (const tx of wallets.data ?? []) {
-        if (tx.at < oldest || recordedBySoba(tx, items)) continue
+        if (tx.at < oldest || recordedBySoba(tx, items) || (app && tx.connectionId !== app)) continue
         out.push({ type: 'chain', tx, at: tx.at, key: tx.id })
       }
     }
     return out.sort((a, b) => b.at - a.at)
-  }, [filter, items, wallets.data, chainWanted, activity.hasNextPage])
+  }, [filter, items, wallets.data, chainWanted, activity.hasNextPage, app])
 
   const loading = filter === 'chain' ? wallets.isPending : activity.isPending
   const empty = !loading && rows.length === 0
@@ -152,8 +155,21 @@ export function ActivityPage() {
           { value: 'shortcuts', label: 'Shortcuts' },
           { value: 'connections', label: 'Apps' },
         ]}
-        className="no-scrollbar mb-5 max-w-full overflow-x-auto"
+        className="no-scrollbar mb-3 max-w-full overflow-x-auto"
       />
+      {connections.length > 1 && (
+        <fieldset aria-label="App" className="no-scrollbar mb-5 flex max-w-full gap-2 overflow-x-auto">
+          <AppChip on={!app} onClick={() => setApp(null)}>
+            All apps
+          </AppChip>
+          {connections.map((c) => (
+            <AppChip key={c.connectionId} on={app === c.connectionId} onClick={() => setApp(c.connectionId)}>
+              <VenueLogo venue={c.venue} size="xs" />
+              {VENUES[c.venue].name}
+            </AppChip>
+          ))}
+        </fieldset>
+      )}
 
       {loading ? (
         <Loading label="Loading activity" className="flex flex-col gap-2">
@@ -161,6 +177,17 @@ export function ActivityPage() {
             <Skeleton key={i} className="h-14 rounded-md" />
           ))}
         </Loading>
+      ) : activity.isError && filter !== 'chain' ? (
+        <InlineAlert
+          tone="error"
+          action={
+            <Button variant="secondary" size="sm" onClick={() => activity.refetch()}>
+              Try again
+            </Button>
+          }
+        >
+          {friendlyError(activity.error, 'Activity didn’t load.')}
+        </InlineAlert>
       ) : empty ? (
         <EmptyState
           icon={History}
@@ -177,8 +204,15 @@ export function ActivityPage() {
           action={
             elsewhere.data ? (
               <ShowModeButton mode={otherMode(mode)} variant="primary" />
-            ) : filter !== 'all' ? (
-              <Button variant="secondary" size="sm" onClick={() => setFilter('all')}>
+            ) : filter !== 'all' || app ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setApp(null)
+                  setFilter('all')
+                }}
+              >
                 Show everything
               </Button>
             ) : undefined
@@ -415,6 +449,16 @@ export function ActivityRow({ item }: { item: ActivityDto }) {
               <dd className="text-ink">{note}</dd>
             </>
           )}
+          {venue && item.venue && item.kind !== 'connect' && item.kind !== 'disconnect' && (
+            <>
+              <dt className="text-muted-ink">Where</dt>
+              <dd>
+                <Link href={appRoute(item.venue)} className="font-medium text-accent-ink hover:underline">
+                  Open {venue.name}
+                </Link>
+              </dd>
+            </>
+          )}
           <dt className="text-muted-ink">When</dt>
           <dd className="text-ink">
             {new Date(at).toLocaleString('en-GB', {
@@ -428,5 +472,40 @@ export function ActivityRow({ item }: { item: ActivityDto }) {
         </dl>
       )}
     </li>
+  )
+}
+
+/** The app filter in the address (`?app=<connection id>`). */
+function useAppParam() {
+  const params = useSearchParams()
+  const router = useRouter()
+  const pathname = usePathname()
+  const app = params.get('app')
+  const set = useCallback(
+    (next: string | null) => {
+      const q = new URLSearchParams(params.toString())
+      if (next) q.set('app', next)
+      else q.delete('app')
+      const query = q.toString()
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+    },
+    [params, router, pathname],
+  )
+  return [app, set] as const
+}
+
+function AppChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cn(
+        'flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium whitespace-nowrap transition-colors',
+        on ? 'bg-raised text-ink ring-1 ring-hairline' : 'text-muted-ink hover:bg-raised hover:text-ink',
+      )}
+    >
+      {children}
+    </button>
   )
 }

@@ -5,12 +5,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useState } from 'react'
 import { useLive } from '@/components/app/live'
-import { ActionSizes } from '@/components/glasses/action-sizes'
 import { GlassesDisplay } from '@/components/glasses/glasses-display'
-import { TryLens } from '@/components/glasses/try-lens'
 import { Button, buttonClasses } from '@/components/ui/button'
 import { Card, CardHeader } from '@/components/ui/card'
-import { SegmentedControl } from '@/components/ui/segmented-control'
+import { InlineAlert } from '@/components/ui/inline-alert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatusDot } from '@/components/ui/status-dot'
 import { api, type GlassesDto } from '@/lib/api'
@@ -32,88 +30,55 @@ const OFF_VIEW: GlassView = {
   freshness: 'live',
 }
 
-/** What to say: questions the demo account answers through Sōba's real Ask. */
-const PHRASES = ['How’s my PnL?', 'What’s my biggest position?', 'What’s ETH at?']
-
 /**
- * Glasses (§R8, J6): the lens first. Live shows your G2 as it is now; Try it
- * runs the glasses' own navigator on the demo account, so swiping, tapping,
- * the read-back and voice can be felt before (or without) a pair. Beside it,
- * the linked pairs and what one tap does.
+ * Settings → Glasses (§R8, J6): your G2 as it is now, the pairs linked to this
+ * account, and the gestures. What one tap does lives in Settings → Trading.
  */
-export function GlassesPage() {
+export function GlassesSettings() {
   const live = useLive()
   const glasses = useGlassesList()
   const online = live.presence === 'online'
   const linked = (glasses.data ?? []).length > 0
-  const [view, setView] = useState<'live' | 'try' | null>(null)
-  const shown = view ?? (online ? 'live' : 'try')
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">Glasses</h1>
-          <p className="mt-1 text-md text-muted-ink">Your Even G2: what it shows, and what a tap does.</p>
+    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <Card aria-label="Your lens" className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="flex items-center gap-1.5 text-sm font-medium text-ink">
+            <StatusDot tone={online ? 'live' : 'off'} pulse={online} />
+            {online ? 'Your glasses are on' : linked ? 'Your glasses are off' : 'No glasses linked yet'}
+          </span>
+          <Link href={ROUTES.link} className={buttonClasses(linked ? 'secondary' : 'primary', 'sm')}>
+            {linked ? 'Link another pair' : 'Link your glasses'}
+          </Link>
         </div>
-        <Link href={ROUTES.link} className={buttonClasses(linked ? 'secondary' : 'primary', 'sm')}>
-          {linked ? 'Link another pair' : 'Link your glasses'}
-        </Link>
-      </div>
+        <GlassesDisplay
+          view={online ? live.view : OFF_VIEW}
+          pose="lens"
+          flatSwitch
+          stageClassName="aspect-[16/9] rounded-lg"
+        />
+        <p className="text-xs text-muted-ink">
+          Swipe to move · Tap to act · Double-tap: back · Hold the temple to talk
+        </p>
+      </Card>
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <Card aria-label="Your lens" className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <SegmentedControl
-              size="sm"
-              label="Show"
-              value={shown}
-              onChange={(v) => setView(v as 'live' | 'try')}
-              options={[
-                { value: 'live', label: 'Live' },
-                { value: 'try', label: 'Try it' },
-              ]}
-            />
-            <span className="flex items-center gap-1.5 text-xs font-medium text-muted-ink">
-              <StatusDot tone={online ? 'live' : 'off'} pulse={online} />
-              {online ? 'Your glasses are on' : linked ? 'Your glasses are off' : 'No glasses linked yet'}
-            </span>
-          </div>
-          {shown === 'live' ? (
-            <GlassesDisplay
-              view={online ? live.view : OFF_VIEW}
-              pose="lens"
-              flatSwitch
-              stageClassName="aspect-[16/9] rounded-lg"
-            />
-          ) : (
-            <TryLens phrases={PHRASES} />
-          )}
-          <p className="text-xs text-muted-ink">
-            Swipe to move · Tap to act · Double-tap: back · Hold the temple to talk
-          </p>
-        </Card>
-
-        <div className="flex flex-col gap-5">
-          <Card aria-labelledby="pairs">
-            <CardHeader id="pairs" title="Linked pairs" className="mb-2" />
-            {glasses.isPending ? (
-              <Skeleton className="h-14" />
-            ) : !linked ? (
-              <p className="text-sm text-muted-ink">
-                None yet. Open Sōba on your G2 and type the code it shows.
-              </p>
-            ) : (
-              <ul>
-                {glasses.data?.map((pair, i) => (
-                  <PairRow key={pair.id} pair={pair} index={i} />
-                ))}
-              </ul>
-            )}
-          </Card>
-          <ActionSizes />
-        </div>
-      </div>
+      <Card aria-labelledby="pairs">
+        <CardHeader id="pairs" title="Linked pairs" className="mb-2" />
+        {glasses.isPending ? (
+          <Skeleton className="h-14" />
+        ) : glasses.isError ? (
+          <InlineAlert tone="error">Your glasses didn’t load. Refresh to try again.</InlineAlert>
+        ) : !linked ? (
+          <p className="text-sm text-muted-ink">None yet. Open Sōba on your G2 and type the code it shows.</p>
+        ) : (
+          <ul>
+            {glasses.data?.map((pair, i) => (
+              <PairRow key={pair.id} pair={pair} index={i} />
+            ))}
+          </ul>
+        )}
+      </Card>
     </div>
   )
 }

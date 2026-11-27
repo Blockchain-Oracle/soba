@@ -454,6 +454,13 @@ export function watchCex(
       if (!exchange?.markets) return undefined
       return Boolean(exchange.markets[perpSymbol(symbol)])
     },
+    listed: () => {
+      if (!exchange?.markets) return undefined
+      const suffix = perpSymbol('')
+      return Object.keys(exchange.markets)
+        .filter((s) => s.endsWith(suffix) && s.length > suffix.length)
+        .map((s) => s.slice(0, -suffix.length))
+    },
     ...(conn.mode === 'test' && (conn.venue === 'bybit' || conn.venue === 'okx')
       ? {
           topUp: async () => {

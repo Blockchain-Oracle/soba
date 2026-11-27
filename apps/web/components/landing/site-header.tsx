@@ -10,7 +10,7 @@ import { LANDING_SECTIONS, ROUTES } from '@/lib/routes'
 
 /**
  * Marketing bar (Kraken navigation): 64px, light, sticky. Mark and three
- * chapters on the left; theme, sign in and the one main action on the right.
+ * chapters on the left; sign in and the one main action on the right.
  * Phones get the same destinations in a bottom sheet, within thumb reach.
  */
 export function SiteHeader() {

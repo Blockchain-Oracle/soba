@@ -15,7 +15,7 @@ const FRAME = { w: 417, h: 876 }
  * the glasses beside it.
  */
 export function SandboxPhone({
-  path = ROUTES.shortcuts,
+  path = ROUTES.automate,
   lit = false,
   maxHeight = FRAME.h,
   className,

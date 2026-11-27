@@ -234,7 +234,7 @@ function Header({ endsAt }: { endsAt: number }) {
           Practice money, live prices{left !== null ? ` · ${left} min left` : ''}
         </p>
         <Link
-          href={`${ROUTES.signIn}?next=${encodeURIComponent(ROUTES.shortcuts)}`}
+          href={`${ROUTES.signIn}?next=${encodeURIComponent(ROUTES.automate)}`}
           className="ml-auto rounded-lg bg-ink px-3 py-1.5 text-sm font-medium text-canvas transition-opacity hover:opacity-90"
         >
           Sign up free

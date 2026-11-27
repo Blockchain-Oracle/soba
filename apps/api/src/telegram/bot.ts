@@ -51,7 +51,7 @@ const WEBSITE = () => env.WEB_ORIGIN.replace(/\/$/, '')
  */
 const connectKeyboard = () =>
   new InlineKeyboard()
-    .url('Sign in', `${WEBSITE()}/signin?next=${encodeURIComponent('/app/telegram')}`)
+    .url('Sign in', `${WEBSITE()}/signin?next=${encodeURIComponent('/app/settings?tab=telegram')}`)
     .url('Try Sōba', `${WEBSITE()}/try`)
 
 const CONSENT_TEXT = [

@@ -876,6 +876,28 @@ export class UserLive {
     }
   }
 
+  /**
+   * Which coins each app that opens trades lists as a perp, in the world being
+   * viewed (Markets' app logos, the ticket's app picker). `null` means every
+   * coin Markets shows (Hyperliquid's own list) or not known yet.
+   */
+  async readListings(): Promise<{ connectionId: string; venue: VenueId; coins: string[] | null }[]> {
+    const release = this.retain()
+    try {
+      await this.syncing
+      await this.settle(LIVE.firstReadWaitMs)
+      return [...this.watches.values()]
+        .filter(({ conn }) => PROVIDER[conn.venue].actions.includes('open'))
+        .map(({ conn, watch }) => ({
+          connectionId: conn.id,
+          venue: conn.venue,
+          coins: watch?.listed?.() ?? null,
+        }))
+    } finally {
+      release()
+    }
+  }
+
   /** Each app's value right now (for the end of the history chart). */
   liveValues(): Map<string, number | null> {
     return new Map([...this.snapshots].map(([id, s]) => [id, s.accountValueUsd]))

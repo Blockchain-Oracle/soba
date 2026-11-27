@@ -1,4 +1,4 @@
-import { Activity, ChartLine, Glasses, House, type LucideIcon, Send, Settings, Zap } from 'lucide-react'
+import { Activity, ChartLine, House, type LucideIcon, Settings, Zap } from 'lucide-react'
 import { ROUTES } from '@/lib/routes'
 
 /**
@@ -38,18 +38,11 @@ export const NAV_GROUPS: NavGroup[] = [
         keywords: ['history', 'trades', 'receipts', 'fills'],
       },
       {
-        href: ROUTES.shortcuts,
+        href: ROUTES.automate,
         label: 'Automate',
         icon: Zap,
         keywords: ['shortcuts', 'alerts', 'rules', 'price alert', 'callers', 'when then'],
       },
-    ],
-  },
-  {
-    label: 'Setup',
-    items: [
-      { href: ROUTES.telegram, label: 'Telegram', icon: Send, keywords: ['calls', 'bot', 'signals'] },
-      { href: ROUTES.glasses, label: 'Glasses', icon: Glasses, keywords: ['g2', 'lens', 'link', 'voice'] },
     ],
   },
 ]
@@ -58,7 +51,7 @@ export const SETTINGS_ITEM: NavItem = {
   href: ROUTES.settings,
   label: 'Settings',
   icon: Settings,
-  keywords: ['account', 'theme', 'sign out', 'limits'],
+  keywords: ['account', 'sign out', 'limits', 'glasses', 'g2', 'telegram', 'bot', 'tap sizes', 'sessions'],
 }
 
 export const ALL_NAV: NavItem[] = [...NAV_GROUPS.flatMap((g) => g.items), SETTINGS_ITEM]
@@ -71,10 +64,6 @@ export const TAB_BAR: NavItem[] = [ROUTES.app, ROUTES.markets, ROUTES.activity].
 export function isActive(pathname: string, href: string): boolean {
   if (href === ROUTES.app) return pathname === href
   // A coin's trading view and a bet's page both belong to Markets.
-  if (
-    href === ROUTES.markets &&
-    (pathname.startsWith('/app/bets/') || pathname.startsWith(`${ROUTES.trade}/`))
-  )
-    return true
+  if (href === ROUTES.markets && pathname.startsWith('/app/bets/')) return true
   return pathname === href || pathname.startsWith(`${href}/`)
 }
