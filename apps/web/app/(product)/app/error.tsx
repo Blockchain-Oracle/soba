@@ -20,14 +20,14 @@ export default function AppError({
       <EmptyState
         icon={RefreshCw}
         title="This page didn’t load"
-        body={`Your accounts are untouched. Try again, or go to Overview.${error.digest ? ` Reference ${error.digest}.` : ''}`}
+        body={`Your accounts are untouched. Try again, or go Home.${error.digest ? ` Reference ${error.digest}.` : ''}`}
         action={
           <>
             <Button size="sm" onClick={reset}>
               Try again
             </Button>
             <Link href={ROUTES.app} className={buttonClasses('secondary', 'sm')}>
-              Overview
+              Home
             </Link>
           </>
         }
