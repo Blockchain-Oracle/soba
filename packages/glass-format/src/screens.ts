@@ -384,7 +384,7 @@ export function alertView(card: Card, selected: number, ctx: ViewContext): Glass
   )
   const right =
     card.expiresAt !== undefined && isProposal(card)
-      ? `${secondsLeft(card.expiresAt, ctx.now)}s left`
+      ? `expires in ${secondsLeft(card.expiresAt, ctx.now)}s`
       : card.status === 'expired'
         ? 'expired'
         : formatAge(Math.max(0, ctx.now - (card.asOf ?? ctx.now)))

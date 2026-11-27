@@ -8,6 +8,7 @@ import {
   type GlassView,
   LENS,
   type LensActivity,
+  lensFixLine,
   SETUP_TRY_ACTION,
   type ShortcutSummary,
 } from '@soba/core'
@@ -172,7 +173,10 @@ const isHolding = (card: Card) => card.kind === 'position' || card.kind === 'pre
 
 /** An app's "New trade" (or why it can't trade: its reason row) for the menu's New trade. */
 const tradeEntry = (app: Card): CardEntry | undefined =>
-  app.entries?.find((e) => e.id.startsWith('new:')) ?? app.entries?.find((e) => e.id.startsWith('off:'))
+  app.entries?.find((e) => e.id.startsWith('new:')) ??
+  // Coinbase's Buy or sell and a wallet's Swap are its trade.
+  app.entries?.find((e) => e.id.startsWith('spot:') || e.id.startsWith('swap:')) ??
+  app.entries?.find((e) => e.id.startsWith('off:'))
 
 interface Group {
   key: string
@@ -329,7 +333,9 @@ export class Navigator {
 
   /** The apps that can start a trade now, for New trade from the menu. */
   private tradeApps(): Card[] {
-    return appsOf(this.deck).filter((a) => a.entries?.some((e) => e.id.startsWith('new:')))
+    return appsOf(this.deck).filter((a) =>
+      a.entries?.some((e) => e.id.startsWith('new:') || e.id.startsWith('spot:') || e.id.startsWith('swap:')),
+    )
   }
 
   private moreItems(): (MoreItem & { group?: Group })[] {
@@ -1250,7 +1256,7 @@ export class Navigator {
         mode: card.mode,
         body: [
           { text: blocked.copy, tone: 'normal' },
-          ...(blocked.fixCopy ? [{ text: `${blocked.fixCopy} on the website`, tone: 'dim' as const }] : []),
+          ...(lensFixLine(blocked) ? [{ text: lensFixLine(blocked) ?? '', tone: 'dim' as const }] : []),
         ],
         actions: [],
       },
@@ -1391,7 +1397,23 @@ export class Navigator {
       return true
     }
     const card = cards[top.index]
-    return card ? this.open(card, 'deck', true) : false
+    if (!card) return false
+    // Nothing it can do now (no money free): its reason, rather than a tap that does nothing.
+    if (card.actions.length === 0) {
+      this.push({
+        k: 'notice',
+        card: {
+          id: `why:${card.id}`,
+          kind: 'notice',
+          title: card.title,
+          mode: card.mode,
+          body: card.body,
+          actions: [],
+        },
+      })
+      return true
+    }
+    return this.open(card, 'deck', true)
   }
 
   private onChoose(top: Extract<Screen, { k: 'choose' }>, gesture: Gesture, step: number): boolean {
@@ -1886,7 +1908,8 @@ export class Navigator {
               text: several
                 ? [appOf(c), c.row?.text ?? c.title].filter(Boolean).join(' · ')
                 : (c.row?.text ?? c.title),
-              tap: c.actions.length > 1 ? 'Tap: long or short' : c.actions.length ? 'Tap: review' : null,
+              tap:
+                c.actions.length > 1 ? 'Tap: long or short' : c.actions.length ? 'Tap: review' : 'Tap: why',
             })),
             selected: clamp(top.index, cards.length),
             back: 'back',

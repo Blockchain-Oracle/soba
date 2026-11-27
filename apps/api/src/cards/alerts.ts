@@ -78,7 +78,7 @@ export function describeTrigger(
       const p = trigger.position
       const distance = trigger.distancePct
       return {
-        title: 'Risk',
+        title: 'Liquidation',
         mode: p.mode,
         lines: [
           `${p.symbol} ${p.side} ${GLYPH.dot} liq ${distance.toFixed(1)}% away`,

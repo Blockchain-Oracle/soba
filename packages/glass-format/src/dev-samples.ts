@@ -274,7 +274,7 @@ export const SAMPLES: { name: string; view: GlassView }[] = [
         kind: 'review',
         sizes: { options: ['10%', '25%', '50%', '100%'], selected: 2 },
         change: { label: 'Size', before: '6,984', after: '3,492 ETH' },
-        price: 'Near 3,412.6 · Hyperliquid market order',
+        price: 'Near 3,412.6 · may move',
       },
     },
   },

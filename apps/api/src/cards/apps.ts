@@ -5,6 +5,7 @@ import {
   type EntryGo,
   FRESHNESS,
   GLYPH,
+  lensFixLine,
   type Mode,
   VENUES,
   type VenueId,
@@ -82,11 +83,10 @@ export function reasonHere(copy: string, venue: VenueId): string {
   return short.charAt(0).toUpperCase() + short.slice(1)
 }
 
-/** The why behind a reason, and where to fix it ("Enable trading on the website"). */
+/** The why behind a reason, and where to fix it ("Enable trading on the website", "Switch to Real in the menu"). */
 function whyLines(blocked: Condition): string[] {
-  return [blocked.copy, blocked.fixCopy ? `${blocked.fixCopy} on the website` : (blocked.noFix ?? '')].filter(
-    Boolean,
-  )
+  const fix = lensFixLine(blocked)
+  return fix ? [blocked.copy, fix] : [blocked.copy]
 }
 
 /** "3 positions", "4 bets", "5 coins", "Nothing open". */
@@ -217,7 +217,14 @@ export function appCard(input: AppHomeInput): Card {
         go: { to: 'card', id: card.id },
       }),
     ),
-    ...(input.coins ?? []).map((text, i): CardEntry => ({ id: `coin:${conn.id}:${i}`, text })),
+    // A coin opens the swap (buy more, sell, or move it), so its row is never a dead tap.
+    ...(input.coins ?? []).map(
+      (text, i): CardEntry => ({
+        id: `coin:${conn.id}:${i}`,
+        text,
+        ...(input.swap ? { go: { to: 'card' as const, id: input.swap } } : {}),
+      }),
+    ),
     ...(input.swap && !input.blocked
       ? [{ id: `swap:${conn.id}`, text: 'Swap or move', go: { to: 'card' as const, id: input.swap } }]
       : []),

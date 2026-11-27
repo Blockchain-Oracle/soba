@@ -1,7 +1,20 @@
 'use client'
 
 import { ALERTS, type VenueId } from '@soba/core'
-import { Bell, BellOff, CheckCheck, Eye, EyeOff, LogOut, Search, Settings, UserPlus, Zap } from 'lucide-react'
+import {
+  Bell,
+  BellOff,
+  CheckCheck,
+  Eye,
+  EyeOff,
+  Glasses,
+  LogOut,
+  Search,
+  Send,
+  Settings,
+  UserPlus,
+  Zap,
+} from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Popover } from 'radix-ui'
@@ -28,7 +41,7 @@ import type { ActivityDto } from '@/lib/api'
 import { authClient, isGuest } from '@/lib/auth-client'
 import { ago, clock, sumKnown } from '@/lib/format'
 import { useActivity, useAlertPrefs, useHistory, useMute, usePortfolio } from '@/lib/queries'
-import { appRoute, ROUTES, tradeRoute } from '@/lib/routes'
+import { appRoute, ROUTES, settingsRoute, tradeRoute } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import { useShell } from './shell-state'
 
@@ -305,6 +318,20 @@ function AccountMenu() {
             <Settings aria-hidden /> Settings
           </Link>
         </DropdownMenuItem>
+        {!guest && (
+          <>
+            <DropdownMenuItem asChild>
+              <Link href={settingsRoute('glasses')}>
+                <Glasses aria-hidden /> Glasses
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href={settingsRoute('telegram')}>
+                <Send aria-hidden /> Telegram
+              </Link>
+            </DropdownMenuItem>
+          </>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={async () => {

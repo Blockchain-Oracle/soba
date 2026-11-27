@@ -204,6 +204,8 @@ export function predictionCard(
   now = Date.now(),
   presets: Presets = DEFAULT_GLASSES_SETTINGS.presets,
   account?: string,
+  /** Why this account can't bet now (the graph's reason), when it can't. */
+  blocked?: string,
 ): Card {
   const q = questionLines(p.title)
   const where = account ?? VENUES[p.venue].name
@@ -214,11 +216,11 @@ export function predictionCard(
   // Tradable but too long to read back whole: the website trades it, and says why.
   const tooLong = actions.length === 0 && predictionTradable({ ...p, title: q.slice(0, 2).join(' ') })
   const why = p.redeemable
-    ? `Won ${GLYPH.dot} redeem on ${VENUES[p.venue].name}`
+    ? `Won ${GLYPH.dot} claim it on the website`
     : tooLong
       ? 'Long question: trade on the website'
       : actions.length === 0
-        ? 'Trading is off for this account'
+        ? (blocked ?? 'Trading is off for this account')
         : null
   // Past two lines the question is cut, visibly, so the outcome, its price and why always show.
   const cut = q.length > 2 ? cutLine(q[1] ?? '') : (q[1] ?? '')

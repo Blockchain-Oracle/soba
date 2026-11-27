@@ -118,6 +118,9 @@ export function mountPhone(handlers: PhoneHandlers): void {
     } else if (action === 'try' && !state.trying && !memberReady) {
       sent = handlers.tryIt()
       if (sent) pending = 'try'
+    } else if (state.trying && action === 'alerts') {
+      // Trying: alerts can be paused too, as the lens menu's Pause does.
+      sent = handlers.mute(target.getAttribute('aria-checked') === 'true')
     } else if (memberReady) {
       if (action === 'unlink') confirmingUnlink = true
       if (action === 'keep') confirmingUnlink = false
@@ -305,8 +308,12 @@ function appRows(): string {
       const status = c
         ? `<small>${escapeHtml(c.copy)}${href && c.fixCopy ? ` · ${inlineCopy(new URL(href, config.webOrigin).href, c.fixCopy)}` : ''}</small>`
         : app.money
-          ? // Money isn't where it trades: the line, and Add money on the app's page.
-            `<small>${escapeHtml(app.money.copy)} · ${inlineCopy(new URL(`/app/${venue}`, config.webOrigin).href, 'Add money')}</small>`
+          ? // Money isn't where it trades: the line, and its own fix (a move, or Add money) on the
+            // app's page in the world being viewed.
+            `<small>${escapeHtml(app.money.copy)} · ${inlineCopy(
+              new URL(`/app/${venue}?world=${state.mode ?? 'live'}`, config.webOrigin).href,
+              app.money.fixCopy ?? 'Add money',
+            )}</small>`
           : ''
       const warnings = (app.warnings ?? []).map((w) => `<small>${escapeHtml(w)}</small>`).join('')
       return `<li class="app"><span class="app-name">${logo}<span>${escapeHtml(name)}${status}${warnings}</span></span>${right}</li>`
@@ -335,7 +342,7 @@ function alertsRow(): string {
   return `
     <section class="card row-card">
       <span class="row-title">Alerts and requests${until === null ? '' : `<span class="sub">Paused till ${time}</span>`}</span>
-      <button type="button" class="switch" role="switch" data-action="alerts" ${disabledMember()} aria-checked="${until === null}" aria-label="Alerts and trade requests on the glasses"><span></span></button>
+      <button type="button" class="switch" role="switch" data-action="alerts" ${state.conn === 'open' && (memberReady || state.trying) && !pending ? '' : 'disabled'} aria-checked="${until === null}" aria-label="Alerts and trade requests on the glasses"><span></span></button>
     </section>`
 }
 
@@ -417,7 +424,8 @@ function render(): void {
         <span class="dim">Practice accounts Sōba lends you. Nothing to set up, no real money.</span>
         <button type="button" class="button" data-action="pair" ${state.conn !== 'open' || pending ? 'disabled' : ''}>${pending ? 'Getting your code…' : 'Link these glasses'}</button>
         <ul class="apps">${appRows()}</ul>
-      </section>`
+      </section>
+      ${alertsRow()}`
   } else if (state.linkedAs) {
     body = `
       ${lensMirror()}

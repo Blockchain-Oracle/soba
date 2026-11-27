@@ -200,7 +200,7 @@ describe('Frames', () => {
     n.showInterrupt(proposal('sc-1', Date.now() + 30_000))
     const v = n.view(ctx())!
     assert.equal(v.headerLeft, 'Trim ETH · Practice')
-    assert.equal(v.headerRight, '30s left')
+    assert.equal(v.headerRight, 'expires in 30s')
     assert.equal(v.body[2]!.text, '▶ Skip this trade')
     // Choices carry a marker, so they never read as words (round 3).
     assert.equal(v.body[3]!.text, '▷ Review this trade')

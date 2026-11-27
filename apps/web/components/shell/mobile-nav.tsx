@@ -1,6 +1,6 @@
 'use client'
 
-import { Menu } from 'lucide-react'
+import { LayoutGrid } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ShinyButton } from '@/components/ui/shiny-button'
@@ -29,9 +29,9 @@ function Tab({ item }: { item: NavItem }) {
 }
 
 /**
- * Phones: the main tabs with Ask Sōba (its orb, the same brain as the glasses)
- * in the middle. "More" opens the sidebar as a sheet: every page, Live or
- * Practice, Finish setup and the theme.
+ * Phones (`31-website-pass.md`): Home · Markets · Ask · Activity · Apps. Ask
+ * Sōba is the orb in the middle (the same brain as the glasses); Apps opens the
+ * sidebar as a sheet: your apps, Connect, Automate and Settings.
  */
 export function MobileNav() {
   const { openAsk } = useShell()
@@ -64,8 +64,8 @@ export function MobileNav() {
         onClick={() => setOpenMobile(true)}
         className="flex h-16 flex-col items-center justify-center gap-1 text-2xs font-medium text-muted-ink"
       >
-        <Menu className="size-5" strokeWidth={1.75} aria-hidden />
-        More
+        <LayoutGrid className="size-5" strokeWidth={1.75} aria-hidden />
+        Apps
       </button>
     </nav>
   )

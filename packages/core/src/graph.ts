@@ -275,6 +275,18 @@ export function availability(
     : { allowed: true, condition: null }
 }
 export const conditionLines = (c: Condition): string[] => [c.copy, ...(c.fixCopy ? [c.fixCopy] : [])]
+
+/**
+ * A fix as the glasses say it: in their own menu when they can do it (a world
+ * switch), on the website otherwise, and nothing when there is no fix (never
+ * the developer note).
+ */
+export function lensFixLine(c: Condition): string | null {
+  if (!c.fixCopy) return null
+  if (c.fix?.startsWith('switch:')) return `${c.fixCopy} in the menu`
+  if (c.fix === 'lens:copy') return c.fixCopy
+  return `${c.fixCopy} on the website`
+}
 /**
  * Where a fix happens on the website: the app's own Settings tab, in the world
  * the reason is about (the page switches to it), so a link from the lens or

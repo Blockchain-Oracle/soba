@@ -1097,7 +1097,14 @@ export class UserLive {
       return [card, { ...market, actions: this.openActions(p.symbol, p.markPrice) }]
     })
     const predictionCards = predictions.map((p): Card => {
-      const card = predictionCard(p, undefined, presets, this.accountName(p.connectionId))
+      const blocked = this.can(p.connectionId, 'bet', 'lens')
+      const card = predictionCard(
+        p,
+        undefined,
+        presets,
+        this.accountName(p.connectionId),
+        blocked.allowed ? undefined : blocked.condition.copy,
+      )
       // A bet's chart only fits under a one-line question; a longer one keeps its words (final spec, "Detail").
       return { ...(betChartFits(p) ? { ...card, chart: predictionChart(p) } : card), app: p.connectionId }
     })
@@ -1350,6 +1357,9 @@ export class UserLive {
       if (!price || !(price > 0)) return []
       const side = this.heldSide(conn.id, symbol)
       const change = market?.change24h
+      const sizes = this.fitSpread(conn.id, spread, symbol, price)
+      const view = sizes ? null : this.moneyView(conn.id)
+      const why = view ? readinessLines(readiness(view, 0)) : sizes ? [] : ['No money free to trade here']
       into.push({
         id: `pick:${conn.id}:${symbol}`,
         kind: 'watch',
@@ -1363,18 +1373,21 @@ export class UserLive {
             text: `${symbol} $${formatUsdPrice(price)}${change == null ? '' : ` ${GLYPH.dot} ${signedPct(change * 100)} today`}`,
             tone: 'bright',
           },
-          {
-            text: side ? `You hold a ${symbol} ${side}` : `Long or short at ${presets.openLeverage}x`,
-            tone: 'normal',
-          },
-          { text: name, tone: 'dim' },
+          ...(why.length
+            ? why.map((text, k) => ({ text, tone: k === 0 ? ('normal' as const) : ('dim' as const) }))
+            : [
+                {
+                  text: side ? `You hold a ${symbol} ${side}` : `Long or short at ${presets.openLeverage}x`,
+                  tone: 'normal' as const,
+                },
+                { text: name, tone: 'dim' as const },
+              ]),
         ],
         row: {
           text: `${symbol} ${GLYPH.dot} $${formatUsdPrice(price)}${side ? ` ${GLYPH.dot} ${side} held` : ''}`,
           rank: i,
         },
         actions: (() => {
-          const sizes = this.fitSpread(conn.id, spread, symbol, price)
           return sizes
             ? (['long', 'short'] as const).map((s) =>
                 withVariants(
@@ -2840,6 +2853,12 @@ export class UserLive {
         venues: this.copyVenues(call),
         presets,
         canTrade: !this.readOnly,
+        noMoney: this.connections.some(
+          (conn) =>
+            PROVIDER[conn.venue].actions.includes('copy-call') &&
+            this.watches.get(conn.id)?.watch?.lists?.(call.symbol) !== false &&
+            this.copyMargin(conn.id) === null,
+        ),
       }),
     )
   }
@@ -4244,9 +4263,11 @@ export class UserLive {
             ? { kind: 'transfer', connectionId, to: 'perps', amountUsd: route.amountUsd }
             : null
     if (!request) {
-      // "On Binance Demo" is a button's title; said, it's where to go.
+      // "On Binance Demo" is a button's title; said, it's where to go. A deposit's address isn't
+      // something to read out: it's on the website's Add money and in Telegram's.
       const title = route.kind === 'at-app' ? route.title.replace(/^On /, 'Add it on ') : route.title
-      return { kind: 'answer', topic: 'money', connectionId, lines: [title, route.detail] }
+      const next = route.kind === 'deposit' ? 'Its address is on the website and in Telegram' : route.detail
+      return { kind: 'answer', topic: 'money', connectionId, lines: [title, next] }
     }
     const worded = await this.wordRequest(request)
     if ('refusal' in worded) return { kind: 'refuse', lines: worded.refusal }

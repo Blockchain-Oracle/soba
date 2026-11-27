@@ -89,7 +89,7 @@ describe('prediction card', () => {
     assert.equal(predictionCard(holding({ mode: 'test' }), NOW).actions.length, 0)
     const won = predictionCard(holding({ redeemable: true, price: 1 }), NOW)
     assert.equal(won.actions.length, 0)
-    assert.equal(won.body[3]?.text, 'Won · redeem on Polymarket')
+    assert.equal(won.body[3]?.text, 'Won · claim it on the website')
   })
   it('cuts a question past two lines visibly, so the outcome, price and reason still show', () => {
     const title =

@@ -211,8 +211,12 @@ function bars(p: Plan, view: GlassView, l: Extract<LensLayout, { kind: 'bars' }>
   l.rows.forEach((row, i) => {
     const on = i === l.selected
     const y = TOP + i * LINE_BOX
-    // The words stop before the bar; the value and its flag sit after it.
-    const name = p.m.truncate(lensSafe(pointer(on) + row.text), BAR_X - PAD * 3)
+    // The words stop before the bar; the value and its flag sit after it. A row without a bar
+    // (an app's reason, "Approval was removed") has the whole width, so it's never cut short.
+    const name =
+      row.fill === undefined
+        ? lensSafe(pointer(on) + row.text)
+        : p.m.truncate(lensSafe(pointer(on) + row.text), BAR_X - PAD * 3)
     p.text(3 + i, {
       x: 0,
       y,
@@ -460,14 +464,20 @@ function detail(p: Plan, view: GlassView, l: Extract<LensLayout, { kind: 'detail
 
 function review(p: Plan, view: GlassView, l: Extract<LensLayout, { kind: 'review' }>) {
   p.frame(view)
-  // Every term line shows, exact; the change, the sizes and the price only take room that's left.
-  const terms = view.body.filter((line) => line.text)
+  // Every exact term shows; the change, the sizes and the price only take room that's left.
+  // With the size chosen in the chips and the change drawn, the first term ("Close 50% of ETH
+  // short") says what the header and the chips already say: it stays in the text twin (the
+  // website, voice, text-only glasses), not on this page, so nothing reads twice.
+  const all = view.body.filter((line) => line.text)
   // One firmware line (27 px) plus padding; the boxes stay full height and overlap by a hair.
   const step = LINE_BOX - 5
   const room = HINT_Y - TOP
   const changeH = l.change ? 32 : 0
   const priceH = l.price ? step : 0
-  const withSizes = Boolean(l.sizes) && changeH + terms.length * step + priceH + step <= room
+  const fitsSizes = (n: number) => Boolean(l.sizes) && changeH + n * step + priceH + step <= room
+  const drop = l.change && l.sizes && fitsSizes(all.length - 1) ? 1 : 0
+  const terms = all.slice(drop)
+  const withSizes = fitsSizes(terms.length)
   const withPrice = Boolean(l.price) && changeH + terms.length * step + priceH <= room
   let y = TOP
   if (l.sizes && withSizes) {

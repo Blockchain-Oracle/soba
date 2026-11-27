@@ -246,7 +246,8 @@ export function venueWords(
               after: all ? 'closed' : `${glanceQty(heldSize - size)} ${p.symbol}`.slice(0, 16),
             },
           ],
-          price: `Near ${usd(p.markPrice)} ${GLYPH.dot} market order, may move`,
+          // "At market" is in the line above: the price and that it moves are what's left to say.
+          price: `Near ${usd(p.markPrice)} ${GLYPH.dot} may move`,
         },
       }
     }

@@ -78,6 +78,8 @@ export function callCard(input: {
   venues: CopyVenue[]
   presets: Presets
   canTrade: boolean
+  /** An app here lists the coin but has no money free to copy it. */
+  noMoney?: boolean
   now?: number
 }): Card {
   const { call, price, presets } = input
@@ -124,7 +126,9 @@ export function callCard(input: {
     : !input.canTrade
       ? 'read-only: the demo can’t copy'
       : copies.length === 0
-        ? `no app here trades ${t.symbol}`
+        ? input.noMoney
+          ? 'no money free to copy it · add money'
+          : `no app here trades ${t.symbol}`
         : `from ${call.sourceTitle}`
 
   return {
