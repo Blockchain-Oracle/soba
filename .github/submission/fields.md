@@ -46,7 +46,7 @@ Your trading day on Even G2: eight trading apps and Telegram, riskiest first, in
 
 ## Packaged build (optional)
 
-`apps/glasses/soba.ehpk`, built with `pnpm --filter @soba/glasses run pack` (Even Hub CLI 0.2, SDK 0.0.16, network allowed to api.usesoba.xyz only, G2 microphone). Attach it to the submission or a GitHub release.
+Attached to the GitHub release: https://github.com/Blockchain-Oracle/soba/releases/tag/v0.1.2 (`soba.ehpk`, SHA-256 `9511945adf338f2535f91c9747a57158af9873b9c2e5621f524d12fbc6ced4b8`). Also in the repo as `apps/glasses/soba.ehpk` once built with `pnpm --filter @soba/glasses run pack` (Even Hub CLI 0.2, SDK 0.0.16, network allowed to api.usesoba.xyz only, G2 microphone). Attach it to the submission or a GitHub release.
 
 ## Deliverables
 
@@ -56,4 +56,4 @@ Your trading day on Even G2: eight trading apps and Telegram, riskiest first, in
 | Demo video, 3 minutes or less | **To record** in the Even Hub simulator; the cover and `/demo` page are ready for its YouTube id |
 | Short description (problem, who, how, track) | Above |
 | Feature requests (optional) | Above |
-| `.ehpk` (optional) | Build with the command above, then attach |
+| `.ehpk` (optional) | On the v0.1.2 release; download it and attach it to the DoraHacks form |

@@ -23,6 +23,8 @@
   <a href="#proof"><b>Testnet proof</b></a>
   &nbsp;·&nbsp;
   <a href="https://t.me/soba1_bot"><b>Telegram @soba1_bot</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/Blockchain-Oracle/soba/releases/latest"><b>G2 plugin (.ehpk)</b></a>
 </p>
 
 Sōba takes the trading apps people already use every day (Hyperliquid, Binance, Bybit, OKX, Coinbase, Polymarket, Gram Wallet and Trust Wallet) and Telegram, and makes them work on **Even Realities G2**. The lens shows the one thing that matters now, ranked across every app: the position closest to liquidation, the Telegram call worth copying, the shortcut asking for a yes. You act on it in seconds with a tap, a swipe or a spoken sentence. Every move of money comes back as a read-back with exact numbers first, and is sent only when you say so. Sōba lives in four places that share one engine: the **G2 lens** (an Even Hub plugin), its **phone page** in the Even app, the website **[usesoba.xyz](https://usesoba.xyz)** with Ask, and the Telegram bot **[@soba1_bot](https://t.me/soba1_bot)**.
@@ -224,7 +226,7 @@ pnpm --filter @soba/glasses simulate
 
 The lens shows a link code: sign in at http://localhost:3210, open **Link glasses**, and type it. Or tap **Try** on the lens for practice accounts, if you set the `TRY_*` settings.
 
-To build the installable package for the Even app (`apps/glasses/soba.ehpk`, pointed at usesoba.xyz):
+The installable package for the Even app is attached to the [latest release](https://github.com/Blockchain-Oracle/soba/releases/latest) as `soba.ehpk`. To build it yourself (it lands in `apps/glasses/soba.ehpk`, pointed at usesoba.xyz):
 
 ```bash
 pnpm --filter @soba/glasses run pack
