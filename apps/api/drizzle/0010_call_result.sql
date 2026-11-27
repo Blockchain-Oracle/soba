@@ -1,0 +1,1 @@
+ALTER TABLE "trade_call" ADD COLUMN "result_at" timestamp;

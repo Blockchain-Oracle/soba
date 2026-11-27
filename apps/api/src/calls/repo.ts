@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { CALLS, type CallDto, type CallOutcome, type ScorecardDto, type Ticket } from '@soba/core'
-import { and, desc, eq, gt, inArray } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm'
 import { db } from '../db/client'
-import { callFollow, callSource, tradeCall } from '../db/schema'
+import { activity, callFollow, callSource, tradeCall } from '../db/schema'
 
 /** Calls, where they come from, who follows a channel, and each caller's record. */
 
@@ -144,6 +144,53 @@ export async function settleCall(
     .where(and(eq(tradeCall.id, id), eq(tradeCall.status, 'armed')))
     .returning()
   return row ?? null
+}
+
+/** How far back a copy still gets its result card when its trade closes. */
+const RESULT_WITHIN_MS = 14 * 24 * 60 * 60 * 1000
+
+/**
+ * The copied call a closed trade belongs to (R6-10's result card): the latest
+ * copy on this app and coin that hasn't had its result yet, claimed in one
+ * update so the card goes out once, whichever fill gets here first.
+ */
+export async function claimCallResult(
+  userId: string,
+  connectionId: string,
+  symbol: string,
+  /** The side the closing fill ends: a sell closes a long, a buy a short. */
+  side: 'long' | 'short',
+): Promise<{ call: CallRow; copiedAt: Date | null } | null> {
+  const [candidate] = await db
+    .select()
+    .from(tradeCall)
+    .where(
+      and(
+        eq(tradeCall.userId, userId),
+        eq(tradeCall.status, 'copied'),
+        eq(tradeCall.copyConnectionId, connectionId),
+        eq(tradeCall.symbol, symbol),
+        eq(tradeCall.side, side),
+        isNull(tradeCall.resultAt),
+        gt(tradeCall.receivedAt, new Date(Date.now() - RESULT_WITHIN_MS)),
+      ),
+    )
+    .orderBy(desc(tradeCall.receivedAt))
+    .limit(1)
+  if (!candidate) return null
+  const [call] = await db
+    .update(tradeCall)
+    .set({ resultAt: new Date() })
+    .where(and(eq(tradeCall.id, candidate.id), isNull(tradeCall.resultAt)))
+    .returning()
+  if (!call) return null
+  const [copied] = await db
+    .select({ at: activity.createdAt })
+    .from(activity)
+    .where(and(eq(activity.userId, userId), sql`${activity.detail}->>'callId' = ${call.id}`))
+    .orderBy(desc(activity.createdAt))
+    .limit(1)
+  return { call, copiedAt: copied?.at ?? null }
 }
 
 /** Armed calls past their time on the glasses. */

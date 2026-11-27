@@ -4,7 +4,16 @@
  */
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { bannerCard, dayCard, homeCard, howToCard, openCard, welcomeCard } from '../src/telegram/render/cards'
+import {
+  bannerCard,
+  dayCard,
+  depositCard,
+  homeCard,
+  howToCard,
+  openCard,
+  resultCard,
+  welcomeCard,
+} from '../src/telegram/render/cards'
 import { png } from '../src/telegram/render/draw'
 
 const out = process.argv[2] ?? '.'
@@ -61,7 +70,42 @@ const cards = {
   banner: bannerCard(),
   welcome: welcomeCard('Blockchain Oracle', 'live'),
   howto: howToCard('live'),
-  empty: homeCard({ ...data, mode: 'live', apps: [], worthUsd: null, todayUsd: null, todayPct: null, day: [], open: 0, callsWaiting: 0, glassesOn: false }),
+  result: resultCard(
+    {
+      symbol: 'SOL',
+      side: 'long',
+      leverage: 3,
+      pct: 12.4,
+      entry: 182.55,
+      exit: 190.1,
+      held: '5 h 12 min',
+      source: 'Crypto Inner Circle',
+      venue: 'hyperliquid',
+    },
+    'test',
+  ),
+  deposit: depositCard(
+    {
+      venue: 'bybit',
+      coin: 'USDT',
+      network: 'Arbitrum',
+      address: '0x4f6a2b9c3d1e7f80a5b6c7d8e9f0a1b2c3d4e5f6',
+      note: 'Only USDT on Arbitrum. Anything else sent here may be lost.',
+    },
+    'live',
+  ),
+  empty: homeCard({
+    ...data,
+    mode: 'live',
+    apps: [],
+    worthUsd: null,
+    todayUsd: null,
+    todayPct: null,
+    day: [],
+    open: 0,
+    callsWaiting: 0,
+    glassesOn: false,
+  }),
 }
 for (const [name, el] of Object.entries(cards)) {
   writeFileSync(join(out, `tg-${name}.png`), await png(el))

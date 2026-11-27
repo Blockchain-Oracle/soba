@@ -71,6 +71,13 @@
       "when": 1795680892444,
       "tag": "0009_sandbox_guests",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795780629790,
+      "tag": "0010_call_result",
+      "breakpoints": true
     }
   ]
 }

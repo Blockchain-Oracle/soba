@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { VENUES } from '@soba/core'
 import {
   type Bot,
   type CallbackQueryContext,
@@ -27,6 +28,8 @@ import type { FundAction } from '../money/fund'
 import { html, send, setBotUsername } from './api'
 import { telegramClient } from './client'
 import {
+  DEPOSIT_NETWORKS,
+  depositFor,
   moneyFor,
   type Panel,
   type PanelId,
@@ -37,7 +40,7 @@ import {
   settingsPanel,
 } from './panels'
 import { syncBotProfile } from './profile'
-import { howToCard, welcomeCard } from './render/cards'
+import { depositCard, howToCard, welcomeCard } from './render/cards'
 import { png } from './render/draw'
 import { consumeLinkCode, linkForTelegramUser, linkForUser, linkTelegram, updateLink } from './repo'
 import { SHORTCUT_CALLBACK } from './shortcuts'
@@ -501,6 +504,77 @@ function build(b: Bot): Bot {
     await refreshStatus(own.call)
   })
 
+  // A deposit address: an exchange asks which network first; then the card (QR, network,
+  // warning) as its own message to keep, and the arrival is watched for 30 minutes.
+  b.callbackQuery(/^pd:(.+)$/, async (ctx) => {
+    const link = await owner(ctx)
+    if (!link) return
+    const connectionId = ctx.match[1] ?? ''
+    await ctx.answerCallbackQuery()
+    const keyboard = new InlineKeyboard()
+    Object.entries(DEPOSIT_NETWORKS).forEach(([net, name], i) => {
+      if (i > 0 && i % 2 === 0) keyboard.row()
+      keyboard.text(`USDT · ${name}`, `pa:${connectionId}:${net}`)
+    })
+    await words(
+      ctx,
+      '📥 <b>Which network will you send from?</b>\nThe address is for USDT on that network only.',
+      keyboard.row().text('← Back', `pm:${connectionId}`),
+    )
+  })
+  b.callbackQuery(/^pa:(.+):([A-Z0-9]+)$/, async (ctx) => {
+    const link = await owner(ctx)
+    if (!link) return
+    const [, connectionId = '', net = ''] = ctx.match
+    await ctx.answerCallbackQuery({ text: 'Getting the address…' })
+    const found = await depositFor(link.userId, connectionId, net)
+    if ('error' in found) {
+      await ctx.answerCallbackQuery({ text: found.error, show_alert: true }).catch(() => {})
+      await ctx.reply(`❌ ${html(found.error)}`, { parse_mode: 'HTML' })
+      return
+    }
+    const { data } = found
+    await sendPicture(
+      link.chatId,
+      depositCard(data, found.mode),
+      [
+        `📥 <b>Send ${html(data.coin)} on ${html(data.network)}</b> to your ${html(VENUES[data.venue].name)}`,
+        `<code>${html(data.address)}</code>`,
+        data.tag ? `Tag / memo: <code>${html(data.tag)}</code>` : '',
+        html(data.note),
+        'I’ll tell you here when it arrives.',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      new InlineKeyboard().copyText('📋 Copy address', data.address),
+    )
+    liveFor(link.userId).watchArrival(connectionId)
+  })
+
+  // Pause alerts from an alert message (the same pause as the lens and the website), or resume.
+  b.callbackQuery(/^mute:(on|off)$/, async (ctx) => {
+    const link = await owner(ctx)
+    if (!link) return
+    const until = await liveFor(link.userId).mute(ctx.match[1] === 'on')
+    const clock = (ms: number) =>
+      new Intl.DateTimeFormat('en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: link.timeZone ?? 'UTC',
+      }).format(ms)
+    await ctx.answerCallbackQuery({ text: until ? `Paused till ${clock(until)}` : 'Alerts are back on' })
+    await ctx
+      .editMessageReplyMarkup({
+        reply_markup: new InlineKeyboard()
+          .text(
+            until ? `🔔 Resume (paused till ${clock(until)})` : '🔕 Pause 15 min',
+            until ? 'mute:off' : 'mute:on',
+          )
+          .url('Open Sōba ↗', `${WEBSITE()}/app`),
+      })
+      .catch(notModified)
+  })
+
   // A shortcut's proposal while the glasses are off. Do it runs the same proposal the lens would,
   // re-planned and checked at confirm (cap, pause, the position read again); Skip drops it. Only
   // the linked user's own engine holds their proposals, so another account's button finds nothing.
@@ -570,7 +644,8 @@ function build(b: Bot): Bot {
       await ctx.reply('Send me a call as text, a forward, or a picture.')
       return
     }
-    await ctx.replyWithChatAction('typing')
+    // 👀 while it's read (instead of a "typing…" message), then 👌 or 🤷: no extra messages.
+    await ctx.react('👀').catch(() => {})
     const origin = originOf(msg)
     const result = await receiveCall({
       recipients: [{ userId: link.userId, chatId: String(ctx.chat.id), replyTo: msg.message_id }],
@@ -581,6 +656,7 @@ function build(b: Bot): Bot {
       text,
       image: await photoOf(b, msg),
     })
+    await ctx.react(result.ok ? '👌' : '🤷').catch(() => {})
     if (!result.ok) {
       await ctx.reply(`I couldn’t use that one: ${html(result.reason)}.`, {
         parse_mode: 'HTML',

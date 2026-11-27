@@ -1,3 +1,5 @@
+import { InlineKeyboard } from 'grammy'
+import { env } from '../env'
 import { html, type NoticeDelivery, sendObserved } from './api'
 import { linkForUser } from './repo'
 
@@ -21,10 +23,17 @@ export async function telegramNotice(
   if (kind === 'receipt' && !link.receipts) return 'not-sent'
   if (kind === 'alert' && !link.alerts) return 'not-sent'
   const icon = kind === 'alert' ? '🔔' : '🧾'
+  const web = env.WEB_ORIGIN.replace(/\/$/, '')
+  // An alert can pause the rest from right here; a receipt opens its record.
+  const keyboard =
+    kind === 'alert'
+      ? new InlineKeyboard().text('🔕 Pause 15 min', 'mute:on').url('Open Sōba ↗', `${web}/app`)
+      : new InlineKeyboard().url('Activity ↗', `${web}/app/activity`)
   return (
     await sendObserved(
       link.chatId,
       [`${icon} <b>${html(lines.title)}</b>`, ...lines.text.map(html)].join('\n'),
+      keyboard,
     )
   ).state
 }

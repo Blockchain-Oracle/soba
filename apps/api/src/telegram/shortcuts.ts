@@ -23,10 +23,10 @@ export async function telegramProposal(
     ...proposal.lines.map(html),
     '',
     `<b>${html(proposal.label)}</b>`,
-    `<i>Expires at ${new Date(proposal.expiresAt).toISOString().slice(11, 19)} UTC</i>`,
+    `<i>Answer by ${new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: link.timeZone ?? 'UTC' }).format(proposal.expiresAt)}. It's checked again when you answer.</i>`,
   ].join('\n')
   const keyboard = new InlineKeyboard()
-    .text('Do it', `sc:do:${proposal.id}`)
+    .text('✅ Do it', `sc:do:${proposal.id}`)
     .text('Skip', `sc:skip:${proposal.id}`)
   return send(link.chatId, text, keyboard)
 }

@@ -1,10 +1,11 @@
 import { formatUsd, type Portfolio, VENUES } from '@soba/core'
 import { InlineKeyboard, InputFile } from 'grammy'
 import { recentCalls, scorecards } from '../calls/repo'
-import { liveConnections } from '../connections/repo'
+import { getConnection, liveConnections } from '../connections/repo'
 import { env } from '../env'
 import { portfolioHistory } from '../history/history'
 import { liveFor } from '../live/user-live'
+import { polymarketDeposit } from '../venues/polymarket/bridge'
 import { html } from './api'
 import { telegramClient } from './client'
 import {
@@ -12,6 +13,7 @@ import {
   type CallRowData,
   callsCard,
   type DayData,
+  type DepositData,
   dayCard,
   homeCard,
   moneyCard,
@@ -323,6 +325,12 @@ export async function moneyFor(userId: string, connectionId: string): Promise<Pa
   for (const route of view.routes) {
     if (route.kind === 'top-up') keyboard.text(`➕ ${route.title}`, `pt:${connectionId}`).row()
     else if (route.kind === 'move-funding') keyboard.text(`↔️ ${route.title}`, `pf:${connectionId}`).row()
+    else if (route.kind === 'deposit' && route.source === 'exchange')
+      keyboard.text('📥 Deposit address', `pd:${connectionId}`).row()
+    else if (route.kind === 'deposit' && route.source === 'polymarket')
+      keyboard.text('📥 Deposit address', `pa:${connectionId}:POLY`).row()
+    else if (route.kind === 'deposit' && route.source === 'wallet')
+      keyboard.text('📥 This wallet’s address', `pa:${connectionId}:WALLET`).row()
     else
       keyboard
         .url(`${route.title} ↗`, (route.kind === 'at-app' && route.url) || `${WEBSITE()}/app/${view.venue}`)
@@ -395,5 +403,77 @@ export async function sendPicture(
   } catch (error) {
     console.warn(`[telegram] picture to ${chatId} failed: ${String(error).slice(0, 120)}`)
     return false
+  }
+}
+
+/** The exchange networks a deposit address can be asked for, as people say them. */
+export const DEPOSIT_NETWORKS: Record<string, string> = {
+  TRC20: 'Tron',
+  ERC20: 'Ethereum',
+  ARB: 'Arbitrum',
+  SOL: 'Solana',
+  BEP20: 'BNB Chain',
+}
+
+/**
+ * One app's deposit address as a card (`36-` §6): an exchange's for the network
+ * picked, Polymarket's bridge address, or a wallet's own. Read-only: nothing moves.
+ */
+export async function depositFor(
+  userId: string,
+  connectionId: string,
+  net: string,
+): Promise<{ data: DepositData; mode: 'live' | 'test' } | { error: string }> {
+  const row = await getConnection(userId, connectionId)
+  if (!row || row.status === 'revoked') return { error: 'That app isn’t connected.' }
+  const name = VENUES[row.venue].name
+  if (net === 'POLY') {
+    if (row.mode !== 'live') return { error: 'Polymarket has no practice money.' }
+    const found = await polymarketDeposit(row.accountRef).catch(() => null)
+    const address = found?.addresses.evm
+    if (!found || !address) return { error: 'Polymarket’s bridge isn’t answering. Try again shortly.' }
+    const evm = found.assets.filter((a) => a.kind === 'evm')
+    const chains = [...new Set(evm.map((a) => a.chain))].slice(0, 4)
+    const min = Math.max(0, ...evm.map((a) => a.minUsd ?? 0))
+    return {
+      mode: 'live',
+      data: {
+        venue: row.venue,
+        coin: 'USDC',
+        network: chains.join(', ') || 'Ethereum',
+        address,
+        note: `${min ? `Less than $${min} is ignored. ` : ''}Polymarket turns it into dollars to bet with.`,
+      },
+    }
+  }
+  if (net === 'WALLET') {
+    const address = (row.meta as { address?: string }).address ?? row.accountRef
+    const ton = row.venue === 'gram'
+    const chain = ton ? 'TON' : 'Base'
+    return {
+      mode: row.mode,
+      data: {
+        venue: row.venue,
+        coin: ton ? 'TON' : 'ETH or USDC',
+        network: row.mode === 'test' ? (ton ? 'TON testnet' : 'Base Sepolia') : chain,
+        address,
+        note: `This ${name} wallet’s own address. Only send on ${chain}.`,
+      },
+    }
+  }
+  const network = DEPOSIT_NETWORKS[net]
+  if (!network) return { error: 'Pick a network.' }
+  const found = await liveFor(userId).depositAddress(connectionId, 'USDT', net)
+  if ('error' in found) return { error: found.error }
+  return {
+    mode: row.mode,
+    data: {
+      venue: row.venue,
+      coin: 'USDT',
+      network,
+      address: found.address,
+      ...(found.tag ? { tag: found.tag } : {}),
+      note: `Only USDT on ${network}. Anything else sent here may be lost.`,
+    },
   }
 }

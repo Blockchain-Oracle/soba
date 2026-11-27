@@ -1,4 +1,4 @@
-import { BRAND } from '@soba/brand'
+import { BRAND, qrSvg } from '@soba/brand'
 import { formatUsd, type Mode, VENUES, type VenueId } from '@soba/core'
 import { appLogo, box, coinLogo, DOWN, disc, type El, FAINT, INK, img, MUTED, spark, stage, UP } from './draw'
 
@@ -331,5 +331,116 @@ export function howToCard(mode: Mode): El {
     { glow: 'lens', mode },
     box({ fontSize: 64, letterSpacing: -2, lineHeight: 1.05 }, 'Send me calls three ways'),
     howToTiles(),
+  )
+}
+
+/** Where to send money: the app, the coin and network, the address, and its QR. */
+export interface DepositData {
+  venue: VenueId
+  coin: string
+  network: string
+  address: string
+  tag?: string
+  /** "Polymarket ignores less than $2", or an exchange's warning. */
+  note: string
+}
+
+export function depositCard(d: DepositData, mode: Mode): El {
+  const qr = `data:image/svg+xml,${encodeURIComponent(qrSvg(d.tag ? `${d.address}` : d.address))}`
+  const half = Math.ceil(d.address.length / 2)
+  return stage(
+    { right: ['Deposit'], mode },
+    box(
+      { alignItems: 'center', justifyContent: 'space-between', gap: 40 },
+      box(
+        { flexDirection: 'column', gap: 18, maxWidth: 680 },
+        box(
+          { alignItems: 'center', gap: 14, fontSize: 28, color: MUTED },
+          disc(appLogo(d.venue), 44),
+          VENUES[d.venue].name,
+        ),
+        box({ fontSize: 56, letterSpacing: -2, lineHeight: 1.05 }, `Send ${d.coin} on ${d.network}`),
+        box(
+          { flexDirection: 'column', fontSize: 28, fontFamily: 'monospace', color: INK, gap: 2 },
+          d.address.length > 34 ? d.address.slice(0, half) : d.address,
+          d.address.length > 34 ? d.address.slice(half) : null,
+          d.tag ? box({ color: MUTED, fontSize: 24 }, `Tag / memo: ${d.tag}`) : null,
+        ),
+        box({ fontSize: 24, color: '#f4b93c' }, d.note),
+      ),
+      box({ padding: 18, borderRadius: 24, background: '#ffffff' }, img(qr, 300)),
+    ),
+    box({}),
+  )
+}
+
+/** A copied call's trade, closed: what it made, entry to exit, how long, and whose call it was. */
+export interface ResultData {
+  symbol: string
+  side: 'long' | 'short'
+  leverage: number
+  pct: number
+  entry: number
+  exit: number
+  held: string | null
+  source: string
+  venue: VenueId
+}
+
+const price = (n: number) =>
+  `$${n.toLocaleString('en-US', { maximumFractionDigits: n >= 1000 ? 1 : n >= 1 ? 3 : 6 })}`
+
+export function resultCard(d: ResultData, mode: Mode): El {
+  const up = d.pct >= 0
+  return stage(
+    {
+      glow: up ? 'up' : 'down',
+      right: [
+        box(
+          { alignItems: 'center', gap: 10 },
+          img(appLogo(d.venue), 30, { borderRadius: 8 }),
+          VENUES[d.venue].name,
+        ),
+      ],
+      mode,
+    },
+    box(
+      { flexDirection: 'column', gap: 6 },
+      box(
+        { alignItems: 'center', gap: 18, fontSize: 38 },
+        disc(coinLogo(d.symbol), 56),
+        d.symbol,
+        box({ color: d.side === 'long' ? UP : DOWN }, d.side === 'long' ? 'Long' : 'Short'),
+        box({ color: MUTED }, `${d.leverage}x`),
+        box({ color: FAINT, fontSize: 28 }, '· closed'),
+      ),
+      box({ fontSize: 160, letterSpacing: -6, lineHeight: 1, color: up ? UP : DOWN }, pct(d.pct)),
+    ),
+    box(
+      { alignItems: 'flex-end', justifyContent: 'space-between' },
+      box(
+        { gap: 48, fontSize: 26 },
+        box(
+          { flexDirection: 'column', gap: 4 },
+          box({ color: FAINT, fontSize: 20 }, 'Entry'),
+          price(d.entry),
+        ),
+        box({ flexDirection: 'column', gap: 4 }, box({ color: FAINT, fontSize: 20 }, 'Exit'), price(d.exit)),
+        d.held
+          ? box({ flexDirection: 'column', gap: 4 }, box({ color: FAINT, fontSize: 20 }, 'Held'), d.held)
+          : null,
+      ),
+      box(
+        {
+          padding: '14px 22px',
+          borderRadius: 14,
+          background: BRAND.lensGround,
+          color: BRAND.lens,
+          fontSize: 22,
+          fontFamily: 'monospace',
+        },
+        `Copied from ${d.source.slice(0, 28)}`,
+      ),
+    ),
   )
 }

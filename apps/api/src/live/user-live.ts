@@ -78,7 +78,7 @@ import {
 import { getAddress, isAddress } from 'viem'
 import { checkPriceAlerts, directionFor, type Trigger } from '../alerts/rules'
 import { callEvents } from '../calls/events'
-import { armedCalls, type CallRow, settleCall } from '../calls/repo'
+import { armedCalls, type CallRow, claimCallResult, settleCall } from '../calls/repo'
 import { refreshStatus } from '../calls/status'
 import { headline, ticketFromRow } from '../calls/text'
 import { accountCard } from '../cards/accounts'
@@ -217,6 +217,7 @@ import {
 } from '../shortcuts/rules'
 import type { MessageRef } from '../telegram/api'
 import { telegramNotice } from '../telegram/notify'
+import { sendCallResult } from '../telegram/results'
 import { settleTelegramProposal, telegramProposal } from '../telegram/shortcuts'
 import {
   actionForOrder,
@@ -449,6 +450,8 @@ const TRIGGERS_KEPT = 500
 const FILL_POLL_MS = 100
 /** How long a fill waits for Sōba's own in-flight order to return before it's attributed. */
 const IN_FLIGHT_WAIT_MS = 5_000
+/** After a closing fill, how long the position read gets to catch up before a call's result is judged. */
+const CALL_RESULT_WAIT_MS = 6_000
 /** A prediction fill this close to one of Sōba's own trades (same outcome, same side) is that trade. */
 const OWN_TRADE_MATCH_MS = 5 * 60_000
 /** Nansen may deliver a transfer more than once; the same one within a day is shown once. */
@@ -6417,9 +6420,31 @@ export class UserLive {
     }, LIVE.errorConfirmMs)
   }
 
+  /**
+   * A fill on the closing side, after which the coin is no longer held on this
+   * app: if a call was copied there, its result card goes to Telegram, once.
+   */
+  private async callResult(conn: ConnectionRow, fill: Fill): Promise<void> {
+    // The position read catches up with the fill first.
+    await new Promise((resolve) => setTimeout(resolve, CALL_RESULT_WAIT_MS))
+    if (this.snapshots.get(conn.id)?.positions.some((p) => p.symbol === fill.market)) return
+    const closes = fill.side === 'sell' ? 'long' : 'short'
+    const claimed = await claimCallResult(this.userId, conn.id, fill.market, closes).catch(() => null)
+    if (!claimed) return
+    await sendCallResult({
+      userId: this.userId,
+      call: claimed.call,
+      exit: fill.price,
+      leverage: copyLeverage(claimed.call, this.prefs.settings.presets),
+      copiedAt: claimed.copiedAt,
+    })
+  }
+
   /** Fills from anywhere (the venue's app, a bot, Sōba): Sōba's own already have a receipt. */
   private async onFill(conn: ConnectionRow, fill: Fill): Promise<void> {
     if (fill.connectionId !== conn.id) return
+    // Closing a trade copied from a Telegram call: its result card there (R6-10).
+    if (!fill.outcome && !this.readOnly) void this.callResult(conn, fill)
     this.recentFills.push(fill)
     if (this.recentFills.length > RECENT_FILLS_KEPT) this.recentFills.shift()
     // "Order filled" rules count Sōba's own orders too (open, then set the stop).
