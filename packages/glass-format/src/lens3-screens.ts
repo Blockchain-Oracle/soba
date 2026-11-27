@@ -205,6 +205,30 @@ export function reviewLayout(
   }
 }
 
+/**
+ * A wallet swap's read-back (d13): what goes and about what comes back, large;
+ * the wallet and network, then its approvals, under them. Built from the
+ * read-back's own lines ("Swap $10 USDC to ETH", "About 0.0031 ETH"); anything
+ * else stays the classic page.
+ */
+export function swapLayout(
+  card: Card,
+  action: Pick<CardActionVariant, 'confirm'>,
+): Layout<'swap'> | undefined {
+  if (!card.venue || VENUES[card.venue]?.kind !== 'wallet') return undefined
+  const [what, back, where, approve] = (action.confirm ?? []).map((l) => l.text)
+  if (!what?.startsWith('Swap ') || !back?.startsWith('About ')) return undefined
+  const give = what.split(' to ')[0] ?? ''
+  const get = `-> ~${back.slice('About '.length)}`
+  if (!give || give.length > 20 || get.length > 20) return undefined
+  return {
+    kind: 'swap',
+    venue: card.venue,
+    big: [give, get],
+    lines: [where, approve].filter((l): l is string => Boolean(l)).map((l) => cap(l, 60)),
+  }
+}
+
 // ── Frames and notices ──────────────────────────────────────────────────────
 
 /** A shortcut's proposal counts down; a risk notice is the danger card; others stay classic. */
@@ -226,6 +250,20 @@ export function frameLayout(card: Card, selected: number, now: number): Layout<'
       left,
       total,
     }
+  }
+  // A Telegram call that can be copied (d21): its headline large, Skip first, then Review.
+  if (card.kind === 'call' && alertChoices(card)[0] === 'Skip this call') {
+    const [headline] = split(card.body[0]?.text ?? '')
+    if (headline)
+      return {
+        kind: 'frame',
+        style: 'call',
+        pills: [],
+        title: headline.slice(0, 20),
+        lines: card.body.slice(0, 2).map((l) => cap(l.text, 60)),
+        choices: alertChoices(card),
+        selected,
+      }
   }
   if (card.icon === 'warning') {
     const [what] = split(card.body[0]?.text ?? card.title)
@@ -278,10 +316,20 @@ const hhmm = (at: number) => {
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-export function awayLayout(items: LensActivity[], now: number): Layout<'away'> {
+/** "Session 2h 41m": how long the glasses have been on, to the minute (the page never ticks by the second). */
+export function sessionLine(from: number | undefined, now: number): string | undefined {
+  if (from === undefined || now - from < 60_000) return undefined
+  const minutes = Math.floor((now - from) / 60_000)
+  const h = Math.floor(minutes / 60)
+  return `Session ${h ? `${h}h ${minutes % 60}m` : `${minutes}m`}`
+}
+
+export function awayLayout(items: LensActivity[], now: number, sessionFrom?: number): Layout<'away'> {
   const d = new Date(now)
   const alerts = items.filter((i) => i.kind === 'alert').length
+  const session = sessionLine(sessionFrom, now)
   return {
+    ...(session ? { session } : {}),
     kind: 'away',
     clock: hhmm(now),
     date: `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`,

@@ -41,6 +41,7 @@ import {
   pulseLayout,
   reviewLayout,
   stripLayout,
+  swapLayout,
   voiceLayout,
   withLayout,
 } from './lens3-screens'
@@ -304,6 +305,9 @@ export class Navigator {
   private built: { top: Screen; view: GlassView } | null = null
   /** Sends that timed out on "Status unknown": their real answer still reaches the wearer. */
   private unanswered = new Set<string>()
+
+  /** When this glasses session began: the first page drawn. */
+  private sessionFrom: number | undefined
 
   constructor(private readonly effects: NavigatorEffects) {}
 
@@ -841,8 +845,9 @@ export class Navigator {
     while (this.waiting.length) {
       const card = this.waiting.shift()!
       if (isProposal(card) && card.expiresAt !== undefined && card.expiresAt <= now) continue
-      // A Telegram trade call is its own card, with its own actions and reviews.
-      if (card.kind === 'call') this.push({ k: 'notice', card })
+      // A Telegram call that can be copied is a frame, Skip first (Review opens its copies);
+      // one that can't is a notice to read.
+      if (card.kind === 'call' && alertChoices(card)[0] !== 'Skip this call') this.push({ k: 'notice', card })
       else this.push({ k: 'frame', card, sel: 0, since: 0 })
       return
     }
@@ -1754,6 +1759,13 @@ export class Navigator {
       this.push({ k: 'review', card, actionId: action.id, origin: 'frame', since: 0 })
       return true
     }
+    // A call's Review: its copies (each with its read-back) and Ignore, from the card as it is now.
+    if (card.kind === 'call' && card.status === undefined && card.actions.length > 1) {
+      this.stack.pop()
+      this.closeFrame(top)
+      if (!this.open(this.card(card.id) ?? card, 'frame', true)) this.openActivity()
+      return true
+    }
     // A notice's way out: its holding's Detail, or Activity. Either way the frame is done.
     this.stack.pop()
     this.closeFrame(top)
@@ -1768,6 +1780,8 @@ export class Navigator {
   // ── The screen ────────────────────────────────────────────────────────────
 
   view(ctx: ViewContext): GlassView | null {
+    // The session starts with the first page drawn (While away's timer).
+    this.sessionFrom ??= ctx.now
     const view = this.withWaiting(this.lens3(this.build(ctx), ctx), ctx)
     this.built = view ? { top: this.top, view } : null
     return view
@@ -1855,7 +1869,7 @@ export class Navigator {
       case 'review': {
         const sizes = sizesOf(top.card, top.actionId)
         const action = sizes?.options[sizes.index]
-        const layout = action ? reviewLayout(action, sizes) : undefined
+        const layout = action ? (swapLayout(top.card, action) ?? reviewLayout(action, sizes)) : undefined
         return layout ? { ...view, layout } : view
       }
       case 'frame': {
@@ -1869,7 +1883,7 @@ export class Navigator {
       case 'voice':
         return { ...view, layout: voiceLayout(top.phase, top.text) }
       case 'away':
-        return { ...view, layout: awayLayout(top.items, ctx.now) }
+        return { ...view, layout: awayLayout(top.items, ctx.now, this.sessionFrom) }
       default:
         return view
     }

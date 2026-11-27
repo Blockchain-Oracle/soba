@@ -257,3 +257,34 @@ test('More lists Shortcuts once there are some, and the list reads as the checkl
   assert.equal(v?.layout?.kind, 'checklist')
   assert.match(v?.headerLeft ?? '', /Shortcuts · 1 on/)
 })
+
+test('a call that can be copied arrives as a frame: Skip first, then Review, in the call picture', () => {
+  const nav = new Navigator({ act: () => false, changed() {}, exit() {} })
+  nav.setDeck([{ id: 'session', kind: 'session', title: 'All accounts', body: [], actions: [], stat: '$1' }])
+  const copy = {
+    id: 'copy|c1|a',
+    label: 'Copy $20 on Bybit',
+    confirm: [{ text: 'Open BTC long 5x', tone: 'bright' as const }],
+  }
+  const ignore = {
+    id: 'ignore|c1',
+    label: 'Ignore this call',
+    confirm: [{ text: 'Ignore this call?', tone: 'bright' as const }],
+  }
+  nav.showInterrupt({
+    id: 'call:c1',
+    kind: 'call',
+    title: 'Telegram call',
+    body: [
+      { text: 'BTC long 5x · now 95,000', tone: 'bright' },
+      { text: 'entry 94,800 · stop 92,000', tone: 'normal' },
+    ],
+    actions: [copy, ignore],
+  })
+  const v = nav.view({ now: 0, connected: true, pictures: true })
+  const text = v?.body.map((l) => l.text).join('|') ?? ''
+  assert.match(text, /▶ Skip this call/)
+  assert.match(text, /Review this call/)
+  assert.equal(v?.layout?.kind, 'frame')
+  assert.equal(v?.layout?.kind === 'frame' ? v.layout.style : '', 'call')
+})

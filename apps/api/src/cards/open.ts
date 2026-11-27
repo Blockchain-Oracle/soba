@@ -8,7 +8,7 @@ import {
   VENUES,
   type VenueId,
 } from '@soba/core'
-import { lensSafe } from '@soba/glass-format'
+import { glanceQty, lensSafe } from '@soba/glass-format'
 import { reviewPrice } from '../trade/terms'
 import type { OpenOrder, VenueOrder } from '../venues/types'
 import { formatQty, formatUsd, formatUsdPrice } from './numbers'
@@ -44,10 +44,12 @@ export function openWords(
     account?: string
     /** The side already held in this coin there: the read-back says the order adds to it or cuts it. */
     held?: 'long' | 'short'
+    /** How much of the coin is held there (on `held`'s side): an add shows before → after. */
+    heldQty?: number
     /** Money free to trade with there: the read-back says how much of it this uses. */
     freeUsd?: number | null
   },
-): Pick<CardAction, 'label' | 'confirm' | 'tag' | 'target'> {
+): Pick<CardAction, 'label' | 'confirm' | 'tag' | 'target' | 'review'> {
   const side = order.side === 'long' ? 'Long' : 'Short'
   const kind = order.orderType ?? 'market'
   const lev = `${order.leverage}x`
@@ -102,7 +104,24 @@ export function openWords(
       protectLine(() => null),
     ].find((line) => lensSafe(line).length <= LENS_LINE) ?? protectLine(() => null)
 
+  // Lens 3.0's before → after, only on an add: a fresh open's size is already the line above.
+  const approx = kind === 'market' || kind === 'twap' ? '~' : ''
+  const review =
+    adds && ctx.heldQty
+      ? {
+          rows: [
+            {
+              label: 'Size',
+              before: glanceQty(ctx.heldQty).slice(0, 12),
+              after: `${approx}${glanceQty(ctx.heldQty + qty)} ${order.symbol}`.slice(0, 16),
+            },
+          ],
+          ...(approx ? { price: `Near $${formatUsdPrice(ctx.mark)} ${GLYPH.dot} may move` } : {}),
+        }
+      : undefined
+
   return {
+    ...(review ? { review } : {}),
     label: reduce
       ? `Reduce ${order.symbol}`
       : adds

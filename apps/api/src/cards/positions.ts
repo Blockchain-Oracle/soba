@@ -290,10 +290,10 @@ export function venueWords(
         ...(key ? { key } : {}),
       })
       return {
-        label: `Set ${word} ${action.distancePct}% away`,
+        label: `${had === null ? 'Set' : 'Move'} ${word} ${action.distancePct}% away`,
         tag: `${action.distancePct}%`,
         summary: `${isStop ? 'Stop' : 'Target'} at ${showPrice(price)} ${GLYPH.dot} ${held}`,
-        verb: isStop ? 'set stop' : 'set target',
+        verb: `${had === null ? 'set' : 'move'} ${word}`,
         terms,
         confirm,
         review: {
@@ -382,9 +382,9 @@ export function venueWords(
 
 /**
  * A holding's quick actions, in the final spec's order: Close 25% · Close 50%
- * · Close position · Set or Remove stop · Set or Remove target · Add margin
- * (isolated only). Leverage and removing margin stay off the lens list
- * (voice and the website keep them).
+ * · Close position · Set stop, or Move and Remove it · the same for the target
+ * · Add margin (isolated only). Leverage stays off the lens list (voice and
+ * the website keep it).
  */
 function positionActions(p: Position, presets: Presets, account?: string): CardAction[] {
   const make = (action: VenueAction): CardAction => {
@@ -397,24 +397,23 @@ function positionActions(p: Position, presets: Presets, account?: string): CardA
     .sort((a, b) => a - b)
     .filter((percent) => closeSize(p, percent) > 0)
     .map((percent) => make({ ...targetOf(p), kind: 'close', percent }))
+  // Set a stop, or once there is one, move it (swipe the distance) or remove it.
   actions.push(
-    p.stopPrice === null
-      ? withVariants(
-          presetSpread(PRESET_CHOICES.stopDistancePct, presets.stopDistancePct),
-          (distancePct) => make({ ...targetOf(p), kind: 'stop', distancePct }),
-          'stop distance',
-        )
-      : make({ ...targetOf(p), kind: 'clearStop' }),
+    withVariants(
+      presetSpread(PRESET_CHOICES.stopDistancePct, presets.stopDistancePct),
+      (distancePct) => make({ ...targetOf(p), kind: 'stop', distancePct }),
+      'stop distance',
+    ),
+    ...(p.stopPrice === null ? [] : [make({ ...targetOf(p), kind: 'clearStop' })]),
   )
   if (TARGET_VENUES.has(p.venue))
     actions.push(
-      p.takeProfitPrice === null
-        ? withVariants(
-            presetSpread(PRESET_CHOICES.targetDistancePct, presets.targetDistancePct),
-            (distancePct) => make({ ...targetOf(p), kind: 'target', distancePct }),
-            'target distance',
-          )
-        : make({ ...targetOf(p), kind: 'clearTarget' }),
+      withVariants(
+        presetSpread(PRESET_CHOICES.targetDistancePct, presets.targetDistancePct),
+        (distancePct) => make({ ...targetOf(p), kind: 'target', distancePct }),
+        'target distance',
+      ),
+      ...(p.takeProfitPrice === null ? [] : [make({ ...targetOf(p), kind: 'clearTarget' })]),
     )
   // Margin moves only on isolated positions: add, and take some back.
   if (p.marginMode === 'isolated') {

@@ -346,6 +346,9 @@ export const isProposal = (card: Card) => Boolean(card.skip)
 /** The two choices on a frame, the safe one first. The lines above already say what the trade is. */
 export function alertChoices(card: Card): string[] {
   if (isProposal(card)) return ['Skip this trade', 'Review this trade']
+  // A call that can be copied: Skip leaves it in Needs you; Review opens its copies.
+  if (card.kind === 'call' && card.status === undefined && card.actions.length > 1)
+    return ['Skip this call', 'Review this call']
   if (card.status === 'expired' || card.status === 'handled') return ['Done', 'View in Activity']
   return ['Done', card.opens ? 'View position' : 'View in Activity']
 }
@@ -353,6 +356,8 @@ export function alertChoices(card: Card): string[] {
 const FRAME_HINTS: Record<string, string> = {
   'Skip this trade': 'Tap: skip · Double-tap: back',
   'Review this trade': 'Tap: review · Double-tap: back',
+  'Skip this call': 'Tap: skip · Double-tap: back',
+  'Review this call': 'Tap: review · Double-tap: back',
   Done: 'Tap: done · Double-tap: back',
   'View in Activity': 'Tap: activity · Double-tap: back',
   'View position': 'Tap: position · Double-tap: back',

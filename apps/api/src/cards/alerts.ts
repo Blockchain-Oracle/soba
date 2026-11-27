@@ -9,7 +9,24 @@ import {
 } from '@soba/core'
 import { formatCents, signedCents } from '@soba/glass-format'
 import type { Trigger } from '../alerts/rules'
-import { formatUsdPrice, signedPct } from './numbers'
+import { formatQty, formatUsdPrice, signedPct } from './numbers'
+
+/** "Mark 95,210 · liq 91,200 · 0.05 BTC": what to look at on a position near liquidation, within 40. */
+function dangerFoot(p: {
+  markPrice: number
+  liquidationPrice: number | null
+  size: number
+  symbol: string
+}): string {
+  const mark = `Mark ${formatUsdPrice(p.markPrice)}`
+  const liq = p.liquidationPrice === null ? null : `liq ${formatUsdPrice(p.liquidationPrice)}`
+  const size = `${formatQty(Math.abs(p.size))} ${p.symbol}`
+  return (
+    [[mark, liq, size], [mark, liq], [mark]]
+      .map((parts) => parts.filter(Boolean).join(` ${GLYPH.dot} `))
+      .find((line) => line.length <= 40) ?? mark
+  )
+}
 
 /**
  * Notices as lens frames (final spec, "Alert frames"): two lines of what and
@@ -82,9 +99,8 @@ export function describeTrigger(
         mode: p.mode,
         lines: [
           `${p.symbol} ${p.side} ${GLYPH.dot} liq ${distance.toFixed(1)}% away`,
-          rules.liqWithinPct !== undefined
-            ? `Rule: liq below ${rules.liqWithinPct}%`
-            : `Mark ${formatUsdPrice(p.markPrice)}`,
+          // The danger card's foot (Lens 3.0 d6): mark, liquidation and size, the most that fits.
+          dangerFoot(p),
         ],
         summary: `${sideOf(p)} is ${distance.toFixed(1)}% from liquidation`,
         icon: 'warning',

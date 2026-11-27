@@ -146,6 +146,16 @@ export async function executeHyperliquid(input: {
         const below = (position.side === 'long') === against
         // The reviewed trigger when there is one; else worked out from the mark now.
         const trigger = action.price ?? position.markPrice * (below ? 1 - away : 1 + away)
+        // A move: the old one goes only after the new one is placed, so the position is never bare.
+        const had = against ? position.stopPrice : position.takeProfitPrice
+        const old =
+          had === null
+            ? []
+            : (
+                await fetchOpenOrders(mode, input.user, position.connectionId).then((o) =>
+                  against ? o.stops : o.targets,
+                )
+              ).filter((o) => o.coin === position.instrument)
         const res = await exchange.order({
           orders: [
             {
@@ -166,9 +176,10 @@ export async function executeHyperliquid(input: {
           grouping: 'positionTpsl',
         })
         const status = res.response.data.statuses[0]
+        if (old.length) await exchange.cancel({ cancels: old.map((o) => ({ a: asset, o: o.oid })) })
         return {
           ok: true,
-          headline: `${against ? 'Stop' : 'Target'} set at ${formatUsdPrice(trigger)}`,
+          headline: `${against ? 'Stop' : 'Target'} ${had === null ? 'set' : 'moved'} to ${formatUsdPrice(trigger)}`,
           detail: position.symbol,
           venueRef:
             typeof status === 'object' && 'resting' in status ? String(status.resting.oid) : undefined,

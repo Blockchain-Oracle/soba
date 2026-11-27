@@ -29,6 +29,7 @@ import {
   HISTORY,
   LENS,
   LIVE,
+  lensFixLine,
   lensSwapNetwork,
   type MicSource,
   MOVE_AT_APP,
@@ -1114,7 +1115,7 @@ export class UserLive {
       if (!market) return [card]
       shownContext.add(p.symbol)
       // The coin's 24 hours, and Long or Short on it (priced from the position's own network).
-      return [card, { ...market, actions: this.openActions(p.symbol, p.markPrice) }]
+      return [card, { ...market, actions: this.openActions(p.symbol, p.markPrice, p.connectionId) }]
     })
     const predictionCards = predictions.map((p): Card => {
       const blocked = this.can(p.connectionId, 'bet', 'lens')
@@ -1268,7 +1269,8 @@ export class UserLive {
           swaps: this.walletLensSwaps(s),
           pending: this.pendingSends.get(conn.id) ?? null,
         })
-        extra.push({ ...card, title: name, app: conn.id })
+        // Its mark rides along for the swap read-back's picture.
+        extra.push({ ...card, title: name, app: conn.id, venue: conn.venue })
         main = { kind: 'wallet', card: card.id }
       }
       const spot = kind !== 'wallet' && s ? this.spotActions(s) : []
@@ -1633,7 +1635,12 @@ export class UserLive {
     surface: Surface = 'lens',
   ): string[] | null {
     const decision = this.can(connectionId, action, surface)
-    if (!decision.allowed) return conditionLines(decision.condition)
+    if (!decision.allowed) {
+      const c = decision.condition
+      // The glasses say where the fix is ("… on the website", "… in the menu").
+      if (surface === 'lens') return [c.copy, ...[lensFixLine(c)].filter((l): l is string => Boolean(l))]
+      return conditionLines(c)
+    }
     const limit = overLimit(risk, this.prefs.settings.trading.maxOrderUsd)
     if (limit) return limit
     // Is the money where this spends from (`36-money-readiness.md` §5)? While the balance is
@@ -2434,8 +2441,8 @@ export class UserLive {
     let last: ActionResult | null = null
     const refused = this.preflight(exact)
     if (refused) {
-      await this.settleProposal(held, 'failed', refused, via)
-      return answer({ ok: false, headline: 'Not sent', detail: refused })
+      await this.settleProposal(held, 'failed', refused.join(' · '), via)
+      return answer({ ok: false, headline: 'Not sent', detail: refused.join(' · '), lines: refused })
     }
     for (const order of exact) {
       // Each step's own record points at the run's one event (the proposal's).
@@ -3315,7 +3322,7 @@ export class UserLive {
         title,
         target,
         mode: conn.mode,
-        result: { ok: false, headline: 'Not sent', detail: blocked[0] },
+        result: { ok: false, headline: blocked[0] ?? 'Not sent', detail: blocked[1] },
       }
     const execute = watch.execute
     if (!execute)
@@ -3394,15 +3401,15 @@ export class UserLive {
    * Every step of a multi-step plan checked before the first is sent (final
    * spec: "Validate the entire bulk/multi-step plan before its first dispatch"):
    * the account can trade, the order fits the limits, the position allows it.
-   * The first refusal, worded, or null when every step can go.
+   * The first refusal as its lines (the reason, then its fix), or null when every step can go.
    */
-  private preflight(orders: TradeOrder[]): string | null {
+  private preflight(orders: TradeOrder[]): string[] | null {
     // Each step is checked against the position as the steps before it will have left it
     // (a stop cleared, then a new one set; a part closed, then a stop on the rest).
     const after = new Map<string, Position>()
     for (const order of orders) {
       const blocked = this.refusal(order.connectionId, actionForOrder(order), riskUsd(order))
-      if (blocked) return blocked[0] ?? 'Not allowed'
+      if (blocked) return blocked.length ? blocked : ['Not allowed']
       if (order.kind !== 'venue') continue
       const { action } = order
       const key = `${order.connectionId}|${action.instrument}|${action.side}`
@@ -3411,11 +3418,11 @@ export class UserLive {
         this.snapshots
           .get(order.connectionId)
           ?.positions.find((p) => p.instrument === action.instrument && p.side === action.side)
-      if (!position) return `${action.instrument} ${action.side} is gone`
+      if (!position) return [`${action.instrument} ${action.side} is gone`]
       const refused = checkVenueAction(position, action)
-      if (refused) return `${position.symbol} ${position.side}: ${refused[0] ?? 'not allowed'}`
+      if (refused) return [`${position.symbol} ${position.side}: ${refused[0] ?? 'not allowed'}`]
       if (!stillReviewed(position, action))
-        return `${position.symbol} ${position.side} changed since the review`
+        return [`${position.symbol} ${position.side} changed since the review`]
       after.set(key, afterStep(position, action))
     }
     return null
@@ -3614,7 +3621,8 @@ export class UserLive {
     const refused = this.preflight(
       frozen.map(({ position, action }) => ({ kind: 'venue', connectionId: position.connectionId, action })),
     )
-    if (refused) return answer({ ok: false, headline: 'Not sent', detail: refused })
+    if (refused)
+      return answer({ ok: false, headline: 'Not sent', detail: refused.join(' · '), lines: refused })
     const failed: string[] = []
     // The run's id, shared by its parent record and every member's own.
     const run = randomUUID()
@@ -4745,7 +4753,8 @@ export class UserLive {
     )
   }
 
-  private openActions(symbol: string, price: number): CardAction[] {
+  /** Long and Short on a coin, on the app given (the one already holding it) when it can open, else the best one. */
+  private openActions(symbol: string, price: number, prefer?: string): CardAction[] {
     if (this.readOnly || !(price > 0)) return []
     const target = [...this.watches.values()]
       .filter(
@@ -4755,6 +4764,7 @@ export class UserLive {
       .sort(
         (a, b) =>
           Number(this.can(b.conn.id, 'open').allowed) - Number(this.can(a.conn.id, 'open').allowed) ||
+          Number(b.conn.id === prefer) - Number(a.conn.id === prefer) ||
           Number(b.conn.venue === 'hyperliquid') - Number(a.conn.venue === 'hyperliquid'),
       )[0]
     if (!target) return []
@@ -4801,6 +4811,7 @@ export class UserLive {
         mode: conn.mode,
         account: this.accountName(conn.id),
         held: this.heldSide(conn.id, symbol),
+        heldQty: Math.abs(this.heldSize(conn.id, symbol)),
         freeUsd: this.freeFor(conn.id),
       }),
       terms: sealTerms(id, openTerms(order)),
@@ -5678,9 +5689,16 @@ export class UserLive {
     const inFunding = (this.snapshots.get(connectionId)?.wallets?.elsewhere ?? []).some(
       (w) => w.name === 'Funding' && w.usd >= added * 0.9,
     )
+    // Money that landed in Funding carries its own move, so Tap does it rather than nothing.
+    const money = inFunding ? this.fundCard(conn, name) : null
+    const move = money?.card.actions.find((a) => a.id === money.funding)
     const lines = [
       `${formatUsd(added)} arrived on ${name}`,
-      inFunding ? 'In Funding · move it to trading' : 'Ready to use',
+      inFunding
+        ? move
+          ? 'In Funding · tap to move it to trading'
+          : 'In Funding · move it to trading'
+        : 'Ready to use',
     ]
     for (const lens of this.looking())
       lens.pushInterrupt({
@@ -5688,8 +5706,9 @@ export class UserLive {
         kind: 'notice',
         title: `Arrived ${GLYPH.dot} ${name}`,
         mode: conn.mode,
+        app: conn.id,
         body: lines.map((text, i) => ({ text, tone: i === 0 ? ('bright' as const) : ('normal' as const) })),
-        actions: [],
+        actions: move ? [move] : [],
       })
     hub.publishAlert(this.userId, {
       title: 'Arrived',
