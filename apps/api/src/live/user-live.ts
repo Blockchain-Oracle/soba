@@ -116,7 +116,7 @@ import {
   missedReason,
 } from '../cards/calls'
 import { buildDeck, type DeckUser, deviceCard, otherModeCard, resultCard } from '../cards/deck'
-import { earningCard, earnLabel, earnWords } from '../cards/earn'
+import { decodeEarnLens, EARN_PARTS, earningCard, earnLabel, earnWords, encodeEarnLens } from '../cards/earn'
 import { needsCard } from '../cards/needs'
 import { formatQty, formatUsd, formatUsdPrice, signedUsd } from '../cards/numbers'
 import {
@@ -219,6 +219,7 @@ import {
 } from '../shortcuts/rules'
 import type { MessageRef } from '../telegram/api'
 import { telegramNotice } from '../telegram/notify'
+import { linkForUser } from '../telegram/repo'
 import { sendCallResult } from '../telegram/results'
 import { settleTelegramProposal, telegramProposal } from '../telegram/shortcuts'
 import {
@@ -357,6 +358,23 @@ const PRACTICE_TOP_UP_BELOW_USD = 1_000
 const MAX_SHARE = 0.98
 /** How often Home's "today" re-reads the day's history. */
 const LENS_TODAY_MS = 5 * 60_000
+/** How often the lens re-reads whether Telegram is linked. */
+const TELEGRAM_LINK_MS = 60_000
+
+/** The lens's "Send it to Telegram" on an app's Receive card: `tgaddr|<connection>`. */
+const encodeAddressToTelegram = (connectionId: string) => `tgaddr|${connectionId}`
+function decodeAddressToTelegram(id: string): string | null {
+  const [kind, connectionId, ...rest] = id.split('|')
+  return kind === 'tgaddr' && connectionId && rest.length === 0 ? connectionId : null
+}
+
+/** The lens's "Send the claim link to Telegram" on a Claim card: `tgclaim|<connection>`. */
+const encodeClaimToTelegram = (connectionId: string) => `tgclaim|${connectionId}`
+function decodeClaimToTelegram(id: string): string | null {
+  const [kind, connectionId, ...rest] = id.split('|')
+  return kind === 'tgclaim' && connectionId && rest.length === 0 ? connectionId : null
+}
+
 /** A resting order's own card on the lens (its Cancel), opened from its Activity record. */
 const orderCardId = (connectionId: string, orderId: string) => `order:${connectionId}:${orderId}`
 
@@ -1152,6 +1170,9 @@ export class UserLive {
     })
     const today = this.todayUsd()
     const logins = this.expiryCards()
+    const proposals = [...this.proposals.entries()]
+      .filter(([, held]) => held.expiresAt > Date.now())
+      .map(([id, held]) => this.proposalCard(id, held.words, held.proposal, held.expiresAt, held.version))
     const needs = needsCard({
       mode: this.mode,
       risky: positionCards
@@ -1165,6 +1186,10 @@ export class UserLive {
       unprotected: homes.protects,
       claims: homes.claims,
       calls: this.callCards().map((c) => ({ card: c.id, text: c.title })),
+      proposals: proposals.map((c) => ({
+        card: c.id,
+        text: `Shortcut ${GLYPH.dot} ${c.actions[0]?.label ?? c.title}`.slice(0, 40),
+      })),
     })
     return [
       {
@@ -1181,7 +1206,9 @@ export class UserLive {
       ...positionCards,
       ...predictionCards,
       ...homes.extra,
-      ...[earningCard(this.earnForLens())].filter((card): card is Card => card !== null),
+      // Waiting proposals, so Needs you can open one missed on the lens (or asked in Telegram first).
+      ...proposals,
+      ...[this.earnLensCard()].filter((card): card is Card => card !== null),
       watchlistCard({
         items: this.watchlist,
         quotes,
@@ -1231,7 +1258,7 @@ export class UserLive {
     const apps: Card[] = []
     const extra: Card[] = []
     const protects: { app: string; count: number; card: string; action: string }[] = []
-    const claims: { app: string; usd: number }[] = []
+    const claims: { app: string; usd: number; card?: string }[] = []
     const ordered = [...this.connections].sort(
       (a, b) => VENUE_ORDER.indexOf(a.venue) - VENUE_ORDER.indexOf(b.venue),
     )
@@ -1294,6 +1321,7 @@ export class UserLive {
       let fund: { card: Card; topUp?: string; funding?: string } | null = null
       // A wallet sends and swaps from its own card, once its balances are in.
       let main: AppMain = { kind: 'wallet', card: null }
+      let receiveId: string | undefined
       if (kind === 'wallet' && s) {
         const card = walletCard(s, {
           sends: this.walletSends(conn.id),
@@ -1303,6 +1331,9 @@ export class UserLive {
         // Its mark rides along for the swap read-back's picture.
         extra.push({ ...card, title: name, app: conn.id, venue: conn.venue })
         main = { kind: 'wallet', card: card.id }
+        const receive = this.receiveCard(conn, name)
+        extra.push(receive)
+        receiveId = receive.id
       }
       const spot = kind !== 'wallet' && s ? this.spotActions(s) : []
       if (kind !== 'wallet') {
@@ -1344,7 +1375,13 @@ export class UserLive {
       const claimUsd = (s?.predictions ?? [])
         .filter((p) => p.redeemable)
         .reduce((sum, p) => sum + (p.valueUsd ?? 0), 0)
-      if (claimUsd > 0) claims.push({ app: name, usd: claimUsd })
+      let claimCard: string | undefined
+      if (claimUsd > 0) {
+        const card = this.claimCard(conn, name, claimUsd)
+        extra.push(card)
+        claimCard = card.id
+        claims.push({ app: name, usd: claimUsd, card: card.id })
+      }
       apps.push(
         appCard({
           conn,
@@ -1364,6 +1401,8 @@ export class UserLive {
           claimUsd,
           swap,
           money,
+          receive: receiveId,
+          claim: claimCard,
           // Practice money on hand while there's little left to practise with.
           ...(fund?.topUp && (s?.freeUsd ?? 0) < PRACTICE_TOP_UP_BELOW_USD
             ? { topUp: { card: fund.card.id, action: fund.topUp } }
@@ -1374,6 +1413,163 @@ export class UserLive {
       )
     })
     return { apps, extra, protects, claims }
+  }
+
+  /**
+   * A wallet's Receive card: its own address (two lines, so all of it shows),
+   * the network to send on, and Send it to Telegram when Telegram is linked
+   * (the card with its QR, and the arrival watch).
+   */
+  private receiveCard(conn: ConnectionRow, name: string): Card {
+    const address = (conn.meta as { address?: string } | null)?.address ?? conn.accountRef
+    const ton = conn.venue === 'gram'
+    const chain = conn.mode === 'test' ? (ton ? 'TON testnet' : 'Base Sepolia') : ton ? 'TON' : 'Base'
+    const half = Math.ceil(address.length / 2)
+    const linked = this.telegramLinked()
+    return {
+      id: `receive:${conn.id}`,
+      kind: 'account',
+      title: `Receive ${GLYPH.dot} ${name}`,
+      mode: conn.mode,
+      app: conn.id,
+      body: [
+        { text: address.slice(0, half), tone: 'bright' },
+        { text: address.slice(half), tone: 'bright' },
+        { text: `Only send on ${chain}`, tone: 'normal' },
+        { text: linked ? 'Tap: send it to Telegram' : 'Its QR is on the website', tone: 'dim' },
+      ],
+      actions: linked
+        ? [
+            {
+              id: encodeAddressToTelegram(conn.id),
+              label: 'Send it to Telegram',
+              verb: 'send',
+              target: name,
+              confirm: [
+                { text: `Send your ${name} address to Telegram`, tone: 'bright' },
+                { text: 'With its QR, to copy or scan', tone: 'normal' },
+                { text: 'I’ll say when money arrives', tone: 'normal' },
+                { text: chain, tone: 'dim' },
+              ],
+            },
+          ]
+        : [],
+    }
+  }
+
+  /**
+   * A Polymarket app's won bets: what they come to, that claiming needs the
+   * owner's wallet, and the claim link to Telegram when it's linked (it opens
+   * the app's Claim tab on the website).
+   */
+  private claimCard(conn: ConnectionRow, name: string, usd: number): Card {
+    const linked = this.telegramLinked()
+    return {
+      id: `claims:${conn.id}`,
+      kind: 'account',
+      title: `Claim ${GLYPH.dot} ${name}`,
+      mode: conn.mode,
+      app: conn.id,
+      body: [
+        { text: `${formatUsd(usd)} won on ${name}`, tone: 'bright' },
+        { text: 'Claiming needs your own wallet', tone: 'normal' },
+        { text: `Website: ${name} ${GLYPH.dot} Claim`, tone: 'normal' },
+        {
+          text: linked ? 'Tap: send the link to Telegram' : 'Link Telegram to get the link there',
+          tone: 'dim',
+        },
+      ],
+      actions: linked
+        ? [
+            {
+              id: encodeClaimToTelegram(conn.id),
+              label: 'Send the claim link to Telegram',
+              verb: 'send',
+              target: name,
+              confirm: [
+                { text: 'Send the claim link to Telegram', tone: 'bright' },
+                { text: `${formatUsd(usd)} won on ${name}`, tone: 'normal' },
+                { text: 'It opens Claim, for your wallet', tone: 'normal' },
+              ],
+            },
+          ]
+        : [],
+    }
+  }
+
+  /** The lens's claim handoff: the Claim tab's link, sent to Telegram. */
+  private async sendClaimToTelegram(connectionId: string): Promise<Executed> {
+    const conn = this.connections.find((c) => c.id === connectionId)
+    const name = conn ? this.accountName(conn.id) : 'Polymarket'
+    const usd = (this.snapshots.get(connectionId)?.predictions ?? [])
+      .filter((p) => p.redeemable)
+      .reduce((sum, p) => sum + (p.valueUsd ?? 0), 0)
+    if (!conn || usd <= 0)
+      return {
+        title: 'Claim',
+        target: name,
+        result: { ok: false, headline: 'Not sent', detail: 'Nothing to claim now' },
+      }
+    const { sendClaimToTelegram } = await import('../telegram/handoff')
+    const sent = await sendClaimToTelegram(this.userId, { app: name, usd: formatUsd(usd), venue: conn.venue })
+    return {
+      title: 'Claim',
+      target: name,
+      mode: conn.mode,
+      result: sent.ok
+        ? { ok: true, headline: 'Sent to Telegram', detail: 'Open it on your phone to claim' }
+        : { ok: false, headline: 'Not sent', detail: sent.error },
+    }
+  }
+
+  /** Whether this account's Telegram is linked, read now and then (the lens offers Send it to Telegram). */
+  private telegramLinked(): boolean {
+    const t = this.telegram
+    if (!t.reading && Date.now() - t.at > TELEGRAM_LINK_MS) {
+      t.reading = true
+      void linkForUser(this.userId)
+        .then((link) => {
+          const was = this.telegram.linked
+          this.telegram = { linked: Boolean(link), at: Date.now(), reading: false }
+          if (was !== this.telegram.linked) this.scheduleDeckPush()
+        })
+        .catch(() => {
+          this.telegram = { ...this.telegram, at: Date.now(), reading: false }
+        })
+    }
+    return t.linked
+  }
+
+  private telegram = { linked: false, at: 0, reading: false }
+
+  /** The lens's Send it to Telegram: the app's deposit card, sent there. */
+  private async sendAddressToTelegram(connectionId: string): Promise<Executed> {
+    const conn = this.connections.find((c) => c.id === connectionId)
+    const name = conn ? this.accountName(conn.id) : 'Sōba'
+    const net = !conn
+      ? null
+      : VENUES[conn.venue].kind === 'wallet'
+        ? 'WALLET'
+        : conn.venue === 'polymarket'
+          ? 'POLY'
+          : null
+    if (!conn || !net)
+      return {
+        title: 'Receive',
+        target: name,
+        result: { ok: false, headline: 'Not sent', detail: 'That app is gone' },
+      }
+    // Loaded when used: the Telegram side reads this module too.
+    const { sendDepositToTelegram } = await import('../telegram/handoff')
+    const sent = await sendDepositToTelegram(this.userId, connectionId, net)
+    return {
+      title: 'Receive',
+      target: name,
+      mode: conn.mode,
+      result: sent.ok
+        ? { ok: true, headline: 'Sent to Telegram', detail: 'I’ll say here when it arrives' }
+        : { ok: false, headline: 'Not sent', detail: sent.error },
+    }
   }
 
   /**
@@ -1685,6 +1881,7 @@ export class UserLive {
     const kinds = [
       [decodeCopy(id), 'copy-call'],
       [decodeOpen(id), 'open'],
+      [decodeEarnLens(id), 'earn'],
       [decodeCancel(id), 'cancel'],
       [decodePredictionAction(id, presets), 'bet'],
       [decodeBet(id), 'bet'],
@@ -2425,6 +2622,7 @@ export class UserLive {
       return
     }
     this.proposals.set(id, held)
+    this.scheduleDeckPush()
     held.timer = setTimeout(() => void this.expireProposal(id), expiresAt - Date.now())
     hub.publishAlert(this.userId, {
       title: words.title,
@@ -2463,6 +2661,7 @@ export class UserLive {
     const held = this.proposals.get(id)
     if (!held) return null
     this.proposals.delete(id)
+    this.scheduleDeckPush()
     clearTimeout(held.timer)
     if (held.expiresAt < Date.now()) {
       void this.settleProposal(held, 'expired', 'no answer in time', 'timer')
@@ -2614,6 +2813,7 @@ export class UserLive {
     const held = this.proposals.get(id)
     if (!held) return
     this.proposals.delete(id)
+    this.scheduleDeckPush()
     await this.settleProposal(held, 'expired', 'no answer in time', 'timer')
   }
 
@@ -3297,6 +3497,12 @@ export class UserLive {
     const presets = this.prefs.settings.presets
     const send = decodeSendAction(actionId)
     if (send) return this.executeSend(send.connectionId, send.contactId)
+    const toTelegram = decodeAddressToTelegram(actionId)
+    if (toTelegram) return this.sendAddressToTelegram(toTelegram)
+    const claimLink = decodeClaimToTelegram(actionId)
+    if (claimLink) return this.sendClaimToTelegram(claimLink)
+    const earning = decodeEarnLens(actionId)
+    if (earning) return this.executeLensEarn(earning, actionId, terms)
     const betting = decodeBet(actionId)
     if (betting) return this.executeLensBet(betting, actionId, terms)
     const prediction = decodePredictionAction(actionId, presets)
@@ -5340,6 +5546,78 @@ export class UserLive {
   }
 
   /** Earn positions for the lens and voice, from the last read; a stale one starts a new read. */
+  /** More ▸ Earn: what earns, and its moves (put more in, take some out), each read back first. */
+  private earnLensCard(): Card | null {
+    const products = this.earnForLens()
+    const actions = this.readOnly ? [] : products.flatMap((p) => this.earnLensActions(p)).slice(0, 8)
+    return earningCard(products, Date.now(), actions)
+  }
+
+  /**
+   * One product's lens moves: in from what's free, out of what's in, each a
+   * part (swipe 25%, 50%, All), its amount sealed so the read-back is what's
+   * sent. None where the browser wallet must sign, or the app can't move it.
+   */
+  private earnLensActions(p: EarnProduct): CardAction[] {
+    if (p.signer === 'browser' || this.refusal(p.connectionId, 'earn')) return []
+    const account = this.accountName(p.connectionId)
+    const order = (action: 'deposit' | 'withdraw', part: number): EarnOrder => {
+      const base = action === 'deposit' ? (p.available ?? 0) : (p.position?.amount ?? 0)
+      return {
+        product: p,
+        action,
+        amount: (base * part) / 100,
+        ...(action === 'withdraw' && part === 100 ? { all: true } : {}),
+      }
+    }
+    const make = (action: 'deposit' | 'withdraw', part: number): CardAction => {
+      const o = order(action, part)
+      const id = encodeEarnLens(p.connectionId, p.key, action, part)
+      return {
+        id,
+        ...earnWords(o, account, earnUsd(o) || null),
+        tag: part === 100 ? 'All' : `${part}%`,
+        terms: sealTerms(id, JSON.stringify({ amount: o.amount })),
+      }
+    }
+    return (['deposit', 'withdraw'] as const).flatMap((action) => {
+      if (!p.can.includes(action)) return []
+      // Only parts worth sending (the smallest move any product takes).
+      const parts = EARN_PARTS.filter((part) => earnUsd(order(action, part)) >= EARN.minUsd)
+      if (!parts.length) return []
+      return [withVariants({ values: [...parts], index: 0 }, (part) => make(action, part), 'amount')]
+    })
+  }
+
+  /** A lens Earn move: the product as it is now, for the amount read back, never more than is there. */
+  private async executeLensEarn(
+    move: NonNullable<ReturnType<typeof decodeEarnLens>>,
+    actionId: string,
+    terms?: string,
+  ): Promise<Executed> {
+    const name = this.accountName(move.connectionId)
+    const not = (detail: string): Executed => ({
+      title: name,
+      result: { ok: false, headline: 'Not sent', detail },
+    })
+    const product = (await this.earnProducts()).find(
+      (p) => p.connectionId === move.connectionId && p.key === move.key,
+    )
+    if (!product) return not('That isn’t offered here now')
+    if (!product.can.includes(move.action)) return not(product.off ?? 'Sōba can’t do that here now')
+    const sealed = unsealTerms(actionId, terms)
+    const amount = sealed ? (JSON.parse(sealed) as { amount?: number }).amount : undefined
+    if (typeof amount !== 'number' || !(amount > 0)) return not('Review it again')
+    const there = move.action === 'deposit' ? (product.available ?? 0) : (product.position?.amount ?? 0)
+    if (amount > there * 1.000001) return not(`Only ${formatQty(there)} ${product.asset} there now`)
+    return this.runEarn(move.connectionId, {
+      product,
+      action: move.action,
+      amount,
+      ...(move.action === 'withdraw' && move.part === 100 ? { all: true } : {}),
+    })
+  }
+
   private earnForLens(): EarnProduct[] {
     const view = this.earnView
     if (Date.now() - view.at > LENS_EARN_MS && !view.reading) {

@@ -129,6 +129,21 @@ describe('a position card keeps every action within 8', () => {
         kind,
       )
     assert.equal(ids.filter((id) => id.includes('|close|')).length, 3, 'all three closes reachable')
+    assert.ok(
+      ids.some((id) => id.includes('|leverage|')),
+      'leverage is offered',
+    )
+  })
+  it('leverage swipes the steps nearest the one in use, the one below first', () => {
+    const card = positionCard(near({ leverage: 5 }))
+    const lev = card.actions.find((a) => a.id.includes('|leverage|'))
+    assert.ok(lev)
+    assert.match(lev.label, /5x to 3x/)
+    const all = [lev.id, ...(lev.variants ?? []).map((v) => v.id)].map((id) => Number(id.split('|').pop()))
+    assert.deepEqual(
+      all.sort((a, b) => a - b),
+      [2, 3, 10, 20],
+    )
   })
   it('a cross position keeps one row per close', () => {
     const card = positionCard(near())

@@ -343,6 +343,8 @@ export function venueWords(
       const amount = `$${Math.abs(delta)}`
       return {
         label: delta > 0 ? `Add ${amount} margin` : `Remove ${amount} margin`,
+        // Its chip when add and remove share one row (a swipe between them).
+        tag: `${delta > 0 ? '+' : '−'}${amount}`,
         summary: `${delta > 0 ? 'Add' : 'Remove'} ${amount} margin ${GLYPH.dot} ${name}`,
         verb: 'apply',
         terms,
@@ -384,8 +386,7 @@ export function venueWords(
 /**
  * A holding's quick actions, in the final spec's order: Close 25% · Close 50%
  * · Close position · Set stop, or Move and Remove it · the same for the target
- * · Add margin (isolated only). Leverage stays off the lens list (voice and
- * the website keep it).
+ * · Leverage (swipe the step) · Add and Remove margin (isolated only).
  */
 function positionActions(p: Position, presets: Presets, account?: string): CardAction[] {
   const make = (action: VenueAction): CardAction => {
@@ -417,22 +418,45 @@ function positionActions(p: Position, presets: Presets, account?: string): CardA
       ),
       ...(p.takeProfitPrice === null ? [] : [make({ ...targetOf(p), kind: 'clearTarget' })]),
     )
-  // Margin moves only on isolated positions: add, and take some back.
-  if (p.marginMode === 'isolated') {
-    actions.push(make({ ...targetOf(p), kind: 'margin', deltaUsd: presets.marginStepUsd }))
-    actions.push(make({ ...targetOf(p), kind: 'margin', deltaUsd: -presets.marginStepUsd }))
-  }
-  // A card holds 8. When everything is offered (isolated, with a stop and a target), the part
-  // closes share one row and a swipe picks the part, so nothing falls off the end.
-  const parts = percents.filter((percent) => percent < 100)
-  if (percents.length + actions.length > CARD_ACTIONS && parts.length > 1) {
-    const shared = withVariants({ values: parts.slice(0, 4), index: 0 }, close, 'part to close')
-    return [shared, ...percents.filter((percent) => percent >= 100).map(close), ...actions].slice(
-      0,
-      CARD_ACTIONS,
+  // Leverage: the steps nearest what it runs at now, a swipe apart; the step below first (less risk).
+  const lev = leverageSpread(p.leverage)
+  if (lev)
+    actions.push(
+      withVariants(lev, (leverage) => make({ ...targetOf(p), kind: 'leverage', leverage }), 'leverage'),
     )
-  }
-  return [...percents.map(close), ...actions].slice(0, CARD_ACTIONS)
+  // Margin moves only on isolated positions: add, and take some back.
+  const step = presets.marginStepUsd
+  const margin = (deltaUsd: number) => make({ ...targetOf(p), kind: 'margin', deltaUsd })
+  const margins = p.marginMode === 'isolated' ? [margin(step), margin(-step)] : []
+  // A card holds 8. When everything is offered (isolated, with a stop and a target), rows share:
+  // first the part closes (a swipe picks the part), then add and remove margin (a swipe between).
+  const parts = percents.filter((percent) => percent < 100)
+  let closes = percents.map(close)
+  if (closes.length + actions.length + margins.length > CARD_ACTIONS && parts.length > 1)
+    closes = [
+      withVariants({ values: parts.slice(0, 4), index: 0 }, close, 'part to close'),
+      ...percents.filter((percent) => percent >= 100).map(close),
+    ]
+  const marginRows =
+    margins.length && closes.length + actions.length + margins.length > CARD_ACTIONS
+      ? [withVariants({ values: [-step, step], index: 1 }, margin, 'margin')]
+      : margins
+  return [...closes, ...actions, ...marginRows].slice(0, CARD_ACTIONS)
+}
+
+/**
+ * The leverage steps around the one a position runs at now (at most four, so
+ * three swipe variants), the nearest step below it first. Null when there is
+ * nowhere to go.
+ */
+function leverageSpread(now: number): { values: number[]; index: number } | null {
+  const current = Math.round(now)
+  const steps = PRESET_CHOICES.leverageSteps.filter((s) => s !== current)
+  const nearest = [...steps].sort((a, b) => Math.abs(a - current) - Math.abs(b - current)).slice(0, 4)
+  const values = nearest.sort((a, b) => a - b)
+  if (!values.length) return null
+  const below = values.filter((v) => v < current)
+  return { values, index: below.length ? below.length - 1 : 0 }
 }
 
 /** Actions a card carries at most (the card schema's limit). */

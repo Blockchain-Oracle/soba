@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { VENUES } from '@soba/core'
 import {
   type Bot,
   type CallbackQueryContext,
@@ -29,6 +28,7 @@ import type { FundAction } from '../money/fund'
 import { html, send, setBotUsername } from './api'
 import { answerInChat, confirmInChat, hearVoiceNote, looksLikeCall } from './ask'
 import { telegramClient } from './client'
+import { depositCaption } from './handoff'
 import {
   DEPOSIT_NETWORKS,
   depositFor,
@@ -596,15 +596,7 @@ function build(b: Bot): Bot {
     await sendPicture(
       link.chatId,
       depositCard(data, found.mode),
-      [
-        `📥 <b>Send ${html(data.coin)} on ${html(data.network)}</b> to your ${html(VENUES[data.venue].name)}`,
-        `<code>${html(data.address)}</code>`,
-        data.tag ? `Tag / memo: <code>${html(data.tag)}</code>` : '',
-        html(data.note),
-        'I’ll tell you here when it arrives.',
-      ]
-        .filter(Boolean)
-        .join('\n'),
+      depositCaption(data),
       new InlineKeyboard().copyText('📋 Copy address', data.address),
     )
     liveFor(link.userId).watchArrival(connectionId)

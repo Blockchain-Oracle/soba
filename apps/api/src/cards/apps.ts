@@ -50,6 +50,10 @@ export interface AppHomeInput {
   main: AppMain
   /** Its holdings' cards, in the order to show (positions, bets), each with its Home row. */
   holdings: Card[]
+  /** A Polymarket app's Claim card (where to claim, and the claim link to Telegram when linked). */
+  claim?: string
+  /** A wallet's Receive card (its address, and Send it to Telegram when linked). */
+  receive?: string
   /** Coins held, as rows ("TON 12.4 · $68"), each opening that coin's own buy, sell or swap card. */
   coins?: { text: string; card?: string }[]
   /** "Protect N without a stop": the action that adds them, when it can trade. */
@@ -109,15 +113,17 @@ function firstRows(input: AppHomeInput): CardEntry[] {
       id: `claim:${conn.id}`,
       text: `Claim ${formatUsd(input.claimUsd)}`,
       needs: true,
-      go: {
-        to: 'say',
-        title: 'Claim',
-        lines: [
-          `${formatUsd(input.claimUsd)} won on ${input.name}`,
-          'Claim it on the website',
-          'It needs your own wallet',
-        ],
-      },
+      go: input.claim
+        ? { to: 'card', id: input.claim }
+        : {
+            to: 'say',
+            title: 'Claim',
+            lines: [
+              `${formatUsd(input.claimUsd)} won on ${input.name}`,
+              'Claim it on the website',
+              'It needs your own wallet',
+            ],
+          },
     })
   if (input.blocked) {
     rows.push({
@@ -170,6 +176,9 @@ function firstRows(input: AppHomeInput): CardEntry[] {
               lines: ['Reading this wallet', 'Its coins show here in a moment'],
             },
       })
+      // Money in: the wallet's own address, never a dead end.
+      if (input.receive)
+        rows.push({ id: `recv:${conn.id}`, text: 'Receive', go: { to: 'card', id: input.receive } })
       break
     case 'spot':
       rows.push({

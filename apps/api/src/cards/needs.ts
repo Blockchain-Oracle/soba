@@ -7,6 +7,7 @@ import { formatUsd } from '@soba/glass-format'
  * Across apps, each row names its app. In order of harm:
  *
  *   positions close to liquidation with no stop before it → the position;
+ *   shortcut proposals waiting for an answer (they run out in seconds) → its read-back;
  *   approvals or keys gone or ending → what to do;
  *   apps that can trade with positions that have no stop → Protect N;
  *   won bets → Claim (on the website: it needs the owner's wallet);
@@ -23,10 +24,12 @@ export interface NeedsInput {
   logins: { card: string; text: string }[]
   /** Per app that can trade: its positions without a stop and the action that protects them. */
   unprotected: { app: string; count: number; card: string; action: string }[]
-  /** Per app: won bets waiting, in dollars. */
-  claims: { app: string; usd: number }[]
+  /** Per app: won bets waiting, in dollars, and its Claim card when there is one. */
+  claims: { app: string; usd: number; card?: string }[]
   /** Calls waiting for a copy: card and words. */
   calls: { card: string; text: string }[]
+  /** Shortcut proposals waiting for Yes: card and words ("Shortcut · Close 50% of ETH"). */
+  proposals?: { card: string; text: string }[]
 }
 
 export function needsCard(input: NeedsInput): Card | null {
@@ -36,6 +39,12 @@ export function needsCard(input: NeedsInput): Card | null {
       text: `${r.text}${DOT}${r.app}`,
       needs: true,
       go: { to: 'card' as const, id: r.card },
+    })),
+    ...(input.proposals ?? []).map((p) => ({
+      id: `ask:${p.card}`,
+      text: p.text,
+      needs: true,
+      go: { to: 'card' as const, id: p.card },
     })),
     ...input.logins.map((l) => ({
       id: l.card,
@@ -55,15 +64,17 @@ export function needsCard(input: NeedsInput): Card | null {
       .map((c) => ({
         id: `claim:${c.app}`,
         text: `Claim ${formatUsd(c.usd)}${DOT}${c.app}`,
-        go: {
-          to: 'say' as const,
-          title: 'Claim',
-          lines: [
-            `${formatUsd(c.usd)} won on ${c.app}`,
-            'Claim it on the website',
-            'It needs your own wallet',
-          ],
-        },
+        go: c.card
+          ? { to: 'card' as const, id: c.card }
+          : {
+              to: 'say' as const,
+              title: 'Claim',
+              lines: [
+                `${formatUsd(c.usd)} won on ${c.app}`,
+                'Claim it on the website',
+                'It needs your own wallet',
+              ],
+            },
       })),
     ...input.calls.map((c) => ({ id: c.card, text: c.text, go: { to: 'card' as const, id: c.card } })),
   ]

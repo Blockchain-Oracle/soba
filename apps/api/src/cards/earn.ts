@@ -72,12 +72,45 @@ export function earnWords(
   }
 }
 
-/** The lens's Earning card: what each app is earning now, largest first (read-only; changes happen on the website). */
-export function earningCard(products: EarnProduct[], now = Date.now()): Card | null {
+/** How much of what's free (in) or what's in (out) a lens Earn move takes; the swipe goes between them. */
+export const EARN_PARTS = [25, 50, 100] as const
+
+/** A lens Earn move: `earn|<connection>|<product key>|<deposit|withdraw>|<part %>`. */
+export function encodeEarnLens(
+  connectionId: string,
+  key: string,
+  action: 'deposit' | 'withdraw',
+  part: number,
+): string {
+  return `earn|${connectionId}|${encodeURIComponent(key)}|${action}|${part}`
+}
+
+export function decodeEarnLens(
+  id: string,
+): { connectionId: string; key: string; action: 'deposit' | 'withdraw'; part: number } | null {
+  const parts = id.split('|')
+  if (parts.length !== 5 || parts[0] !== 'earn') return null
+  const [, connectionId, key, action, raw] = parts as [string, string, string, string, string]
+  const part = Number(raw)
+  if (!connectionId || !key || (action !== 'deposit' && action !== 'withdraw')) return null
+  if (!EARN_PARTS.some((p) => p === part)) return null
+  return { connectionId, key: decodeURIComponent(key), action, part }
+}
+
+/**
+ * The lens's Earning card: what each app is earning now, largest first, and
+ * the moves Sōba can make from here (put more in, take some out). Null when
+ * nothing earns and nothing can be put in.
+ */
+export function earningCard(
+  products: EarnProduct[],
+  now = Date.now(),
+  actions: CardAction[] = [],
+): Card | null {
   const earning = products
     .filter((p) => p.position && p.position.valueUsd > 0.5)
     .sort((a, b) => (b.position?.valueUsd ?? 0) - (a.position?.valueUsd ?? 0))
-  if (!earning.length) return null
+  if (!earning.length && !actions.length) return null
   const total = earning.reduce((sum, p) => sum + (p.position?.valueUsd ?? 0), 0)
   const yearly = earning.reduce((sum, p) => sum + (p.position?.valueUsd ?? 0) * (p.apy ?? 0), 0)
   return {
@@ -86,7 +119,12 @@ export function earningCard(products: EarnProduct[], now = Date.now()): Card | n
     title: 'Earning',
     asOf: now,
     body: [
-      { text: `${formatUsd(total)} earning ${GLYPH.dot} ~${formatUsd(yearly)} a year`, tone: 'bright' },
+      {
+        text: earning.length
+          ? `${formatUsd(total)} earning ${GLYPH.dot} ~${formatUsd(yearly)} a year`
+          : 'Nothing earning yet',
+        tone: 'bright',
+      },
       ...earning.slice(0, 3).map((p): CardLine => {
         const rate = apyText(p.apy)
         return {
@@ -98,6 +136,6 @@ export function earningCard(products: EarnProduct[], now = Date.now()): Card | n
         }
       }),
     ],
-    actions: [],
+    actions,
   }
 }
