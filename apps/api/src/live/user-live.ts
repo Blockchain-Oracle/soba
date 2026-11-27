@@ -126,6 +126,7 @@ import {
   decodeOpen,
   encodeCancel,
   encodeOpen,
+  LIMIT_STEPS,
   openTerms,
   openWords,
   presetOpen,
@@ -356,6 +357,9 @@ const PRACTICE_TOP_UP_BELOW_USD = 1_000
 const MAX_SHARE = 0.98
 /** How often Home's "today" re-reads the day's history. */
 const LENS_TODAY_MS = 5 * 60_000
+/** A resting order's own card on the lens (its Cancel), opened from its Activity record. */
+const orderCardId = (connectionId: string, orderId: string) => `order:${connectionId}:${orderId}`
+
 /** One swap at the preset sizes up to `cap`, the smallest first, the rest as swipe variants. */
 function sizedOffer(
   sizes: number[],
@@ -1267,6 +1271,23 @@ export class UserLive {
             verb: 'cancel order',
           })),
         })
+      // Each order on its own too, for its Activity record's "View order".
+      for (const o of orders.slice(0, 8))
+        extra.push({
+          id: orderCardId(conn.id, o.orderId),
+          kind: 'account',
+          title: `${name} order`,
+          mode: conn.mode,
+          app: conn.id,
+          body: [{ text: cancelWords(o).label.replace(/^Cancel /, ''), tone: 'bright' }],
+          actions: [
+            {
+              id: encodeCancel(conn.id, o.orderId),
+              ...cancelWords(o, this.accountName(conn.id)),
+              verb: 'cancel order',
+            },
+          ],
+        })
       // Swaps and moves (Hyperliquid spot, Coinbase), and a wallet's sends.
       let swap: string | undefined
       let money: { copy: string; short: string; go: EntryGo } | undefined
@@ -1493,15 +1514,25 @@ export class UserLive {
           rank: i,
         },
         actions: (() => {
-          return sizes
-            ? (['long', 'short'] as const).map((s) =>
-                withVariants(
-                  sizes,
-                  (marginUsd) => this.openAction(conn, symbol, s, marginUsd, price),
-                  'amount',
-                ),
-              )
-            : []
+          if (!sizes) return []
+          const margin = sizes.values[sizes.index] ?? sizes.values[0] ?? 0
+          // Long and Short now (swipe the amount), then a limit each way (swipe how far from the market).
+          return [
+            ...(['long', 'short'] as const).map((s) =>
+              withVariants(
+                sizes,
+                (marginUsd) => this.openAction(conn, symbol, s, marginUsd, price),
+                'amount',
+              ),
+            ),
+            ...(['long', 'short'] as const).map((s) =>
+              withVariants(
+                { values: [...LIMIT_STEPS], index: 1 },
+                (pct) => this.openAction(conn, symbol, s, margin, price, pct),
+                'limit price',
+              ),
+            ),
+          ]
         })(),
       })
       return shown.includes(symbol) ? [`pick:${conn.id}:${symbol}`] : []
@@ -1612,6 +1643,9 @@ export class UserLive {
         )
         return match ? positionCardId(match) : undefined
       },
+      // Always its card's id: the glasses offer "View order" only while that card is in the deck
+      // (the order still waiting), so a record built before the app's order list refreshed still links.
+      order: (connectionId, orderId) => (connectionId ? orderCardId(connectionId, orderId) : undefined),
     }
   }
 
@@ -3285,7 +3319,14 @@ export class UserLive {
       if (!order) {
         if (!conn)
           return { title: 'open', result: { ok: false, headline: 'Not sent', detail: 'That app is gone' } }
-        const action = this.openAction(conn, opening.symbol, opening.side, opening.marginUsd, mark)
+        const action = this.openAction(
+          conn,
+          opening.symbol,
+          opening.side,
+          opening.marginUsd,
+          mark,
+          opening.limitPct,
+        )
         return {
           title: opening.symbol,
           target: opening.symbol,
@@ -4897,12 +4938,13 @@ export class UserLive {
     side: 'long' | 'short',
     marginUsd: number,
     mark: number,
+    limitPct?: number,
   ): CardAction {
     const order = this.asOpened(
       conn.id,
-      presetOpen({ symbol, side, marginUsd, mark }, this.prefs.settings.presets),
+      presetOpen({ symbol, side, marginUsd, mark, limitPct }, this.prefs.settings.presets),
     )
-    const id = encodeOpen(conn.id, symbol, side, marginUsd)
+    const id = encodeOpen(conn.id, symbol, side, marginUsd, limitPct)
     return {
       id,
       ...openWords(order, {

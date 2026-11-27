@@ -494,10 +494,12 @@ export function activityView(
 }
 
 /** The one choice an Activity record may offer. */
-export type RecordChoice = 'position' | 'fills' | null
+export type RecordChoice = 'position' | 'fills' | 'order' | null
 
 export function recordChoice(item: LensActivity, holdingOpen: boolean): RecordChoice {
   if (item.fills && item.fills.length > 1) return 'fills'
+  // An order still resting opens its own card (Cancel); a holding opens its Detail.
+  if (item.cardId && holdingOpen && item.cardId.startsWith('order:')) return 'order'
   return item.cardId && holdingOpen ? 'position' : null
 }
 
@@ -516,7 +518,13 @@ export function recordView(
   }))
   if (choice)
     lines.push({
-      text: fit(choiceLine(choice === 'fills' ? 'View each order' : 'View position', true), 'body'),
+      text: fit(
+        choiceLine(
+          choice === 'fills' ? 'View each order' : choice === 'order' ? 'View order' : 'View position',
+          true,
+        ),
+        'body',
+      ),
       tone: 'bright',
     })
   return {
@@ -529,7 +537,9 @@ export function recordView(
         ? 'Tap: orders · Double-tap: back'
         : choice === 'position'
           ? 'Tap: position · Double-tap: back'
-          : 'Double-tap: back',
+          : choice === 'order'
+            ? 'Tap: order · Double-tap: back'
+            : 'Double-tap: back',
     ),
     freshness: 'live',
   }

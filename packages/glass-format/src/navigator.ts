@@ -1609,7 +1609,11 @@ export class Navigator {
     }
     const choice = recordChoice(item, Boolean(item.cardId && this.card(item.cardId)))
     if (choice === 'fills') this.push({ k: 'fills', item, sel: 0 })
-    else if (choice === 'position' && item.cardId) {
+    else if (choice === 'order' && item.cardId) {
+      // Its Cancel, read back first.
+      const order = this.card(item.cardId)
+      return order ? this.open(order, 'deck', true) : false
+    } else if (choice === 'position' && item.cardId) {
       const index = this.holdings.findIndex((c) => c.id === item.cardId)
       this.push({ k: 'detail', id: item.cardId, index: Math.max(0, index), back: 'back' })
     } else return false

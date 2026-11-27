@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { DEFAULT_GLASSES_SETTINGS, TRADE, TradeRequestSchema } from '@soba/core'
-import { decodeCancel, decodeOpen, encodeCancel, encodeOpen, presetOpen } from '../cards/open'
+import {
+  checkOpenTerms,
+  decodeCancel,
+  decodeOpen,
+  encodeCancel,
+  encodeOpen,
+  openTerms,
+  presetOpen,
+} from '../cards/open'
 import { decodeAction } from '../cards/positions'
 import type { OpenOrder, Position, PredictionPosition } from '../venues/types'
 import { checkOpenOrder, checkPredictionAction, checkVenueAction, overLimit, riskUsd } from './orders'
@@ -243,6 +251,38 @@ describe('trade: opening and managing from the ticket', () => {
     assert.equal(decodeAction('hl|leverage|ETH|long|7'), null)
     assert.equal(decodeAction('hl|leverage|ETH|long|10')?.action.kind, 'leverage')
     assert.equal(decodeAction('hl|target|ETH|long|5')?.action.kind, 'target')
+  })
+
+  it('a lens limit is one of the steps, and sends the price reviewed', () => {
+    const presets = DEFAULT_GLASSES_SETTINGS.presets
+    assert.deepEqual(decodeOpen(encodeOpen('by', 'BTC', 'long', 25, 2)), {
+      connectionId: 'by',
+      symbol: 'BTC',
+      side: 'long',
+      marginUsd: 25,
+      limitPct: 2,
+    })
+    for (const bad of ['l7', 'l0', '2', 'lx'])
+      assert.equal(decodeOpen(`open|by|BTC|long|25|${bad}`), null, bad)
+    const reviewed = presetOpen(
+      { symbol: 'BTC', side: 'long', marginUsd: 25, mark: 60_000, limitPct: 2 },
+      presets,
+    )
+    assert.equal(reviewed.orderType, 'limit')
+    assert.equal(reviewed.price, 58_800)
+    assert.ok((reviewed.stop ?? 0) < 58_800 && (reviewed.takeProfit ?? 0) > 58_800)
+    // Sent a minute later at a new mark: the reviewed price and protection, not new ones.
+    const later = presetOpen(
+      { symbol: 'BTC', side: 'long', marginUsd: 25, mark: 61_000, limitPct: 2 },
+      presets,
+    )
+    const sent = checkOpenTerms(later, openTerms(reviewed), 61_000)
+    assert.equal(sent?.price, 58_800)
+    assert.equal(sent?.stop, reviewed.stop)
+    // A market order's terms never turn into a limit, nor a limit's into a market order.
+    const market = presetOpen({ symbol: 'BTC', side: 'long', marginUsd: 25, mark: 60_000 }, presets)
+    assert.equal(checkOpenTerms(market, openTerms(reviewed), 60_000), null)
+    assert.equal(checkOpenTerms(later, openTerms(market), 61_000), null)
   })
 
   it('opens from a coin card with the presets’ leverage, stop and target', () => {

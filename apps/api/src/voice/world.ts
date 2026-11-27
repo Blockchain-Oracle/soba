@@ -473,7 +473,7 @@ const HELP: Record<HelpTopic, [string, string]> = {
   shortcuts: ['Shortcuts watch and act for you', 'Say “when ETH liq is under 5%…”'],
   calls: ['Forward a call to Sōba on Telegram', 'It shows here; tap to copy it'],
   practice: ['Practice is test money, Real is yours', 'Switch in the menu or on the website'],
-  voice: ['Ask about PnL, prices or an app', 'Or say “close half my ETH”'],
+  voice: ['Ask about P/L, prices or an app', 'Or say “close half my ETH”'],
 }
 
 /**

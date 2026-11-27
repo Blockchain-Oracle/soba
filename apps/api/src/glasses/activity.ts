@@ -38,6 +38,8 @@ export interface ActivityLookups {
   account: (connectionId: string | null, venue: VenueId | null) => string
   /** The open holding a coin's event is about, if there is one (its card id). */
   holding: (connectionId: string | null, instrument: string, side?: string) => string | undefined
+  /** A resting order's card id, so its record can open its Cancel while it still waits. */
+  order?: (connectionId: string | null, orderId: string) => string | undefined
 }
 
 const D = ` ${GLYPH.dot} `
@@ -63,12 +65,22 @@ export function fitLine(text: string, max = 40): string {
 function wrap(text: string, lines = 2): string[] {
   const out: string[] = []
   let line = ''
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    const next = line ? `${line} ${word}` : word
-    if (lensSafe(next).length > 40 && line) {
-      out.push(line)
-      line = word
-    } else line = next
+  // Whole " · " parts first, so no line starts with the dot; a part too long breaks between words.
+  for (const part of text.split(D).filter(Boolean)) {
+    const joined = line ? `${line}${D}${part}` : part
+    if (lensSafe(joined).length <= 40) {
+      line = joined
+      continue
+    }
+    if (line) out.push(line)
+    line = ''
+    for (const word of part.split(/\s+/).filter(Boolean)) {
+      const next = line ? `${line} ${word}` : word
+      if (lensSafe(next).length > 40 && line) {
+        out.push(line)
+        line = word
+      } else line = next
+    }
   }
   if (line) out.push(line)
   if (out.length > lines) return [...out.slice(0, lines - 1), fitLine(out.slice(lines - 1).join(' '))]
@@ -430,12 +442,17 @@ function eventWords(row: Row, look: ActivityLookups, now: number): LensActivity 
     cancel: 'Cancel',
     bet: 'Bet',
   }
+  // An order still resting at the app opens its own card (Cancel) from this record.
+  const ref = detail.venueRef ?? detail.orderId
+  const orderId = typeof ref === 'string' || typeof ref === 'number' ? String(ref) : undefined
+  const order = orderId ? look.order?.(row.connectionId, orderId) : undefined
   return {
     ...base,
     kind: row.kind.slice(0, 16),
-    row: row.summary.slice(0, 40),
+    row: (row.summary.split(D)[0] ?? row.summary).slice(0, 40),
     head: heads[row.kind] ?? cap(row.kind).slice(0, 24),
     lines: [...wrap(row.summary), where].slice(0, 3),
+    ...(order ? { cardId: order } : {}),
   }
 }
 

@@ -104,10 +104,12 @@ export function openWords(
       protectLine(() => null),
     ].find((line) => lensSafe(line).length <= LENS_LINE) ?? protectLine(() => null)
 
-  // Lens 3.0's before → after, only on an add: a fresh open's size is already the line above.
+  // Lens 3.0's before → after, only on an add at market: a fresh open's size is already the line
+  // above, and a limit may never fill (its first line, with its price, stays on the page).
+  // No price line under it: the size line already says "at ~59,820".
   const approx = kind === 'market' || kind === 'twap' ? '~' : ''
   const review =
-    adds && ctx.heldQty
+    adds && ctx.heldQty && kind === 'market'
       ? {
           rows: [
             {
@@ -116,7 +118,6 @@ export function openWords(
               after: `${approx}${glanceQty(ctx.heldQty + qty)} ${order.symbol}`.slice(0, 16),
             },
           ],
-          ...(approx ? { price: `Near $${formatUsdPrice(ctx.mark)} ${GLYPH.dot} may move` } : {}),
         }
       : undefined
 
@@ -124,10 +125,12 @@ export function openWords(
     ...(review ? { review } : {}),
     label: reduce
       ? `Reduce ${order.symbol}`
-      : adds
-        ? `Add to ${order.symbol} ${order.side}`
-        : `${side} ${order.symbol} ${lev}`,
-    tag: marginText,
+      : kind === 'limit'
+        ? `Limit ${side.toLowerCase()} ${order.symbol} ${lev}`
+        : adds
+          ? `Add to ${order.symbol} ${order.side}`
+          : `${side} ${order.symbol} ${lev}`,
+    tag: kind === 'limit' ? pctFrom(entry, ctx.mark, 0) : marginText,
     target: order.symbol,
     confirm: [
       { text: first, tone: 'bright' },
@@ -142,7 +145,7 @@ export function openWords(
 export function cancelWords(
   order: VenueOrder,
   account?: string,
-): Pick<CardAction, 'label' | 'confirm' | 'verb'> {
+): Pick<CardAction, 'label' | 'confirm' | 'verb' | 'target'> {
   const what =
     order.kind === 'twap'
       ? `TWAP ${order.side}`
@@ -157,6 +160,8 @@ export function cancelWords(
   return {
     // The price tells two orders on one coin apart ("Cancel limit sell DOGE 0.0612").
     label: `Cancel ${what} ${order.symbol}${at ? ` ${formatUsdPrice(at)}` : ''}`.slice(0, 40),
+    // The read-back's header names the coin ("Review BTC · Practice"), as every other read-back does.
+    target: order.symbol,
     confirm: [
       { text: `Cancel ${what} ${order.symbol}${at ? ` at $${formatUsdPrice(at)}` : ''}`, tone: 'bright' },
       {
@@ -178,53 +183,81 @@ export function cancelWords(
  * Leverage, stop and target come from the user's presets when it runs; only a
  * margin from the allowed choices decodes, so a tampered id opens nothing.
  */
+/** A lens limit rests this many % better than the market (below it for a long, above for a short). */
+export const LIMIT_STEPS = [1, 2, 3, 5] as const
+
 export function encodeOpen(
   connectionId: string,
   symbol: string,
   side: 'long' | 'short',
   marginUsd: number,
+  limitPct?: number,
 ): string {
-  return `open|${connectionId}|${symbol}|${side}|${marginUsd}`
+  return `open|${connectionId}|${symbol}|${side}|${marginUsd}${limitPct ? `|l${limitPct}` : ''}`
 }
 
-export function decodeOpen(
-  id: string,
-): { connectionId: string; symbol: string; side: 'long' | 'short'; marginUsd: number } | null {
+export function decodeOpen(id: string): {
+  connectionId: string
+  symbol: string
+  side: 'long' | 'short'
+  marginUsd: number
+  limitPct?: number
+} | null {
   const parts = id.split('|')
-  if (parts.length !== 5 || parts[0] !== 'open') return null
-  const [, connectionId, symbol, side, raw] = parts as [string, string, string, string, string]
+  if ((parts.length !== 5 && parts.length !== 6) || parts[0] !== 'open') return null
+  const [, connectionId, symbol, side, raw, limit] = parts as [
+    string,
+    string,
+    string,
+    string,
+    string,
+    string?,
+  ]
+  // A limit is one of the lens's steps, never any price a tampered id asks for.
+  const limitPct = limit === undefined ? undefined : Number(limit.slice(1))
+  if (limit !== undefined && (!limit.startsWith('l') || !LIMIT_STEPS.some((s) => s === limitPct))) return null
   const marginUsd = Number(raw)
   if (!connectionId || !/^[A-Za-z0-9]{1,16}$/.test(symbol)) return null
   if (side !== 'long' && side !== 'short') return null
   // A preset, or the most that fits ("Max"): any positive amount in whole cents. The send is
   // checked again against the order limit and the money free there.
   if (!(marginUsd > 0) || Math.round(marginUsd * 100) !== marginUsd * 100) return null
-  return { connectionId, symbol, side, marginUsd }
+  return { connectionId, symbol, side, marginUsd, ...(limitPct ? { limitPct } : {}) }
 }
 
 /** The order a coin card's Long or Short opens: presets for leverage, stop and target. */
 export function presetOpen(
-  input: { symbol: string; side: 'long' | 'short'; marginUsd: number; mark: number },
+  input: { symbol: string; side: 'long' | 'short'; marginUsd: number; mark: number; limitPct?: number },
   presets: Presets,
 ): OpenOrder {
-  const { side, mark } = input
+  const { side, mark, limitPct } = input
   const up = side === 'long' ? 1 : -1
+  // A limit rests better than the market; its stop and target are measured from where it fills.
+  const price = limitPct ? reviewPrice(mark * (1 - (up * limitPct) / 100)) : undefined
+  const entry = price ?? mark
   return {
     symbol: input.symbol,
     side,
     sizeUsd: input.marginUsd * presets.openLeverage,
     leverage: presets.openLeverage,
     marginMode: 'cross',
-    orderType: 'market',
+    orderType: price ? 'limit' : 'market',
+    ...(price ? { price } : {}),
     // As the review prints them, so the prices shown are the prices sent.
-    stop: reviewPrice(mark * (1 - (up * presets.stopDistancePct) / 100)),
-    takeProfit: reviewPrice(mark * (1 + (up * presets.targetDistancePct) / 100)),
+    stop: reviewPrice(entry * (1 - (up * presets.stopDistancePct) / 100)),
+    takeProfit: reviewPrice(entry * (1 + (up * presets.targetDistancePct) / 100)),
   }
 }
 
 /** A preset open's reviewed terms: the spend, leverage and the stop and target prices shown. */
 export function openTerms(order: OpenOrder): string {
-  return JSON.stringify({ usd: order.sizeUsd, lev: order.leverage, stop: order.stop, tp: order.takeProfit })
+  return JSON.stringify({
+    usd: order.sizeUsd,
+    lev: order.leverage,
+    stop: order.stop,
+    tp: order.takeProfit,
+    ...(order.orderType === 'limit' ? { px: order.price } : {}),
+  })
 }
 
 /**
@@ -234,7 +267,7 @@ export function openTerms(order: OpenOrder): string {
  */
 export function checkOpenTerms(order: OpenOrder, raw: string | undefined, mark: number): OpenOrder | null {
   if (!raw) return null
-  let t: { usd?: number; lev?: number; stop?: number | null; tp?: number | null }
+  let t: { usd?: number; lev?: number; stop?: number | null; tp?: number | null; px?: number }
   try {
     t = JSON.parse(raw)
   } catch {
@@ -245,11 +278,15 @@ export function checkOpenTerms(order: OpenOrder, raw: string | undefined, mark: 
   if (!('stop' in t) || !('tp' in t)) return null
   if ((t.stop === null) !== (order.stop === null) || (t.tp === null) !== (order.takeProfit === null))
     return null
+  // A limit sends the price reviewed, never one worked out again from a newer mark.
+  const limit = order.orderType === 'limit'
+  if (limit !== (typeof t.px === 'number' && t.px > 0)) return null
+  const entry = limit ? (t.px as number) : mark
   const long = order.side === 'long'
-  const stopOk = t.stop == null || (long ? t.stop < mark : t.stop > mark)
-  const tpOk = t.tp == null || (long ? t.tp > mark : t.tp < mark)
+  const stopOk = t.stop == null || (long ? t.stop < entry : t.stop > entry)
+  const tpOk = t.tp == null || (long ? t.tp > entry : t.tp < entry)
   if (!stopOk || !tpOk) return null
-  return { ...order, stop: t.stop ?? null, takeProfit: t.tp ?? null }
+  return { ...order, ...(limit ? { price: entry } : {}), stop: t.stop ?? null, takeProfit: t.tp ?? null }
 }
 
 /** Cancelling from the account card: `cancel|<connection>|<order id>`. */
