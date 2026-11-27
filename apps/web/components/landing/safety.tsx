@@ -46,8 +46,8 @@ export function Safety() {
           <div className="p-7">
             <h3 className="text-card-heading text-ink">Practice first</h3>
             <p className="mt-2 text-base text-muted-ink">
-              Every app keeps a Live and a Practice login. One switch moves the website and your glasses
-              together.
+              Apps with a practice world keep a Real and a Practice login. One switch moves the website and
+              your glasses together.
             </p>
           </div>
           <div className="mt-auto flex justify-center bg-raised px-6 py-10">
@@ -132,7 +132,7 @@ function ReadBackFragment() {
   const view = useLiveReadBack()
   return (
     <div className="w-full">
-      <Lens view={view} empty={['Loading the live demo…']} />
+      <Lens view={view} empty={['Loading…']} />
     </div>
   )
 }

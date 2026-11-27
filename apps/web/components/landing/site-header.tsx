@@ -37,8 +37,8 @@ export function SiteHeader() {
           <Link href={ROUTES.signIn} className={buttonClasses('ghost', 'sm', 'max-md:hidden')}>
             Sign in
           </Link>
-          <Link href={ROUTES.sandbox} className={buttonClasses('primary', 'sm', 'max-[339px]:hidden')}>
-            Try it free
+          <Link href={ROUTES.try} className={buttonClasses('primary', 'sm', 'max-[339px]:hidden')}>
+            Try free
           </Link>
           <Drawer open={open} onOpenChange={setOpen}>
             <DrawerTrigger
@@ -77,12 +77,8 @@ export function SiteHeader() {
                 >
                   Sign in
                 </Link>
-                <Link
-                  href={ROUTES.sandbox}
-                  onClick={() => setOpen(false)}
-                  className={buttonClasses('primary')}
-                >
-                  Try it free
+                <Link href={ROUTES.try} onClick={() => setOpen(false)} className={buttonClasses('primary')}>
+                  Try free
                 </Link>
               </div>
             </DrawerContent>

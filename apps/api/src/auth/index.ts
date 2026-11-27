@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto'
 import { PAIRING } from '@soba/core'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { APIError, createAuthMiddleware } from 'better-auth/api'
+import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api'
 import { anonymous, bearer, deviceAuthorization, emailOTP, genericOAuth, siwe } from 'better-auth/plugins'
 import { db } from '../db/client'
 import * as schema from '../db/schema'
@@ -11,6 +11,7 @@ import { env, isProduction } from '../env'
 import { sendSignInCode } from '../mail'
 import { guestRefused } from '../sandbox/limits'
 import { moveGuestShortcuts } from '../shortcuts/repo'
+import { isHouseEmail, isHouseUser } from '../try/house'
 import { telegramProvider } from './telegram'
 import { SIWE_DOMAIN, siweNonce, verifyWalletMessage, walletDisplayName } from './wallet'
 
@@ -48,11 +49,25 @@ export const auth = betterAuth({
       if (typeof email === 'string' && email.trim().toLowerCase() === DEMO_EMAIL) {
         throw new APIError('FORBIDDEN', { message: 'That account is the public demo. Use your own email.' })
       }
+      // Try's practice logins belong to system users nobody signs in as.
+      if (typeof email === 'string' && isHouseEmail(email))
+        throw new APIError('FORBIDDEN', { message: 'Use your own email.' })
+      // Real glasses link to a real account: a visitor trying Sōba signs up first (bug 44).
+      if (ctx.path.startsWith('/device/approve')) {
+        const session = await getSessionFromCtx(ctx).catch(() => null)
+        if ((session?.user as { isAnonymous?: boolean } | undefined)?.isAnonymous)
+          throw new APIError('FORBIDDEN', { message: 'Sign up to link real glasses. Your Try stays here.' })
+      }
     }),
   },
   databaseHooks: {
     // Second guard: whatever the route, never a session for the demo owner.
-    session: { create: { before: async (session) => (isDemoUser(session.userId) ? false : undefined) } },
+    session: {
+      create: {
+        before: async (session) =>
+          isDemoUser(session.userId) || isHouseUser(session.userId) ? false : undefined,
+      },
+    },
   },
   // Sign-up and sign-in are one action: the first sign-in with any method creates the account.
   socialProviders:

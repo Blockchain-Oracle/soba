@@ -320,12 +320,7 @@ export function PositionsTable({
       )}
 
       {tab === 'orders' ? (
-        <OrderList
-          orders={orders}
-          connections={inView}
-          readOnly={source === 'demo'}
-          className="px-4 pt-2 pb-3 sm:px-5"
-        />
+        <OrderList orders={orders} connections={inView} readOnly={false} className="px-4 pt-2 pb-3 sm:px-5" />
       ) : rows.length === 0 ? (
         <EmptyState
           icon={Inbox}
@@ -392,7 +387,7 @@ export function PositionsTable({
         icon={open ? <MarketIcon row={open} /> : undefined}
         className="flex flex-col gap-6"
       >
-        {open && <Detail row={open} readOnly={source === 'demo'} />}
+        {open && <Detail row={open} readOnly={false} />}
       </ResponsiveSheet>
     </Card>
   )

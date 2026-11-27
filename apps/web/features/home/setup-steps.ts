@@ -4,7 +4,7 @@ import { VENUES } from '@soba/core'
 import { useConnections, useGlassesList, usePortfolio, useTelegram, useWatchlist } from '@/lib/queries'
 import { appRoute, ROUTES } from '@/lib/routes'
 
-export type SetupStepId = 'glasses' | 'app' | 'money' | 'watch' | 'telegram'
+type SetupStepId = 'glasses' | 'app' | 'money' | 'watch' | 'telegram'
 
 export interface SetupStep {
   id: SetupStepId

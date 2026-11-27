@@ -89,10 +89,3 @@ export function DemoFeedProvider({ initial, children }: { initial: DemoSnapshot;
 export function useDemoFeed(): DemoFeed {
   return useContext(DemoContext)
 }
-
-/** What each lens card is, for the controls' names. */
-export const STORY_LABEL: Partial<Record<Card['kind'], string>> = {
-  session: 'the session',
-  position: 'the top position',
-  prediction: 'a bet',
-}

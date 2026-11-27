@@ -2,14 +2,13 @@ import {
   type Card,
   type CardActionVariant,
   type CardEntry,
-  DEMO_EXIT_ACTION,
   type Gesture,
   GLASSES_TIMING,
   GLYPH,
   type GlassView,
   LENS,
   type LensActivity,
-  SETUP_DEMO_ACTION,
+  SETUP_TRY_ACTION,
 } from '@soba/core'
 import {
   actionsView,
@@ -53,7 +52,7 @@ import {
 
 /**
  * The lens's navigation, shared: the glasses plugin runs it, and the website's
- * "try it" lens runs the very same one on the demo deck.
+ * homepage's lens runs the very same one.
  *
  * Navigation runs entirely on the plugin so it feels instant: swiping,
  * opening actions and the read-back never wait for the network. Only the final
@@ -165,7 +164,7 @@ interface Group {
 function groupsOf(deck: Card[]): Group[] {
   // A card an app owns (its holdings, coins, orders, swaps) lives in that app's home.
   const of = (test: (c: Card) => boolean) => deck.filter((c) => !c.app && !isHolding(c) && test(c))
-  const glasses = of((c) => c.id === 'device' || c.id === 'demo')
+  const glasses = of((c) => c.id === 'device')
   return [
     // Watched prices and bets first, then the market context cards.
     {
@@ -175,7 +174,7 @@ function groupsOf(deck: Card[]): Group[] {
     },
     { key: 'calls', label: 'Trade calls', cards: of((c) => c.kind === 'call') },
     { key: 'earn', label: 'Earn', cards: of((c) => c.id === 'earn') },
-    { key: 'glasses', label: glasses[0]?.id === 'demo' ? 'Read-only demo' : 'Glasses', cards: glasses },
+    { key: 'glasses', label: 'Glasses', cards: glasses },
   ].filter((g) => g.cards.length > 0 || g.key === 'watch')
 }
 
@@ -283,7 +282,7 @@ export class Navigator {
 
   private get mode(): string {
     const session = this.deck.find((card) => card.kind === 'session')
-    return modeLabel(session?.mode, session?.readOnlyDemo)
+    return modeLabel(session?.mode, session?.trying)
   }
 
   /** Every holding, riskiest first as the server sends them. */
@@ -1213,16 +1212,13 @@ export class Navigator {
     if (card.actions.length === 1) {
       const actionId = card.actions[0]!.id
       if (this.blockedAction(card, actionId)) return true
-      if (
-        (card.kind === 'setup' && actionId === SETUP_DEMO_ACTION) ||
-        (card.id === 'demo' && actionId === DEMO_EXIT_ACTION)
-      ) {
+      if (card.kind === 'setup' && actionId === SETUP_TRY_ACTION) {
         const sent = this.effects.act(card.id, actionId, crypto.randomUUID())
         if (!sent)
           this.push({
             k: 'notice',
             card: {
-              id: 'demo-offline',
+              id: 'try-offline',
               kind: 'notice',
               title: 'Offline',
               body: [{ text: 'Reconnect to open this page', tone: 'normal' }],
@@ -1832,8 +1828,7 @@ export class Navigator {
 
 /** Before linking: setup cards exit on Double-tap. */
 function setupHint(card: Card, count: number): string {
-  if (card.kind === 'setup' && card.actions[0]?.id === SETUP_DEMO_ACTION)
-    return 'Tap: read-only demo · Double-tap: exit'
+  if (card.kind === 'setup' && card.actions[0]?.id === SETUP_TRY_ACTION) return 'Tap: try · Double-tap: exit'
   if (card.actions.length > 1) return 'Tap: actions · Double-tap: exit'
   if (card.actions.length === 1) return 'Tap: review · Double-tap: exit'
   return count > 1 ? 'Swipe: next · Double-tap: exit' : 'Double-tap: exit'

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { type Card, SETUP_DEMO_ACTION } from '@soba/core'
+import { type Card, SETUP_TRY_ACTION } from '@soba/core'
 import { Navigator } from './navigator'
 
 const ctx = { now: 0, connected: true }
@@ -12,7 +12,7 @@ const base: Card = {
   actions: [],
 }
 
-test('one tap opens the public demo. Other actions still need a review', () => {
+test('one tap starts Try. Other actions still need a review', () => {
   const sent: string[] = []
   const nav = new Navigator({
     act: (_card, id) => {
@@ -23,22 +23,22 @@ test('one tap opens the public demo. Other actions still need a review', () => {
     exit() {},
   })
   const deck = (id: string) => [{ ...base, actions: [{ id, label: 'Open', confirm: [] }] }]
-  nav.setDeck(deck(SETUP_DEMO_ACTION))
-  assert.match(nav.view(ctx)!.hint, /read-only demo/i)
+  nav.setDeck(deck(SETUP_TRY_ACTION))
+  assert.match(nav.view(ctx)!.hint, /Tap: try/)
   nav.gesture('tap')
-  assert.deepEqual(sent, [SETUP_DEMO_ACTION])
+  assert.deepEqual(sent, [SETUP_TRY_ACTION])
   nav.setDeck(deck('some-other-action'))
   nav.gesture('tap')
   assert.match(nav.view(ctx)!.headerLeft, /Review/)
-  assert.deepEqual(sent, [SETUP_DEMO_ACTION])
+  assert.deepEqual(sent, [SETUP_TRY_ACTION])
   nav.forgetAccount()
   assert.equal(nav.view(ctx), null)
 })
 
-test('demo Home names the public read-only account, including an empty demo', () => {
+test('Try says so in the header; a member’s Practice says Practice', () => {
   const nav = new Navigator({ act: () => false, changed() {}, exit() {} })
-  nav.setDeck([{ ...base, kind: 'session', mode: 'live', readOnlyDemo: true }])
-  assert.match(nav.view(ctx)!.headerLeft, /Demo · read-only/)
+  nav.setDeck([{ ...base, kind: 'session', mode: 'test', trying: true }])
+  assert.match(nav.view(ctx)!.headerLeft, /Try · Practice/)
   nav.setDeck([{ ...base, kind: 'session', mode: 'test' }])
   assert.match(nav.view(ctx)!.headerLeft, /Practice/)
 })

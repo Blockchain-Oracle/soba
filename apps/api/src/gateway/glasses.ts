@@ -3,22 +3,22 @@ import {
   type Card,
   type ClientMessage,
   ClientMessageSchema,
-  DEMO_EXIT_ACTION,
   fitCard,
   type GlassView,
   MENU,
   networkOf,
   PAIRING,
-  SETUP_DEMO_ACTION,
+  SETUP_TRY_ACTION,
   type ServerMessage,
   type ShortcutSummary,
+  TRY_EXIT_ACTION,
+  VENUES,
 } from '@soba/core'
 import type { WSContext } from 'hono/ws'
 import { auth } from '../auth'
 import { clockTime } from '../cards/alerts'
 import { type DeckUser, receiptCard, resultCard, resultStatus } from '../cards/deck'
 import { setupCard } from '../cards/setup'
-import { DEMO_USER_ID } from '../demo/constants'
 import { env } from '../env'
 import { lensActivity } from '../glasses/activity'
 import { touchGlasses } from '../glasses/repo'
@@ -30,9 +30,11 @@ import {
   SHORTCUT_SKIP_PREFIX,
   type UserLive,
 } from '../live/user-live'
+import { guestsFull, isGuest } from '../sandbox/limits'
 import { getViewMode, setViewMode } from '../settings'
 import { shortcutEvents } from '../shortcuts/events'
 import { updateShortcut } from '../shortcuts/repo'
+import { createGuest, endTry, inTry, startTry, touchTry } from '../try/lease'
 import { displayName } from '../users'
 import { VoiceSession } from '../voice/session'
 import { hub } from './hub'
@@ -59,6 +61,8 @@ type Session = NonNullable<Awaited<ReturnType<typeof sessionFromToken>>>
 
 /** How long the "Unlinked" receipt stays before the fresh pairing code appears. */
 const UNLINK_RECEIPT_MS = 2_500
+/** A Try is kept (its seat stays the visitor's) at most this often while the glasses are used. */
+const TRY_TOUCH_MS = 5 * 60_000
 
 /** Open glasses by their session, so the website can see which pair is on and unlink one. */
 const openGlasses = new Map<string, GlassesConnection>()
@@ -90,8 +94,8 @@ export class GlassesConnection implements GlassesSink {
   private stopActivity: (() => void) | null = null
   private notifyTimer: ReturnType<typeof setTimeout> | null = null
   private deckVersion = 0
-  /** Watching the public demo (not linked): the demo engine's read-only deck. */
-  private demo: UserLive | null = null
+  /** When this Try was last kept (a seat stays a visitor's while they use it). */
+  private triedAt = 0
   /** The phone's time zone, from hello: clock times on the lens are the wearer's. */
   private timeZone: string | undefined
   /** Hold to talk: one spoken command at a time, on whichever account the lens shows. */
@@ -100,7 +104,6 @@ export class GlassesConnection implements GlassesSink {
     target: () => {
       if (this.session && this.live)
         return { engine: this.live, sink: this, demo: false, guest: this.web !== null }
-      if (this.demo) return { engine: this.demo, sink: this, demo: true }
       return null
     },
   })
@@ -144,21 +147,73 @@ export class GlassesConnection implements GlassesSink {
     if (this.notifyTimer) clearTimeout(this.notifyTimer)
     this.voice.close()
     this.stopPolling()
-    this.leaveDemo()
     void this.setSession(null, null)
   }
 
+  /** Glasses trying Sōba: a visitor (no token from a link) on its lent practice accounts. Not the sandbox tab. */
+  private trying(): boolean {
+    return Boolean(this.session && !this.web && isGuest(this.session.user))
+  }
+
   /**
-   * The public demo on the lens: the shared demo engine's read-only deck. The
-   * pairing code stops (the demo's last card leads back to it). The plugin
-   * remembers it, so the demo comes back after a restart.
+   * Try on the lens (`37-try-and-first-run.md`): a visitor made for these
+   * glasses, Sōba's practice accounts lent to it, and a session token the
+   * plugin keeps like a link's, so a restart comes back to the same Try.
    */
-  private async enterDemo(): Promise<void> {
+  private async enterTry(requestId: string): Promise<void> {
+    if (await guestsFull()) {
+      this.finish(requestId, false, 'Try', ['Try is busy right now', 'Link your own glasses instead'])
+      return
+    }
     this.stopPolling()
-    if (this.demo) return
-    this.send({ t: 'demo', on: true })
-    this.demo = liveFor(DEMO_USER_ID)
-    await this.demo.attach(this)
+    const guestId = await createGuest()
+    const lent = await startTry(guestId)
+    const ctx = await auth.$context
+    const created = await ctx.internalAdapter.createSession(guestId)
+    const session = await sessionFromToken(created.token)
+    if (!session) {
+      this.finish(requestId, false, 'Try', ['Couldn’t start Try', 'Try again in a moment'])
+      await this.beginPairing()
+      return
+    }
+    this.triedAt = Date.now()
+    this.send({ t: 'session', token: created.token, name: 'Sōba practice' })
+    await this.setSession(session, created.token)
+    this.send({ t: 'try', on: true })
+    const busy = lent.busy.map((v) => VENUES[v].name)
+    this.finish(requestId, true, 'Try', [
+      'Practice accounts lent to you',
+      busy.length ? `${busy.join(', ')} busy, back soon` : 'Every feature works',
+    ])
+  }
+
+  /** A Try session reconnected: its seat again (a new one if it was given back meanwhile). */
+  private async resumeTry(): Promise<void> {
+    if (!this.session) return
+    if (!(await inTry(this.session.user.id))) await startTry(this.session.user.id)
+    this.triedAt = Date.now()
+    this.send({ t: 'try', on: true })
+  }
+
+  /** Still trying: the seat stays theirs (kept at most every few minutes). */
+  private keepTry(): void {
+    if (!this.trying() || Date.now() - this.triedAt < TRY_TOUCH_MS) return
+    this.triedAt = Date.now()
+    void touchTry(this.session!.user.id).catch(() => false)
+  }
+
+  /** Menu → Link my glasses: the seat goes back, the session ends, and a code to link your own. */
+  private async leaveTry(requestId: string): Promise<void> {
+    const session = this.session
+    if (!session || !this.trying()) return
+    await endTry(session.user.id)
+    const token = this.token
+    await this.setSession(null, null)
+    if (token) await (await auth.$context).internalAdapter.deleteSession(token).catch(() => {})
+    this.send({ t: 'try', on: false })
+    this.send({ t: 'unlinked' })
+    this.finish(requestId, true, 'Try', ['Practice accounts given back', 'Getting your code...'])
+    await this.beginPairing()
   }
 
   /** Menu → Switch Live / Practice: the glasses and the website follow together. */
@@ -166,6 +221,24 @@ export class GlassesConnection implements GlassesSink {
     if (!this.session || !this.live) return
     const userId = this.session.user.id
     const next = (await getViewMode(userId)) === 'live' ? 'test' : 'live'
+    // A visitor trying Sōba has practice money only (bug 45): Real needs their own account.
+    if (next === 'live' && isGuest(this.session.user)) {
+      this.send({
+        t: 'interrupt',
+        card: {
+          id: `try-real:${Date.now()}`,
+          kind: 'notice',
+          title: 'Try · Practice',
+          mode: 'test',
+          body: [
+            { text: 'Real money needs your own account', tone: 'bright' },
+            { text: 'Link my glasses, from the menu', tone: 'normal' },
+          ],
+          actions: [],
+        },
+      })
+      return
+    }
     await setViewMode(userId, next)
     await this.live.modeChanged()
     this.scheduleActivity(0)
@@ -217,29 +290,25 @@ export class GlassesConnection implements GlassesSink {
     )
   }
 
-  private leaveDemo(): void {
-    if (this.demo) this.voice.close()
-    this.demo?.detach(this)
-    this.demo = null
-  }
-
   private async handle(message: ClientMessage): Promise<void> {
     switch (message.t) {
       case 'hello':
         this.timeZone = message.timeZone
         this.worn = message.worn !== false
         if (message.web) await this.onWebHello()
-        else await this.onHello(message.token, message.demo === true)
+        else await this.onHello(message.token)
         return
       case 'ping':
         this.send({ t: 'pong', at: message.at })
         return
       case 'view':
+        this.keepTry()
         this.onView(message.view)
         return
       case 'act': {
         // A repeated tap message (a resend after a reconnect) never runs twice: its first answer is sent again.
-        const key = `${this.session?.user.id ?? (this.demo ? 'demo' : 'anon')}:${message.requestId}`
+        this.keepTry()
+        const key = `${this.session?.user.id ?? 'anon'}:${message.requestId}`
         const seen = taps.get(key)
         if (seen) {
           if (seen.reply) this.send(seen.reply)
@@ -300,20 +369,20 @@ export class GlassesConnection implements GlassesSink {
     }
   }
 
-  private async onHello(token: string | undefined, demo: boolean): Promise<void> {
+  private async onHello(token: string | undefined): Promise<void> {
     if (token) {
       const session = await sessionFromToken(token)
       if (session) {
+        const visitor = isGuest(session.user)
         // Every reconnect says who these glasses belong to (the phone page shows it), not only a fresh link.
-        this.send({ t: 'session', token, name: displayName(session.user) })
+        this.send({ t: 'session', token, name: visitor ? 'Sōba practice' : displayName(session.user) })
         await this.setSession(session, token)
+        if (visitor) await this.resumeTry()
         return
       }
     }
-    if (demo) {
-      await this.enterDemo()
-      return
-    }
+    // A Try that ended (the visitor's hour is up) or a link that's gone: Link or Try again.
+    this.send({ t: 'try', on: false })
     await this.beginPairing()
   }
 
@@ -336,20 +405,12 @@ export class GlassesConnection implements GlassesSink {
   }
 
   private async onAct(cardId: string, actionId: string, requestId: string, terms?: string): Promise<void> {
-    if (actionId === SETUP_DEMO_ACTION && !this.session) {
-      this.finish(requestId, true, 'demo', ['Live demo opened', 'Real public accounts, read-only'])
-      await this.enterDemo()
+    if (actionId === SETUP_TRY_ACTION && !this.session) {
+      await this.enterTry(requestId)
       return
     }
-    if (actionId === DEMO_EXIT_ACTION && this.demo) {
-      this.leaveDemo()
-      this.send({ t: 'demo', on: false })
-      this.finish(requestId, true, 'demo', ['Left the demo', 'Getting your code...'])
-      await this.beginPairing()
-      return
-    }
-    if (this.demo) {
-      this.finishResult(requestId, await this.demo.execute(actionId))
+    if (actionId === TRY_EXIT_ACTION) {
+      await this.leaveTry(requestId)
       return
     }
     if (!this.session) {
@@ -444,7 +505,6 @@ export class GlassesConnection implements GlassesSink {
   }
 
   deckUser(): DeckUser | null {
-    if (this.demo && !this.session) return { firstName: 'there', email: '', linkedSince: new Date() }
     if (!this.session) return null
     return {
       firstName: displayName(this.session.user),
@@ -480,7 +540,8 @@ export class GlassesConnection implements GlassesSink {
 
   pushDeck(cards: Card[]): void {
     if (cards.length)
-      this.sendDeck(this.demo ? cards.map((card) => ({ ...card, readOnlyDemo: true })) : cards)
+      // Trying Sōba: every frame says Try (the header), never the visitor's own.
+      this.sendDeck(this.trying() ? cards.map((card) => ({ ...card, trying: true as const })) : cards)
     this.sendApps()
   }
 
@@ -488,7 +549,7 @@ export class GlassesConnection implements GlassesSink {
 
   /** The phone page lists the connected apps and their health; sent only when it changes. */
   private sendApps(): void {
-    const live = this.live ?? this.demo
+    const live = this.live
     if (!live) return
     const portfolio = live.portfolio()
     const message = {
@@ -556,10 +617,6 @@ export class GlassesConnection implements GlassesSink {
     }
     this.session = session
     this.token = token
-    if (session && this.demo) {
-      this.leaveDemo()
-      this.send({ t: 'demo', on: false })
-    }
     if (session && before !== session.user.id) {
       hub.glassesOnline(session.user.id)
       const live = liveFor(session.user.id)
@@ -583,7 +640,7 @@ export class GlassesConnection implements GlassesSink {
     try {
       code = await startPairing()
     } catch {
-      if (generation !== this.pairingGeneration || this.closed || this.session || this.demo) return
+      if (generation !== this.pairingGeneration || this.closed || this.session) return
       this.send({
         t: 'error',
         code: 'pairing_unavailable',
@@ -592,7 +649,7 @@ export class GlassesConnection implements GlassesSink {
       this.pollTimer = setTimeout(() => void this.beginPairing(), PAIRING.pollIntervalMs)
       return
     }
-    if (generation !== this.pairingGeneration || this.closed || this.session || this.demo) return
+    if (generation !== this.pairingGeneration || this.closed || this.session) return
     this.pairing = code
     this.send({ t: 'pair', userCode: code.userCode, verifyUrl: code.verifyUrl, expiresAt: code.expiresAt })
     this.sendDeck([setupCard({ displayHost: env.WEB_DISPLAY_HOST, userCode: code.userCode })])

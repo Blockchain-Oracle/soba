@@ -1,5 +1,6 @@
 import { setDefaultResultOrder } from 'node:dns'
 import { serve } from '@hono/node-server'
+import { ExchangeClosedByUser } from 'ccxt'
 import { WebSocketServer } from 'ws'
 import { app } from './app'
 import { startCallTracker } from './calls/tracker'
@@ -14,6 +15,8 @@ import { startGuestSweeper } from './sandbox/guests'
 import { startShortcutWatcher } from './shortcuts/watcher'
 import { startTelegramBot, stopTelegramBot } from './telegram/bot'
 import { startTelegramSummaries } from './telegram/summary'
+import { seedHouse } from './try/house'
+import { startTrySweeper } from './try/lease'
 import { warmMarkets } from './venues/cex/exchange'
 import { startWalletJobs } from './wallets/jobs'
 import { isTonManifestError } from './wallets/ton/connect'
@@ -28,11 +31,19 @@ process.on('unhandledRejection', (reason) => {
     console.warn('[gram] a wallet couldn’t read the TON Connect manifest')
     return
   }
+  // An exchange stream Sōba closed on purpose (an engine stopping, a login removed): ccxt rejects
+  // the waits it still held, which nothing needs any more. Not a reason to stop.
+  if (reason instanceof ExchangeClosedByUser) return
   throw reason
 })
 
 await runMigrations()
 await seedDemo().catch((error) => console.warn(`[demo] seed failed: ${String(error).slice(0, 120)}`))
+// Try: Sōba's practice logins lent to visitors (from Coolify secrets), and the seats coming back.
+await seedHouse()
+  .then(({ seats, shared }) => console.log(`[try] ${seats} seat(s), ${shared} shared login(s)`))
+  .catch((error) => console.warn(`[try] seed failed: ${String(error).slice(0, 120)}`))
+startTrySweeper()
 warmMarkets()
 startHistorySampler()
 startAgentChecks()

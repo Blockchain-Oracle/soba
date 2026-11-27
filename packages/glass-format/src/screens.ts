@@ -165,7 +165,7 @@ export function homeView(deck: Card[], selected: number, ctx: ViewContext): Glas
   const entries = homeEntries(deck)
   const apps = appsOf(deck)
   const only = apps.length === 1 ? apps[0] : undefined
-  const mode = modeLabel(session?.mode, session?.readOnlyDemo)
+  const mode = modeLabel(session?.mode, session?.trying)
   const freshness = ctx.connected ? (session ? cardView(session, ctx).freshness : 'live') : 'offline'
   const today =
     typeof session?.todayUsd === 'number' ? `today ${signedCompactUsd(session.todayUsd)}` : undefined
@@ -268,7 +268,7 @@ export function listView(
 
 /** An app's home: "Hyperliquid · Real · $9,963", then its rows. */
 export function appView(card: Card, selected: number, ctx: ViewContext): GlassView {
-  const mode = modeLabel(card.mode, card.readOnlyDemo)
+  const mode = modeLabel(card.mode, card.trying)
   return listView(
     {
       header: [join(card.title, mode, card.stat), join(card.title, mode), card.title],
@@ -285,7 +285,6 @@ export function appView(card: Card, selected: number, ctx: ViewContext): GlassVi
 
 /** What Tap does on a card, and the way back: "Tap: actions · Double-tap: home". */
 export function cardHint(card: Card, siblings: number, back: 'home' | 'back'): string {
-  if (card.id === 'demo' && card.hint) return card.hint
   const out = back === 'home' ? 'Double-tap: home' : 'Double-tap: back'
   if (card.actions.length > 1) return `Tap: actions${DOT}${out}`
   if (card.actions.length === 1) return `Tap: review${DOT}${out}`
@@ -393,12 +392,9 @@ export function alertView(card: Card, selected: number, ctx: ViewContext): Glass
   return {
     // A long shortcut name gives way before the network does: "Shortcut · TEST".
     headerLeft: fit(
-      fits(ctx, join(card.title, modeLabel(card.mode, card.readOnlyDemo)), 'header')
-        ? join(card.title, modeLabel(card.mode, card.readOnlyDemo))
-        : join(
-            isProposal(card) ? 'Shortcut' : card.title.slice(0, 20),
-            modeLabel(card.mode, card.readOnlyDemo),
-          ),
+      fits(ctx, join(card.title, modeLabel(card.mode, card.trying)), 'header')
+        ? join(card.title, modeLabel(card.mode, card.trying))
+        : join(isProposal(card) ? 'Shortcut' : card.title.slice(0, 20), modeLabel(card.mode, card.trying)),
       'header',
     ),
     headerRight: right,

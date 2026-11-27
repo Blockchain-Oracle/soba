@@ -20,7 +20,7 @@ import {
   StepperTitle,
 } from '@/components/ui/stepper'
 import { accountLabel } from '@/lib/account'
-import { authClient } from '@/lib/auth-client'
+import { authClient, isGuest } from '@/lib/auth-client'
 import { KNOWN_DEVICE_CLIENTS } from '@/lib/config'
 import { ROUTES } from '@/lib/routes'
 import { useFocusOnMount } from '@/lib/use-focus-on-mount'
@@ -61,6 +61,9 @@ const approvedView: GlassView = {
 export function LinkFlow() {
   const params = useSearchParams()
   const { data: session, isPending } = authClient.useSession()
+  // Real glasses link to a real account: someone trying Sōba signs up first (bug 44).
+  const trying = isGuest(session?.user)
+  const member = session && !trying ? session : null
   const [code, setCode] = useState((params.get('user_code') ?? '').toUpperCase())
   const [stage, setStage] = useState<Stage>('code')
   const [clientName, setClientName] = useState<string | null>(null)
@@ -139,7 +142,7 @@ export function LinkFlow() {
     }
   }
 
-  const step = !session ? 1 : stage === 'code' ? 2 : 3
+  const step = !member ? 1 : stage === 'code' ? 2 : 3
   // A new view only when the text changes, so the lens flashes per keystroke, not per render.
   const lens = useMemo(
     () => (stage === 'done' ? approvedView : setupView(code, host, stage === 'confirm')),
@@ -177,8 +180,15 @@ export function LinkFlow() {
           <Loading label="Loading">
             <Skeleton className="h-48 rounded-xl" />
           </Loading>
-        ) : !session ? (
-          <Section title="Sign in" note="So your glasses know whose accounts to show.">
+        ) : !member ? (
+          <Section
+            title={trying ? 'Sign up' : 'Sign in'}
+            note={
+              trying
+                ? 'You’re trying Sōba. Real glasses link to your own account: what you made while trying comes with you.'
+                : 'So your glasses know whose accounts to show.'
+            }
+          >
             <WalletProvider>
               <SignInCard returnTo={callbackPath} onSignedIn={() => {}} />
             </WalletProvider>
@@ -193,7 +203,7 @@ export function LinkFlow() {
               <span className="flex size-8 items-center justify-center rounded-full bg-accent text-on-accent">
                 <Check aria-hidden className="size-4" />
               </span>
-              <p className="text-base text-body">You approved this pair for {accountLabel(session.user)}.</p>
+              <p className="text-base text-body">You approved this pair for {accountLabel(member.user)}.</p>
             </div>
             <div className="flex flex-wrap gap-3">
               <Link href={ROUTES.connect} className={buttonClasses('primary')}>
@@ -210,7 +220,7 @@ export function LinkFlow() {
               {[
                 ['Glasses', clientName],
                 ['Code', `${code.slice(0, 4)} ${code.slice(4)}`],
-                ['Account', accountLabel(session.user)],
+                ['Account', accountLabel(member.user)],
               ].map(([label, value]) => (
                 <div
                   key={label}

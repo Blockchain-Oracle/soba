@@ -31,13 +31,8 @@ import { loginStatus } from '@/lib/graph'
 import { usePortfolio } from '@/lib/queries'
 import { appRoute, ROUTES } from '@/lib/routes'
 import { cn } from '@/lib/utils'
-import { isActive, NAV_GROUPS, type NavGroup, type NavItem, SETTINGS_ITEM } from './nav'
+import { isActive, NAV_GROUPS, type NavItem, SETTINGS_ITEM } from './nav'
 import { useShell } from './shell-state'
-
-/** The public demo has one page: the dashboard of real public accounts. */
-const DEMO_GROUPS: NavGroup[] = [
-  { label: 'Live demo', items: [{ ...NAV_GROUPS[0]!.items[0]!, href: ROUTES.demo }] },
-]
 
 /** Closes the phone's sheet after a tap; does nothing on desktop. */
 function useCloseOnPhone() {
@@ -204,15 +199,13 @@ function YourApps() {
  * tab bar's More.
  */
 export function AppSidebar() {
-  const { source } = useShell()
   const { isMobile } = useSidebar()
-  const demo = source === 'demo'
   return (
     <Sidebar collapsible="icon" className="border-hairline">
       <SidebarHeader className="gap-4 px-3.5 pt-4 pb-3 group-data-[collapsible=icon]:px-3">
         <div className="flex h-8 items-center gap-2.5 group-data-[collapsible=icon]:justify-center">
           <Link
-            href={demo ? ROUTES.demo : ROUTES.app}
+            href={ROUTES.app}
             className="flex items-center gap-2.5 text-lg font-semibold tracking-[-0.03em] text-ink"
             aria-label="Sōba home"
           >
@@ -232,7 +225,7 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent className="no-scrollbar gap-1 px-1.5 group-data-[collapsible=icon]:px-1">
-        {(demo ? DEMO_GROUPS : NAV_GROUPS.slice(0, 1)).map((group) => (
+        {NAV_GROUPS.slice(0, 1).map((group) => (
           <SidebarGroup key={group.label} className="py-1.5 group-data-[collapsible=icon]:items-center">
             <SidebarGroupLabel className="h-7 px-2.5 text-2xs font-medium tracking-[0.08em] text-faint uppercase">
               {group.label}
@@ -246,27 +239,26 @@ export function AppSidebar() {
             </SidebarGroupContent>
           </SidebarGroup>
         ))}
-        {!demo && <YourApps />}
-        {!demo &&
-          NAV_GROUPS.slice(1).map((group) => (
-            <SidebarGroup key={group.label} className="py-1.5 group-data-[collapsible=icon]:items-center">
-              <SidebarGroupLabel className="h-7 px-2.5 text-2xs font-medium tracking-[0.08em] text-faint uppercase">
-                {group.label}
-              </SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:items-center">
-                  {group.items.map((item) => (
-                    <NavLink key={item.href} item={item} />
-                  ))}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          ))}
+        <YourApps />
+        {NAV_GROUPS.slice(1).map((group) => (
+          <SidebarGroup key={group.label} className="py-1.5 group-data-[collapsible=icon]:items-center">
+            <SidebarGroupLabel className="h-7 px-2.5 text-2xs font-medium tracking-[0.08em] text-faint uppercase">
+              {group.label}
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:items-center">
+                {group.items.map((item) => (
+                  <NavLink key={item.href} item={item} />
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
       </SidebarContent>
 
       <SidebarFooter className="gap-1 px-3 pt-2 pb-4">
         <SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:items-center">
-          {!demo && <NavLink item={SETTINGS_ITEM} />}
+          <NavLink item={SETTINGS_ITEM} />
           {!isMobile && (
             <SidebarMenuItem className="hidden group-data-[collapsible=icon]:flex">
               <Tip label="Expand · ⌘B" side="right">

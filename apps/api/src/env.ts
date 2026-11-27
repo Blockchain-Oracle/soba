@@ -99,6 +99,17 @@ const EnvSchema = z.object({
     .regex(/^(0x[a-fA-F0-9]{40})?$/)
     .default('0x3a8aa345d5db7ec5138298c8c4f4540259be7699')
     .transform((v) => v.toLowerCase()),
+  /**
+   * Try (`37-try-and-first-run.md`): the practice logins Sōba lends visitors,
+   * as JSON, Coolify secrets only, never logged or returned by any route.
+   * TRY_BINANCE_DEMO is one shared login ({apiKey, secret}); TRY_BYBIT_DEMO and
+   * TRY_OKX_DEMO are one login per seat ([{apiKey, secret, passphrase?}]);
+   * TRY_HL_WALLETS is one Hyperliquid Testnet wallet key per seat (["0x…"]).
+   */
+  TRY_BINANCE_DEMO: optional,
+  TRY_BYBIT_DEMO: optional,
+  TRY_OKX_DEMO: optional,
+  TRY_HL_WALLETS: optional,
   /** 32 random bytes, base64. Wraps every user secret. Production: Coolify secret, never in the repo. */
   VAULT_MASTER_KEY: z.string().default('ZGV2LW9ubHktdmF1bHQta2V5LWRvLW5vdC11c2UtISE='),
 })

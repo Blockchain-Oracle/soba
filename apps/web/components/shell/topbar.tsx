@@ -243,11 +243,7 @@ export function Topbar() {
   const signedIn = source === 'me'
   return (
     <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center gap-3 border-b border-hairline bg-canvas/85 px-4 backdrop-blur-xl supports-[backdrop-filter]:bg-canvas/70 sm:px-6">
-      <Link
-        href={signedIn ? ROUTES.app : ROUTES.demo}
-        className="flex items-center md:hidden"
-        aria-label="Sōba home"
-      >
+      <Link href={ROUTES.app} className="flex items-center md:hidden" aria-label="Sōba home">
         <LogoMark />
       </Link>
       <div className="flex min-w-0 flex-1 items-center">

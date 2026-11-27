@@ -6,7 +6,6 @@ import { usePathname } from 'next/navigation'
 import { ShinyButton } from '@/components/ui/shiny-button'
 import { useSidebar } from '@/components/ui/sidebar'
 import { SiriOrb } from '@/components/ui/siri-orb'
-import { ROUTES } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import { isActive, type NavItem, TAB_BAR } from './nav'
 import { useShell } from './shell-state'
@@ -35,9 +34,9 @@ function Tab({ item }: { item: NavItem }) {
  * Practice, Finish setup and the theme.
  */
 export function MobileNav() {
-  const { openAsk, source } = useShell()
+  const { openAsk } = useShell()
   const { setOpenMobile } = useSidebar()
-  const tabs = source === 'demo' ? [{ ...TAB_BAR[0]!, href: ROUTES.demo }] : TAB_BAR
+  const tabs = TAB_BAR
   return (
     <nav
       aria-label="Main"

@@ -28,20 +28,21 @@ test('an unfamiliar card is readable but cannot run any of its controls', () => 
   assert.equal(CardSchema.safeParse({ ...future, kind: 'position', actions: [null] }).success, false)
 })
 
-test('pairing and public demo menus offer their return path and only available controls', () => {
+test('pairing and Try menus offer their way on and only available controls', () => {
   assert.deepEqual(
     lensMenu('offline').map((item) => item.id),
     [MENU.help],
   )
   assert.deepEqual(
     lensMenu('pairing').map((item) => item.id),
-    [MENU.openDemo, MENU.help],
+    [MENU.openTry, MENU.help],
   )
+  // Trying: everything a member has, with Link my glasses in place of Switch to Real.
   assert.deepEqual(
-    lensMenu('demo').map((item) => item.id),
-    [MENU.home, MENU.linkGlasses, MENU.voice, MENU.help],
+    lensMenu('try').map((item) => item.id),
+    [MENU.home, MENU.newTrade, MENU.activity, MENU.voice, MENU.pause, MENU.linkGlasses, MENU.help],
   )
-  for (const scope of ['offline', 'pairing', 'demo', 'member'] as const) {
+  for (const scope of ['offline', 'pairing', 'try', 'member'] as const) {
     const items = lensMenu(scope)
     assert.equal(new Set(items.map((item) => item.id)).size, items.length)
     assert.ok(items.every((item) => new TextEncoder().encode(item.label).length <= 32))

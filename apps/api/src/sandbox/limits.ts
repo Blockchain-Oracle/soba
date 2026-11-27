@@ -38,6 +38,16 @@ export async function guestRefused(ip: string): Promise<string | null> {
   return null
 }
 
+/** Whether the guests alive now reach the overall cap (Try from glasses: no visitor address to count). */
+export async function guestsFull(): Promise<boolean> {
+  const since = new Date(Date.now() - SANDBOX.guestTtlMs)
+  const [alive] = await db
+    .select({ n: count() })
+    .from(user)
+    .where(and(eq(user.isAnonymous, true), gt(user.createdAt, since)))
+  return Number(alive?.n ?? 0) >= SANDBOX.maxActiveGuests
+}
+
 /** A sandbox guest's session (the plugin adds `isAnonymous`; the conditional plugin list hides it from the type). */
 export function isGuest(user: object): boolean {
   return (user as { isAnonymous?: boolean | null }).isAnonymous === true

@@ -94,7 +94,7 @@ export function usePortfolio(source: Source) {
   const me = useMe(source === 'me')
   const query = useQuery({
     queryKey: keys.portfolio(source),
-    queryFn: () => api<Portfolio>(source === 'demo' ? '/api/demo/portfolio' : '/api/portfolio'),
+    queryFn: () => api<Portfolio>('/api/portfolio'),
     staleTime: Infinity,
   })
   const wrongWorld = source === 'me' && me.data && query.data?.mode !== me.data.viewMode
@@ -104,14 +104,11 @@ export function usePortfolio(source: Source) {
 export function useHistory(source: Source, range: HistoryRange) {
   const me = useMe(source === 'me')
   // History belongs to a mode: switching Live / Practice must never show the other mode's line.
-  const mode: Mode = source === 'demo' ? 'live' : (me.data?.viewMode ?? 'live')
+  const mode: Mode = me.data?.viewMode ?? 'live'
   return useQuery({
     queryKey: keys.history(source, range, mode),
-    queryFn: () =>
-      api<PortfolioHistory>(
-        `${source === 'demo' ? '/api/demo/history' : '/api/portfolio/history'}?range=${range}&mode=${mode}`,
-      ),
-    enabled: source === 'demo' || me.isSuccess,
+    queryFn: () => api<PortfolioHistory>(`/api/portfolio/history?range=${range}&mode=${mode}`),
+    enabled: me.isSuccess,
     staleTime: 60_000,
     // While another range loads, keep the line in place, but only within the same mode.
     placeholderData: (previous, query) => (query?.queryKey[3] === mode ? previous : undefined),
@@ -437,11 +434,11 @@ export type AskReply =
   | { kind: 'refuse'; lines: string[] }
   | { kind: 'ticket'; ticket: TicketView }
 
-/** Ask in words: the same reader as the glasses' voice. The demo answers questions only. */
-export function useAsk(source: Source) {
+/** Ask in words: the same reader as the glasses' voice. */
+export function useAsk() {
   return useMutation({
     mutationFn: (text: string) =>
-      api<{ reply: AskReply }>(source === 'demo' ? '/api/demo/ask' : '/api/ask', {
+      api<{ reply: AskReply }>('/api/ask', {
         method: 'POST',
         json: { text },
       }).then((r) => r.reply),

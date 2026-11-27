@@ -1,4 +1,4 @@
-import { type Card, DEMO_EXIT_ACTION, GLYPH, type Mode } from '@soba/core'
+import { type Card, GLYPH, type Mode } from '@soba/core'
 import { charWrap, lensSafe } from '@soba/glass-format'
 import { env } from '../env'
 import type { ActionResult } from '../venues/types'
@@ -26,8 +26,9 @@ function sessionCard(_user: DeckUser, connectedApps: number): Card {
     body:
       connectedApps === 0
         ? [
-            { text: 'No open positions', tone: 'bright' },
-            { text: 'Connect accounts on your phone', tone: 'normal' },
+            { text: 'No apps connected', tone: 'bright' },
+            // The phone page can't connect apps: the website does (bug 53).
+            { text: `Connect one at ${env.WEB_DISPLAY_HOST}/app`, tone: 'normal' },
           ]
         : [{ text: `${connectedApps} apps connected`, tone: 'normal' }],
     actions: [],
@@ -36,8 +37,9 @@ function sessionCard(_user: DeckUser, connectedApps: number): Card {
 
 /** Every app the user connected is in the other mode: say so instead of "no apps". */
 export function otherModeCard(_user: DeckUser, mode: Mode, otherApps: number): Card {
-  const here = mode === 'live' ? 'Mainnet' : 'Testnet'
-  const there = mode === 'live' ? 'Testnet' : 'Mainnet'
+  // Real and Practice, the one pair of words everywhere (bug 52).
+  const here = mode === 'live' ? 'Real' : 'Practice'
+  const there = mode === 'live' ? 'Practice' : 'Real'
   return {
     id: 'session',
     kind: 'session',
@@ -45,34 +47,9 @@ export function otherModeCard(_user: DeckUser, mode: Mode, otherApps: number): C
     mode,
     body: [
       { text: `No ${here} accounts connected`, tone: 'bright' },
-      { text: `${otherApps} on ${there}: switch on your phone`, tone: 'normal' },
+      { text: `${otherApps} in ${there}: Menu → Switch to ${there}`, tone: 'normal' },
     ],
     actions: [],
-  }
-}
-
-/** The last card of the public demo: what this is, and the way out to linking your own. */
-export function demoCard(): Card {
-  return {
-    id: 'demo',
-    kind: 'notice',
-    title: 'Public accounts',
-    hint: 'Tap: link my glasses · Double-tap: back',
-    body: [
-      { text: 'Real public accounts, read-only', tone: 'normal' },
-      { text: `Yours: link at ${env.WEB_DISPLAY_HOST}/link`, tone: 'dim' },
-    ],
-    actions: [
-      {
-        id: DEMO_EXIT_ACTION,
-        label: 'Link your own glasses',
-        verb: 'leave demo',
-        confirm: [
-          { text: 'Leave the demo?', tone: 'bright' },
-          { text: 'You get a code to link your own', tone: 'normal' },
-        ],
-      },
-    ],
   }
 }
 

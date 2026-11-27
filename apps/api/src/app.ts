@@ -26,6 +26,7 @@ import { sandbox } from './routes/sandbox'
 import { shortcutRoutes } from './routes/shortcuts'
 import { callRoutes, telegramRoutes } from './routes/telegram'
 import { ask, trade } from './routes/trade'
+import { tryRoutes } from './routes/try'
 import { contactRoutes, walletConnections } from './routes/wallets'
 import { alertSettingsRoutes, watchlistRoutes } from './routes/watchlist'
 import { isGuest } from './sandbox/limits'
@@ -130,6 +131,7 @@ app.route('/api/calls', callRoutes)
 app.route('/api/portfolio', portfolio)
 app.route('/api/demo', demo)
 app.route('/api/sandbox', sandbox)
+app.route('/api/try', tryRoutes)
 app.route('/api/market', market)
 app.route('/api/glasses', glasses)
 app.route('/api/trade', trade)

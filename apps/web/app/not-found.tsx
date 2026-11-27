@@ -15,8 +15,8 @@ export default function NotFound() {
       <Link href={ROUTES.home} className={buttonClasses('primary')}>
         Go to the home page
       </Link>
-      <Link href={ROUTES.demo} className={buttonClasses('secondary')}>
-        Try the live demo
+      <Link href={ROUTES.try} className={buttonClasses('secondary')}>
+        Try Sōba
       </Link>
     </StatusPage>
   )

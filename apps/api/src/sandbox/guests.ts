@@ -1,11 +1,12 @@
 import { DEFAULT_GLASSES_SETTINGS } from '@soba/core'
-import { and, eq, lt } from 'drizzle-orm'
+import { and, eq, lt, notInArray } from 'drizzle-orm'
 import { createConnection } from '../connections/repo'
 import { db } from '../db/client'
 import { connection, user } from '../db/schema'
 import { dropLive, liveFor } from '../live/user-live'
 import { setGlassesSettings, setViewMode } from '../settings'
 import { listShortcuts, updateShortcut } from '../shortcuts/repo'
+import { guestsInTry } from '../try/lease'
 import { readPaper } from '../venues/paper/state'
 import { SANDBOX } from './limits'
 
@@ -58,12 +59,19 @@ export async function startSandbox(
   return { connectionId: row.id, created: true, offsets: {} }
 }
 
-/** Delete guests older than their hour: their rows cascade, their engines stop. */
+/** Delete guests older than their hour: their rows cascade, their engines stop. Still trying: kept. */
 async function sweepGuests(): Promise<number> {
   const before = new Date(Date.now() - SANDBOX.guestTtlMs)
+  const trying = await guestsInTry()
   const gone = await db
     .delete(user)
-    .where(and(eq(user.isAnonymous, true), lt(user.createdAt, before)))
+    .where(
+      and(
+        eq(user.isAnonymous, true),
+        lt(user.createdAt, before),
+        trying.length ? notInArray(user.id, trying) : undefined,
+      ),
+    )
     .returning({ id: user.id })
   for (const { id } of gone) dropLive(id)
   return gone.length

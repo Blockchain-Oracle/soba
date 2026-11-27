@@ -44,7 +44,15 @@ const ALLOWED_UPDATES = [
 ] as const
 
 const WEBSITE = () => env.WEB_ORIGIN.replace(/\/$/, '')
-const connectKeyboard = () => new InlineKeyboard().url('Connect Telegram', `${WEBSITE()}/app/telegram`)
+/**
+ * Someone new (`37-try-and-first-run.md`): the same two choices as every
+ * surface. Sign in (then this chat links from the website's Telegram page),
+ * or Try: Sōba's practice accounts lent to you on the website, no sign-up.
+ */
+const connectKeyboard = () =>
+  new InlineKeyboard()
+    .url('Sign in', `${WEBSITE()}/signin?next=${encodeURIComponent('/app/telegram')}`)
+    .url('Try Sōba', `${WEBSITE()}/try`)
 
 const CONSENT_TEXT = [
   '<b>Before I read your calls</b>',
@@ -200,10 +208,15 @@ function build(b: Bot): Bot {
       return
     }
     const link = await linkForTelegramUser(String(ctx.from.id))
-    await ctx.reply(link ? howTo() : 'Hi, I’m Sōba’s bot. Connect Telegram to your Sōba account first.', {
-      parse_mode: 'HTML',
-      ...(!link ? { reply_markup: connectKeyboard() } : {}),
-    })
+    await ctx.reply(
+      link
+        ? howTo()
+        : 'Hi, I’m Sōba’s bot. I bring trading calls to your glasses and tell you how your trades end.\n\nSign in to link this chat, or try Sōba first: practice accounts, nothing to set up.',
+      {
+        parse_mode: 'HTML',
+        ...(!link ? { reply_markup: connectKeyboard() } : {}),
+      },
+    )
   })
 
   b.command('help', (ctx) => ctx.reply(howTo(), { parse_mode: 'HTML' }))
@@ -292,7 +305,7 @@ function build(b: Bot): Bot {
     }
     const link = await linkForTelegramUser(String(ctx.from.id))
     if (!link) {
-      await ctx.reply('Connect Telegram to your Sōba account first.', {
+      await ctx.reply('Sign in to link this chat to Sōba, or try Sōba first.', {
         parse_mode: 'HTML',
         reply_markup: connectKeyboard(),
       })

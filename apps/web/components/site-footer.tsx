@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
 const COLUMNS = [
   {
     title: 'Sōba',
-    links: [{ label: 'Live demo', href: ROUTES.demo }, ...LANDING_SECTIONS],
+    links: [{ label: 'Try free', href: ROUTES.try }, ...LANDING_SECTIONS],
   },
   {
     title: 'Your account',

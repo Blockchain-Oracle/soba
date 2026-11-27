@@ -59,7 +59,7 @@ export function LiveProvider({ source, children }: { source: Source; children: R
     let retry: ReturnType<typeof setTimeout> | null = null
     let attempt = 0
     let stopped = false
-    const path = source === 'demo' ? '/ws/demo' : '/ws/mirror'
+    const path = '/ws/mirror'
 
     const open = () => {
       if (stopped || document.hidden) return

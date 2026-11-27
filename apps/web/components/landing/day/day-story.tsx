@@ -63,8 +63,8 @@ function Opening() {
         read-back first.
       </p>
       <div className="mt-7 flex flex-wrap items-center gap-2.5">
-        <Link href={ROUTES.sandbox} className={buttonClasses('primary')}>
-          Try it free
+        <Link href={ROUTES.try} className={buttonClasses('primary')}>
+          Try free
         </Link>
         <Link href={ROUTES.signIn} className={buttonClasses('on-stage')}>
           Get started
@@ -161,7 +161,7 @@ function StillDay({ views }: { views: (GlassView | null)[] }) {
                 </p>
                 <p className="text-heading mt-2 text-on-stage">{s.line}</p>
               </div>
-              <Lens view={views[i] ?? null} empty={['Loading the live demo…']} />
+              <Lens view={views[i] ?? null} empty={['Loading…']} />
             </div>
           </li>
         ))}

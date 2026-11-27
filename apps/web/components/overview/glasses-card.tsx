@@ -1,22 +1,19 @@
 'use client'
 
 import type { GlassView } from '@soba/core'
-import { cardView } from '@soba/glass-format'
 import { ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 import { useLive } from '@/components/app/live'
 import { BrandQR } from '@/components/kit/qr'
-import { STORY_LABEL } from '@/components/landing/demo-feed'
 import { Lens } from '@/components/lens/lens'
-import { LensControls } from '@/components/lens/lens-controls'
 import { buttonClasses } from '@/components/ui/button'
 import { Card, CardHeader } from '@/components/ui/card'
 import { Loading, Skeleton } from '@/components/ui/skeleton'
 import { StatusDot } from '@/components/ui/status-dot'
+import { authClient, isGuest } from '@/lib/auth-client'
 import { SITE_ORIGIN } from '@/lib/config'
 import { useGlassesList } from '@/lib/queries'
 import { ROUTES } from '@/lib/routes'
-import { useLensRotation } from '@/lib/use-lens-rotation'
 
 const OFF_VIEW: GlassView = {
   headerLeft: 'Soba',
@@ -37,7 +34,20 @@ const OFF_VIEW: GlassView = {
 export function GlassesCard() {
   const live = useLive()
   const glasses = useGlassesList()
-  if (live.source === 'demo') return <DemoGlassesCard />
+  // Trying Sōba: Try works on the glasses too; linking real ones comes with signing up (bug 44).
+  if (isGuest(authClient.useSession().data?.user))
+    return (
+      <Card>
+        <CardHeader title="Your glasses" />
+        <p className="text-sm text-muted-ink">
+          Try works on the G2 too: open Sōba on the glasses and tap Try. To link a pair of your own, sign up
+          free.
+        </p>
+        <Link href={ROUTES.signIn} className={buttonClasses('secondary', 'sm', 'mt-3 self-start')}>
+          Sign up free
+        </Link>
+      </Card>
+    )
   if (glasses.isPending) {
     return (
       <Card>
@@ -98,35 +108,6 @@ function LinkGlassesCard() {
       <Link href={ROUTES.link} className={buttonClasses('primary', 'md', 'mt-3 w-full')}>
         Type the code here instead
       </Link>
-    </Card>
-  )
-}
-
-/** The demo's own deck, cycling like the landing lens. */
-function DemoGlassesCard() {
-  const { deck } = useLive()
-  const story = [
-    deck.find((c) => c.kind === 'session'),
-    deck.find((c) => c.kind === 'position'),
-    deck.find((c) => c.kind === 'prediction'),
-  ].filter((c) => c !== undefined)
-  const rotation = useLensRotation(story.length)
-  const card = story[rotation.index]
-  const view = card ? cardView(card, { now: Date.now(), connected: true }) : null
-  return (
-    <Card aria-labelledby="glasses-title">
-      <CardHeader id="glasses-title" title="On the glasses" className="mb-3" />
-      <div className="rounded-md p-3 [background:var(--soba-stage)]">
-        <Lens view={view} empty={['Loading the live demo…']} bare />
-        <LensControls
-          rotation={rotation}
-          labels={story.map((c) => STORY_LABEL[c.kind] ?? 'a card')}
-          className="mt-1"
-        />
-      </div>
-      <p className="mt-3 text-sm text-muted-ink">
-        Wearing G2? Open Sōba from the Even Hub and tap <span className="text-ink">Try the live demo</span>.
-      </p>
     </Card>
   )
 }

@@ -132,7 +132,7 @@ function GlanceFragment() {
   const view = useLiveHome()
   return (
     <div className="w-full px-6 pb-6 sm:px-7 sm:pb-7">
-      <Lens view={view} empty={['Loading the live demo…']} />
+      <Lens view={view} empty={['Loading…']} />
     </div>
   )
 }

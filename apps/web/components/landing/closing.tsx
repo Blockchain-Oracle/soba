@@ -46,11 +46,11 @@ export function Closing() {
           Trade with your eyes up.
         </h2>
         <p className="mt-3 text-[18px] leading-7 text-on-stage-dim sm:text-[22px] sm:leading-8">
-          Try it with practice money and virtual glasses first, or connect your own.
+          Try it first on practice accounts Sōba lends you, or connect your own.
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-2.5">
-          <Link href={ROUTES.sandbox} className={buttonClasses('primary')}>
-            Try it free
+          <Link href={ROUTES.try} className={buttonClasses('primary')}>
+            Try free
           </Link>
           <Link
             href={ROUTES.signIn}

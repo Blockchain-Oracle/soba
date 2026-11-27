@@ -18,8 +18,8 @@ interface PhoneState {
   conn: ConnState
   pairing: { userCode: string; verifyUrl: string; expiresAt: number } | null
   linkedAs: string | null
-  /** Watching the public demo (not linked). */
-  demo: boolean
+  /** Trying Sōba: its practice accounts lent to these glasses. */
+  trying: boolean
   mode: Mode | null
   apps: {
     venue: string
@@ -43,7 +43,7 @@ const state: PhoneState = {
   conn: 'connecting',
   pairing: null,
   linkedAs: null,
-  demo: false,
+  trying: false,
   mode: null,
   apps: [],
   prefs: null,
@@ -73,6 +73,8 @@ let root: HTMLElement | null = null
 interface PhoneHandlers {
   unlink: () => boolean
   pair: () => boolean
+  /** Try Sōba on these glasses (its practice accounts, lent). */
+  tryIt: () => boolean
   mute: (on: boolean) => boolean
   network: () => boolean
   shortcut: (id: string, on: boolean) => boolean
@@ -80,7 +82,7 @@ interface PhoneHandlers {
 
 let memberReady = false
 let confirmingUnlink = false
-let pending: 'unlink' | 'pair' | null = null
+let pending: 'unlink' | 'pair' | 'try' | null = null
 let phoneError = ''
 
 export function setPhoneError(message: string): void {
@@ -104,9 +106,12 @@ export function mountPhone(handlers: PhoneHandlers): void {
     const action = target.dataset.action
     if (state.conn !== 'open' || pending) return
     let sent = true
-    if (action === 'pair' && state.demo) {
+    if (action === 'pair' && state.trying) {
       sent = handlers.pair()
       if (sent) pending = 'pair'
+    } else if (action === 'try' && !state.trying && !memberReady) {
+      sent = handlers.tryIt()
+      if (sent) pending = 'try'
     } else if (memberReady) {
       if (action === 'unlink') confirmingUnlink = true
       if (action === 'keep') confirmingUnlink = false
@@ -174,8 +179,8 @@ export function setLinked(name: string | null): void {
   render()
 }
 
-export function setDemo(on: boolean): void {
-  state.demo = on
+export function setTrying(on: boolean): void {
+  state.trying = on
   pending = null
   phoneError = ''
   if (on) state.pairing = null
@@ -272,7 +277,7 @@ function appRows(): string {
       const name = VENUES[venue]?.name ?? app.venue
       const logo = LOGO[venue] ? `<img src="/logos/${LOGO[venue]}" alt="" width="28" height="28">` : ''
       const right =
-        state.conn === 'open' && (memberReady || state.demo) && app.health === 'live'
+        state.conn === 'open' && (memberReady || state.trying) && app.health === 'live'
           ? `<span class="num">${escapeHtml(money(app.valueUsd))}</span>`
           : `<span class="tag ${app.health === 'error' ? 'bad' : ''}">${state.conn !== 'open' ? 'Offline' : app.health === 'error' ? 'Error' : app.health === 'stale' ? 'Stale' : '…'}</span>`
       const c = app.condition
@@ -367,7 +372,16 @@ function header(): string {
 function render(): void {
   if (!root) return
   let body = ''
-  if (state.linkedAs) {
+  if (state.trying) {
+    body = `
+      ${lensMirror()}
+      <section class="card">
+        <span class="badge">Trying · Practice</span>
+        <span class="dim">Practice accounts Sōba lends you. Nothing to set up, no real money.</span>
+        <button type="button" class="button" data-action="pair" ${state.conn !== 'open' || pending ? 'disabled' : ''}>${pending ? 'Getting your code…' : 'Link these glasses'}</button>
+        <ul class="apps">${appRows()}</ul>
+      </section>`
+  } else if (state.linkedAs) {
     body = `
       ${lensMirror()}
       <section class="card">
@@ -394,14 +408,6 @@ function render(): void {
       </section>`
           : ''
       }`
-  } else if (state.demo) {
-    body = `
-      ${lensMirror()}
-      <section class="card">
-        <span class="badge">Demo · read-only</span>
-        <button type="button" class="button" data-action="pair" ${state.conn !== 'open' || pending ? 'disabled' : ''}>${pending ? 'Getting your code…' : 'Link my glasses'}</button>
-        <ul class="apps">${appRows()}</ul>
-      </section>`
   } else if (state.conn !== 'open') {
     body = `<section class="card hero"><strong>${state.conn === 'closed' ? 'Sōba is offline' : 'Connecting to Sōba…'}</strong><span>Pairing needs an internet connection. This page retries automatically.</span></section>`
   } else if (state.pairing && state.pairing.expiresAt <= Date.now()) {
@@ -418,6 +424,12 @@ function render(): void {
         <div class="timer" role="progressbar" aria-label="Code time left" aria-valuenow="${Math.round(left * 100)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${left * 100}%"></span></div>
         <a class="button wide" href="${escapeHtml(verifyUrl)}" target="_blank" rel="noopener noreferrer">Open link page</a>
         ${copyButton(verifyUrl, 'Copy link')}
+        <span class="dim">Linking shows your own accounts on these glasses. You sign in on the website.</span>
+      </section>
+      <section class="card">
+        <strong>Or try it first</strong>
+        <span class="dim">Practice accounts Sōba lends you. Nothing to set up.</span>
+        <button type="button" class="button quiet" data-action="try" ${pending ? 'disabled' : ''}>${pending === 'try' ? 'Starting…' : 'Try on the glasses'}</button>
       </section>`
   } else {
     body = '<section class="card hero"><span class="label">Getting your code…</span></section>'

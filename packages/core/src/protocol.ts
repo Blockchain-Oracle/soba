@@ -21,8 +21,6 @@ export const ClientMessageSchema = z.discriminatedUnion('t', [
   z.object({
     t: z.literal('hello'),
     token: z.string().optional(),
-    /** Not linked, but watching the public demo: resume it after a reconnect. */
-    demo: z.boolean().optional(),
     /** The phone's time zone (IANA), so times on the lens are the wearer's ("muted till 14:47"). */
     timeZone: z.string().max(64).optional(),
     /**
@@ -176,8 +174,8 @@ export const ServerMessageSchema = z.discriminatedUnion('t', [
   }),
   z.object({ t: z.literal('pong'), at: z.number() }),
   z.object({ t: z.literal('error'), code: z.string(), message: z.string() }),
-  /** Watching the public demo (or not any more): remember it for the next start. */
-  z.object({ t: z.literal('demo'), on: z.boolean() }),
+  /** Trying Sōba (or not any more): remember it for the next start. */
+  z.object({ t: z.literal('try'), on: z.boolean() }),
   /**
    * The lens's Activity, newest first (sent on connect and whenever something
    * lands). `older` appends a page asked for with `activityOlder`; `more` says

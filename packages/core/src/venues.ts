@@ -159,13 +159,18 @@ export const VENUE_ORDER: VenueId[] = [
   'coinbase',
 ]
 
-export function modeLabelFor(venue: VenueId, mode: Mode): string {
-  return mode === 'live' ? 'Live' : VENUES[venue].test.label
+/**
+ * A login's world in Sōba's two words, Real and Practice (decision N1, bug 52):
+ * the provider's own name ("Demo Trading", "Testnet") appears only where you
+ * connect. `venue` stays so a caller can't drop which app it means.
+ */
+export function modeLabelFor(_venue: VenueId, mode: Mode): string {
+  return mode === 'live' ? 'Real' : 'Practice'
 }
 
-/** The website's name for a login's mode: "Live", or "Practice · Testnet" with the app's own word. */
+/** The website's tag for a login's world: Real or Practice. */
 export function modeTagFor(venue: VenueId, mode: Mode): string {
-  return mode === 'live' ? 'Mainnet' : VENUES[venue].test.label
+  return modeLabelFor(venue, mode)
 }
 
 /** Whether an app's practice account can place trades (Polymarket's is read-only). */

@@ -113,7 +113,7 @@ import {
   decodeIgnore,
   missedReason,
 } from '../cards/calls'
-import { buildDeck, type DeckUser, demoCard, deviceCard, otherModeCard, resultCard } from '../cards/deck'
+import { buildDeck, type DeckUser, deviceCard, otherModeCard, resultCard } from '../cards/deck'
 import { earningCard, earnLabel, earnWords } from '../cards/earn'
 import { needsCard } from '../cards/needs'
 import { formatQty, formatUsd, formatUsdPrice, signedUsd } from '../cards/numbers'
@@ -251,6 +251,7 @@ import {
   venueSize,
 } from '../trade/terms'
 import { TicketBook } from '../trade/tickets'
+import { houseSecret } from '../try/house'
 import { readSecret } from '../vault'
 import { PRACTICE_TOP_UP } from '../venues/cex/fund'
 import { info, midPrice } from '../venues/hyperliquid/clients'
@@ -1116,7 +1117,7 @@ export class UserLive {
         mode: this.mode,
       }),
       ...watch,
-      this.readOnly ? demoCard() : deviceCard(user),
+      ...(this.readOnly ? [] : [deviceCard(user)]),
     ].map((card) => (opts.rehearse ? card : this.withAvailability(card)))
   }
 
@@ -6224,7 +6225,14 @@ export class UserLive {
 
   private async startWatch(conn: ConnectionRow): Promise<VenueWatch | null> {
     try {
-      const secret = conn.secretId ? await readSecret(this.userId, conn.secretId) : null
+      // A Try visitor's lent login opens with the house's key, read here on the server only.
+      const lent = conn.meta.house as { user?: string; connection?: string } | undefined
+      const secret =
+        lent?.user && lent.connection
+          ? await houseSecret({ user: lent.user, connection: lent.connection })
+          : conn.secretId
+            ? await readSecret(this.userId, conn.secretId)
+            : null
       const watch = openWatch(
         conn,
         secret,

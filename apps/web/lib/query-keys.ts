@@ -5,7 +5,7 @@ import type { BetCategory, BetChartRange, BetView, HistoryRange, Mode, SpotChart
  * (so this module must not be a client module).
  */
 
-export type Source = 'me' | 'demo'
+export type Source = 'me'
 export type ActivityKind = 'all' | 'orders' | 'swaps' | 'alerts' | 'connections' | 'shortcuts'
 
 export const keys = {

@@ -1,1 +1,6 @@
-{ "workspaces": { "apps/web": { "entry": ["scripts/scenes/{generate,finalize}.mjs"] } } }
+{
+  "workspaces": {
+    "apps/web": { "entry": ["scripts/scenes/{generate,finalize}.mjs"] },
+    "apps/api": { "entry": ["scripts/*.ts"] }
+  }
+}

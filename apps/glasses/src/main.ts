@@ -3,15 +3,15 @@ import {
   APP,
   type Card,
   CardSchema,
-  DEMO_EXIT_ACTION,
   type GlassView,
   LENS,
   type LensAccess,
   lensMenu,
   MENU,
-  SETUP_DEMO_ACTION,
+  SETUP_TRY_ACTION,
   STORAGE_KEYS,
   type Tips,
+  TRY_EXIT_ACTION,
 } from '@soba/core'
 import { cardView } from '@soba/glass-format'
 import { Navigator } from '@soba/glass-format/navigator'
@@ -25,7 +25,6 @@ import { VoiceControl } from './glasses/voice'
 import {
   mountPhone,
   setApps,
-  setDemo,
   setLensView,
   setLinked,
   setPairing,
@@ -33,20 +32,23 @@ import {
   setPhoneStatus,
   setPrefs,
   setShortcuts,
+  setTrying,
 } from './phone/status'
 
 // The phone has its own confirmation so a pair can be unlinked in its case.
 let phoneRequest: string | null = null
-function phoneAction(actionId: 'device.unlink' | 'demo.exit'): boolean {
+function phoneAction(actionId: 'device.unlink' | typeof TRY_EXIT_ACTION | typeof SETUP_TRY_ACTION): boolean {
   const requestId = crypto.randomUUID()
-  const sent = socket?.send({ t: 'act', cardId: 'device', actionId, requestId }) ?? false
+  const cardId = actionId === SETUP_TRY_ACTION ? 'setup' : 'device'
+  const sent = socket?.send({ t: 'act', cardId, actionId, requestId }) ?? false
   if (sent) phoneRequest = requestId
   return sent
 }
 
 mountPhone({
   unlink: () => phoneAction('device.unlink'),
-  pair: () => phoneAction('demo.exit'),
+  pair: () => phoneAction(TRY_EXIT_ACTION),
+  tryIt: () => phoneAction(SETUP_TRY_ACTION),
   mute: (on) => socket?.send({ t: 'mute', on }) ?? false,
   network: () => socket?.send({ t: 'menu', itemId: MENU.switchMode }) ?? false,
   shortcut: (id, on) => socket?.send({ t: 'shortcut', id, on }) ?? false,
@@ -118,8 +120,8 @@ const tips = (): 'full' | 'short' =>
 
 const voice = new VoiceControl({ bridge, navigator, socket: () => socket })
 
-/** Voice needs an account to talk to: the wearer's own, or the public demo. */
-const canTalk = () => Boolean(sessionToken) || watchingDemo
+/** Voice needs an account to talk to: the wearer's own, or the one Try lends. */
+const canTalk = () => Boolean(sessionToken)
 
 function startTalking(how: 'hold' | 'tap'): void {
   if (!canTalk()) {
@@ -159,12 +161,13 @@ const input = new InputFilter({
   },
   menu: (itemId) => {
     if (!lensMenu(access).some((item) => item.id === itemId)) return
-    if (itemId === MENU.openDemo || itemId === MENU.linkGlasses) {
-      const open = itemId === MENU.openDemo
+    // Try from the code screen; Link my glasses from Try (the server answers both).
+    if (itemId === MENU.openTry || itemId === MENU.linkGlasses) {
+      const open = itemId === MENU.openTry
       socket?.send({
         t: 'act',
-        cardId: open ? 'setup' : 'demo',
-        actionId: open ? SETUP_DEMO_ACTION : DEMO_EXIT_ACTION,
+        cardId: open ? 'setup' : 'device',
+        actionId: open ? SETUP_TRY_ACTION : TRY_EXIT_ACTION,
         requestId: crypto.randomUUID(),
       })
       return
@@ -268,9 +271,6 @@ let sessionToken = (await bridge.getLocalStorage(STORAGE_KEYS.sessionToken)) || 
 let cached = sessionToken ? await readCachedDeck() : []
 render()
 
-/** Watching the public demo (not linked): asked for again on every (re)connect. */
-let watchingDemo = (await bridge.getLocalStorage(STORAGE_KEYS.demo)) === '1'
-if (watchingDemo && !sessionToken) setDemo(true)
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 
 socket = connectSocket({
@@ -280,7 +280,6 @@ socket = connectSocket({
     socket?.send({
       t: 'hello',
       token: sessionToken,
-      demo: !sessionToken && watchingDemo,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       worn,
       appVersion: config.appVersion,
@@ -349,11 +348,10 @@ socket = connectSocket({
         if (sessionToken) forgetToken()
         setPairing({ userCode: message.userCode, verifyUrl: message.verifyUrl, expiresAt: message.expiresAt })
         return
-      case 'demo':
-        access = message.on ? 'demo' : 'pairing'
-        watchingDemo = message.on
-        setDemo(message.on)
-        void bridge.setLocalStorage(STORAGE_KEYS.demo, message.on ? '1' : '')
+      // Trying Sōba on its lent practice accounts: the server says so after every (re)connect.
+      case 'try':
+        access = message.on ? 'try' : sessionToken ? 'member' : 'pairing'
+        setTrying(message.on)
         return
       case 'apps':
         setApps(message.mode, message.apps)

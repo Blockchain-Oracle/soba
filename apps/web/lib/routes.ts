@@ -2,8 +2,9 @@
 export const ROUTES = {
   home: '/',
   privacy: '/privacy',
-  demo: '/demo',
-  /** Try it with practice money and virtual glasses, no sign-up (plan R5-6). */
+  /** Try (`37-`): Sōba's practice accounts lent to a visitor, every feature, no sign-up. */
+  try: '/try',
+  /** The pretend-money sandbox: paused, unlinked, until the sandbox conversation (R6-14). */
   sandbox: '/sandbox',
   signIn: '/signin',
   link: '/link',

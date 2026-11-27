@@ -8,6 +8,7 @@ import { GlassesCard } from '@/components/overview/glasses-card'
 import { WatchlistCard } from '@/components/overview/watchlist-card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useConnectDialog } from '@/features/connect/connect-dialog'
+import { authClient, isGuest } from '@/lib/auth-client'
 import { usePortfolio } from '@/lib/queries'
 import { DEFAULT_TRADE_COIN, tradeRoute } from '@/lib/routes'
 import { AskCard } from './ask-card'
@@ -58,6 +59,8 @@ export function Home() {
   const openConnect = useConnectDialog()
   const connections = portfolio.data?.connections ?? []
   const hasApps = connections.length > 0
+  // Trying Sōba: the lent apps are set up already; linking glasses and Telegram come with signing up.
+  const trying = isGuest(authClient.useSession().data?.user)
 
   return (
     <PageLayout
@@ -72,10 +75,15 @@ export function Home() {
       <Total />
       <NeedsYou connections={connections} />
       <div className="grid grid-cols-2 gap-3">
-        <Tile href={tradeRoute(DEFAULT_TRADE_COIN)} icon={<ChartCandlestick />} label="New trade" />
+        {/* With no app yet, New trade starts where trading starts: connecting one (bug 54). */}
+        {hasApps ? (
+          <Tile href={tradeRoute(DEFAULT_TRADE_COIN)} icon={<ChartCandlestick />} label="New trade" />
+        ) : (
+          <Tile onClick={() => openConnect()} icon={<ChartCandlestick />} label="New trade" />
+        )}
         <Tile onClick={() => openConnect()} icon={<Plus />} label="Connect an app" />
       </div>
-      {!hasApps && !portfolio.isPending ? <FirstRun /> : null}
+      {!trying && !hasApps && !portfolio.isPending ? <FirstRun /> : null}
       <section aria-labelledby="your-apps" className="flex flex-col gap-3">
         <SectionHeader title={<span id="your-apps">Your apps</span>} />
         {portfolio.isPending ? (
@@ -92,7 +100,7 @@ export function Home() {
           </p>
         )}
       </section>
-      {hasApps ? <FirstRun /> : null}
+      {!trying && hasApps ? <FirstRun /> : null}
     </PageLayout>
   )
 }

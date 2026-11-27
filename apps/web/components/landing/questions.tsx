@@ -10,7 +10,7 @@ const QUESTIONS = [
   },
   {
     q: 'Can Sōba move my money?',
-    a: 'Only the trades you confirm, and never out of your account. Exchange keys must be trade-only: Sōba asks the exchange and refuses keys that can withdraw or transfer. Hyperliquid and Polymarket use trade-only keys you approve in your wallet, and you can revoke them any time.',
+    a: 'Only the trades you confirm, and never out of your account. Exchange keys must be trade-only: Sōba asks the exchange and refuses keys that can withdraw or pay money out. Hyperliquid and Polymarket use trade-only keys you approve in your wallet, and you can revoke them any time.',
   },
   {
     q: 'Which apps work today?',
@@ -18,7 +18,7 @@ const QUESTIONS = [
   },
   {
     q: 'What is Practice?',
-    a: 'Each app’s own practice account, with practice money. Polymarket’s is your real account, read-only. One switch moves the website and your glasses between Live and Practice.',
+    a: 'Each app’s own practice account, with practice money. Polymarket and Coinbase have none. One switch moves the website and your glasses between Real and Practice.',
   },
   {
     q: 'Which glasses does it work with?',

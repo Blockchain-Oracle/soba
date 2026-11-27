@@ -100,8 +100,10 @@ export const SOCKET = {
 } as const
 
 /** Glasses pairing (device authorization, RFC 8628). */
-export const SETUP_DEMO_ACTION = 'setup.demo'
-export const DEMO_EXIT_ACTION = 'demo.exit'
+/** The setup card's Try: Sōba's practice accounts lent to this visitor (`37-try-and-first-run.md`). */
+export const SETUP_TRY_ACTION = 'setup.try'
+/** Leave Try for a code that links your own glasses. */
+export const TRY_EXIT_ACTION = 'try.exit'
 
 export const PAIRING = {
   clientId: 'soba-glasses',
@@ -137,11 +139,11 @@ export const MENU = {
   switchMode: 4,
   /** The help pages, over the current screen. */
   help: 11,
-  openDemo: 13,
+  openTry: 13,
   linkGlasses: 14,
 } as const
 
-export type LensAccess = 'offline' | 'pairing' | 'demo' | 'member'
+export type LensAccess = 'offline' | 'pairing' | 'try' | 'member'
 
 /** What the menu's switches say now: Pause or Resume, Practice or Real. */
 export interface MenuState {
@@ -166,11 +168,15 @@ export function lensMenu(
       help,
     ]
   if (access === 'offline') return [help]
-  if (access === 'pairing') return [{ id: MENU.openDemo, label: 'Open read-only demo' }, help]
+  if (access === 'pairing') return [{ id: MENU.openTry, label: 'Try Soba' }, help]
+  // Trying Sōba on its practice accounts: what a member has, with Link in place of Real.
   return [
-    { id: MENU.home, label: 'Demo home' },
-    { id: MENU.linkGlasses, label: 'Link my glasses' },
+    { id: MENU.home, label: 'Home' },
+    { id: MENU.newTrade, label: 'New trade' },
+    { id: MENU.activity, label: 'Activity' },
     { id: MENU.voice, label: 'Ask Soba' },
+    { id: MENU.pause, label: state.paused ? 'Resume alerts' : 'Pause alerts 15 min' },
+    { id: MENU.linkGlasses, label: 'Link my glasses' },
     help,
   ]
 }
@@ -255,8 +261,6 @@ export const STORAGE_KEYS = {
   sessionToken: 'soba.sessionToken',
   lastDeck: 'soba.lastDeck',
   settings: 'soba.settings',
-  /** Not linked, but watching the public demo: resume it after a restart. */
-  demo: 'soba.demo',
   /** The newest notification the wearer has seen (epoch ms), for "While you were away". */
   seenAt: 'soba.seenAt',
   /** How many times Sōba has started on these glasses (full gesture hints at first). */

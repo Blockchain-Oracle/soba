@@ -45,7 +45,7 @@ const CardActionBaseSchema = z.object({
   tag: z.string().max(12).optional(),
   /**
    * What Tap does on the read-back, named: "send", "set stop", "set target",
-   * "apply", "remove", "add stops", "resume", "unlink", "ignore", "open demo".
+   * "apply", "remove", "add stops", "resume", "unlink", "ignore".
    * The hint says it ("Tap: set stop · Double-tap: cancel"). Default "send".
    */
   verb: z.string().max(14).optional(),
@@ -182,8 +182,8 @@ const knownCard = z.object({
   /** Left of the header line, e.g. "Hyperliquid". */
   title: z.string(),
   mode: ModeSchema.optional(),
-  /** Shared public accounts shown by the glasses demo. */
-  readOnlyDemo: z.literal(true).optional(),
+  /** A visitor trying Sōba: its practice accounts lent to them (the header says Try). */
+  trying: z.literal(true).optional(),
   /** Epoch ms of the underlying data; the plugin formats age locally ("3s"). */
   asOf: z.number().optional(),
   /** How old the data may get before the lens says STALE (default FRESHNESS.staleAfterMs). */
@@ -246,7 +246,7 @@ export const CardSchema = z.preprocess((input) => {
     kind: 'notice',
     title: card.title,
     ...('mode' in card && { mode: card.mode }),
-    ...('readOnlyDemo' in card && { readOnlyDemo: card.readOnlyDemo }),
+    ...('trying' in card && { trying: card.trying }),
     body: card.body,
     actions: [],
   }

@@ -4,7 +4,7 @@ import { ALERTS, type PriceAlert, type WatchCandidate, type WatchItem, type Watc
 import { formatCents, signedCents } from '@soba/glass-format'
 import { Bell, BellRing, Check, ExternalLink, Plus, Search, X } from 'lucide-react'
 import { type FormEvent, useEffect, useId, useState } from 'react'
-import { StarterCoins } from '@/components/overview/get-started'
+import { StarterCoins } from '@/components/alerts/starter-coins'
 import { Button, buttonClasses } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { InlineAlert } from '@/components/ui/inline-alert'

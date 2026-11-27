@@ -15,7 +15,8 @@ import { Loading, Skeleton } from '@/components/ui/skeleton'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { ConnectProvider } from '@/features/connect/connect-dialog'
 import { AddMoneyProvider } from '@/features/money/add-money'
-import { authClient } from '@/lib/auth-client'
+import { TryStrip } from '@/features/try/try-strip'
+import { authClient, isGuest } from '@/lib/auth-client'
 import type { Source } from '@/lib/queries'
 import { ROUTES } from '@/lib/routes'
 import { useMediaQuery } from '@/lib/use-media-query'
@@ -110,7 +111,7 @@ export function ShellSkeleton() {
  * slim footer; on phones a tab bar instead of the sidebar. Ask Sōba and the
  * command menu live here so they open from anywhere.
  */
-export function ShellFrame({
+function ShellFrame({
   source,
   banner,
   children,
@@ -176,7 +177,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       <LiveProvider source="me">
         <ConnectProvider>
           <AddMoneyProvider>
-            <ShellFrame source="me">{children}</ShellFrame>
+            {/* A visitor trying Sōba sees whose accounts these are, and the way to make it theirs. */}
+            <ShellFrame source="me" banner={isGuest(session.user) ? <TryStrip /> : undefined}>
+              {children}
+            </ShellFrame>
           </AddMoneyProvider>
         </ConnectProvider>
       </LiveProvider>

@@ -11,7 +11,6 @@ import {
   Square,
   Timer,
   TrendingUp,
-  Wallet,
 } from 'lucide-react'
 import { motion } from 'motion/react'
 import { type ComponentType, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
@@ -54,13 +53,6 @@ const SUGGESTIONS_ME: Suggestion[] = [
   { text: 'What’s ETH at?', icon: CircleDollarSign },
   { text: 'Which bets end soonest?', icon: Timer },
 ]
-const SUGGESTIONS_DEMO: Suggestion[] = [
-  { text: 'How’s the PnL?', icon: TrendingUp },
-  { text: 'Which position is closest to liquidation?', icon: ShieldAlert },
-  { text: 'What’s BTC at?', icon: CircleDollarSign },
-  { text: 'What does this account hold?', icon: Wallet },
-]
-
 /** Longest clip the website records; nobody asks for longer. */
 const MAX_CLIP_MS = 20_000
 /** The composer's text box, focused on open and after New chat. */
@@ -250,7 +242,7 @@ export function AskPanel() {
   const { askOpen, closeAsk, takePendingQuestion, source } = useShell()
   const { data: session } = authClient.useSession()
   const portfolio = usePortfolio(source)
-  const ask = useAsk(source)
+  const ask = useAsk()
   const [turns, setTurns] = useState<Turn[]>([])
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -324,7 +316,7 @@ export function AskPanel() {
     end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
   }, [turns.length])
 
-  const suggestions = source === 'demo' ? SUGGESTIONS_DEMO : SUGGESTIONS_ME
+  const suggestions = SUGGESTIONS_ME
   const voice = source === 'me' && recorder.supported
   const hasText = text.trim().length > 0
   const empty = turns.length === 0
@@ -335,7 +327,7 @@ export function AskPanel() {
       open={askOpen}
       onOpenChange={(open) => (open ? undefined : closeAsk())}
       title="Ask Sōba"
-      description={source === 'demo' ? 'Questions about the demo accounts' : 'The same brain as your glasses'}
+      description={'The same brain as your glasses'}
       icon={<SiriOrb size={32} />}
       actions={<NewChatButton disabled={empty && !error && !hasText} onClear={clear} />}
       width="md"
@@ -353,9 +345,7 @@ export function AskPanel() {
             <PromptInputTextarea
               id={COMPOSER_ID}
               aria-label="Ask Sōba"
-              placeholder={
-                source === 'demo' ? 'Ask about the demo accounts' : 'Ask about your money, or say what to do'
-              }
+              placeholder={'Ask about your money, or say what to do'}
               maxLength={300}
               autoComplete="off"
             />
@@ -410,7 +400,7 @@ export function AskPanel() {
             <SiriOrb size={72} className="relative drop-shadow-xl" />
           </div>
           <p className="mt-3 text-md text-muted-ink">
-            {greeting()}, {source === 'demo' ? 'there' : firstName}
+            {greeting()}, {firstName}
           </p>
           <p className="mt-0.5 text-2xl font-semibold tracking-[-0.02em] text-ink">
             What do you want to know?
