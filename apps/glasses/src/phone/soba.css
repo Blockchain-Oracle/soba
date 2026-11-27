@@ -281,6 +281,9 @@ body {
 .row-title .sub {
   font-size: 13px;
   font-weight: 400;
+  color: var(--muted);
+}
+.row-title .sub.warn {
   color: var(--warn);
 }
 

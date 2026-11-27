@@ -199,6 +199,8 @@ export const ServerMessageSchema = z.discriminatedUnion('t', [
     voice: z.boolean().optional(),
     /** Gesture hints on the lens: auto (full for the first sessions), always full, or short. */
     tips: TipsSchema.optional(),
+    /** Telegram is linked: alerts and requests go there while the glasses are off. */
+    telegram: z.boolean().optional(),
   }),
   /** A proposal ended away from the lens: it expired, or was answered elsewhere (Telegram). */
   z.object({

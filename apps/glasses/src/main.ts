@@ -397,6 +397,7 @@ socket = connectSocket({
           alerts: message.alerts,
           mic: message.mic ?? voice.mic,
           voice: message.voice ?? true,
+          telegram: message.telegram ?? null,
         })
         if (message.tips && message.tips !== tipsSetting) {
           tipsSetting = message.tips

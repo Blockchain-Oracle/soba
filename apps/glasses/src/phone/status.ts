@@ -32,7 +32,14 @@ interface PhoneState {
     money?: { copy: string; fixCopy: string | null }
   }[]
   /** Alert rules, mute and voice's microphone, from the server. */
-  prefs: { mutedUntil: number | null; alerts: AlertSettings; mic: MicSource; voice: boolean } | null
+  prefs: {
+    mutedUntil: number | null
+    alerts: AlertSettings
+    mic: MicSource
+    voice: boolean
+    /** Telegram is linked (alerts go there while the glasses are off); null before the server says. */
+    telegram: boolean | null
+  } | null
   /** What the lens shows right now, mirrored on the phone. */
   lens: GlassView | null
   /** Shortcuts, each with its switch (made and edited on the website or by voice). */
@@ -339,9 +346,18 @@ function alertsRow(): string {
   const until = prefs.mutedUntil !== null && prefs.mutedUntil > Date.now() ? prefs.mutedUntil : null
   const time =
     until === null ? '' : new Date(until).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+  // Where they go: the glasses, and Telegram while they're off when it's linked (`37-` delivery).
+  const where =
+    until !== null
+      ? `Paused till ${time}`
+      : state.trying || prefs.telegram === null
+        ? 'On your glasses'
+        : prefs.telegram
+          ? 'On your glasses, and Telegram when they’re off'
+          : `On your glasses only · ${inlineCopy(new URL('/app/settings?tab=telegram', config.webOrigin).href, 'Link Telegram')}`
   return `
     <section class="card row-card">
-      <span class="row-title">Alerts and requests${until === null ? '' : `<span class="sub">Paused till ${time}</span>`}</span>
+      <span class="row-title">Alerts and requests<span class="sub${until === null ? '' : ' warn'}">${where}</span></span>
       <button type="button" class="switch" role="switch" data-action="alerts" ${state.conn === 'open' && (memberReady || state.trying) && !pending ? '' : 'disabled'} aria-checked="${until === null}" aria-label="Alerts and trade requests on the glasses"><span></span></button>
     </section>`
 }

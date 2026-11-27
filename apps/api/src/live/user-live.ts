@@ -358,6 +358,12 @@ const PRACTICE_TOP_UP_BELOW_USD = 1_000
 const MAX_SHARE = 0.98
 /** How often Home's "today" re-reads the day's history. */
 const LENS_TODAY_MS = 5 * 60_000
+/** Coinbase's cash: what a buy spends. */
+const COINBASE_CASH = new Set(['USD', 'USDC'])
+
+/** The least of a wallet's fee coin that covers a send or two (TON's own fees; gas on Base and other L2s). */
+const WALLET_FEE_COIN: Record<'TON' | 'ETH', number> = { TON: 0.05, ETH: 0.00005 }
+
 /** How often the lens re-reads whether Telegram is linked. */
 const TELEGRAM_LINK_MS = 60_000
 
@@ -661,6 +667,8 @@ export interface GlassesPrefs {
   voice: boolean
   /** Gesture hints on the lens (Lens 2.0). */
   tips: Tips
+  /** Telegram is linked (where alerts go while the glasses are off), for the phone page. */
+  telegram: boolean
 }
 
 interface Health {
@@ -1334,6 +1342,8 @@ export class UserLive {
         const receive = this.receiveCard(conn, name)
         extra.push(receive)
         receiveId = receive.id
+        const short = this.moneyRow(conn, undefined, [], null)
+        if (short) money = { ...short, go: { to: 'card', id: receive.id } }
       }
       const spot = kind !== 'wallet' && s ? this.spotActions(s) : []
       if (kind !== 'wallet') {
@@ -1354,8 +1364,11 @@ export class UserLive {
             picks: !betFrom || betFrom.id === conn.id ? betPicks : this.betPicksFor(conn.id, extra),
           }
           money = this.moneyRow(conn, swap, spot, fund)
-        } else if (conn.venue === 'coinbase') main = { kind: 'spot', card: swap ?? null }
-        else {
+        } else if (conn.venue === 'coinbase') {
+          main = { kind: 'spot', card: swap ?? null }
+          // No cash to buy with: the row says so, and how to add some.
+          money = this.moneyRow(conn, swap, spot, fund)
+        } else {
           main = { kind: 'trade', picks: this.pickCards(conn, watchedCoins, extra) }
           // Binance Demo starts with everything on Spot: the row says where, and the fix.
           money = this.moneyRow(conn, swap, spot, fund)
@@ -1535,7 +1548,12 @@ export class UserLive {
         .then((link) => {
           const was = this.telegram.linked
           this.telegram = { linked: Boolean(link), at: Date.now(), reading: false }
-          if (was !== this.telegram.linked) this.scheduleDeckPush()
+          if (was !== this.telegram.linked) {
+            this.scheduleDeckPush()
+            // The phone page says where alerts go.
+            const prefs = this.currentPrefs()
+            for (const sink of this.sinks) sink.pushPrefs(prefs)
+          }
         })
         .catch(() => {
           this.telegram = { ...this.telegram, at: Date.now(), reading: false }
@@ -2002,7 +2020,7 @@ export class UserLive {
       (typeof s.freeUsd === 'number'
         ? { free: { name: 'trading', usd: s.freeUsd, coin: 'USD' }, elsewhere: [], canMove: false }
         : null)
-    if (!wallets) return null
+    if (!wallets) return this.spendView(conn, app, world, s)
     const away = wallets.elsewhere.reduce((sum, w) => sum + w.usd, 0)
     const min = at
       ? (this.watches.get(connectionId)?.watch?.minOrderUsd?.(at.symbol, at.price) ??
@@ -2018,6 +2036,53 @@ export class UserLive {
       canMove: wallets.canMove,
       inUseUsd: Math.max(0, (s.accountValueUsd ?? 0) - (wallets.free?.usd ?? 0) - away),
       minUsd: min === null ? null : min / Math.max(1, at?.leverage ?? 1),
+    }
+  }
+
+  /**
+   * Readiness for apps that report no free money of their own (`36-` §2):
+   * Coinbase buys with its cash (USD or USDC), and a wallet spends what it
+   * holds but needs its network's fee coin (ETH on EVM, TON on Gram) to send
+   * anything. Null for anything else.
+   */
+  private spendView(
+    conn: ConnectionRow,
+    app: string,
+    world: 'Real' | 'Practice',
+    s: AccountSnapshot,
+  ): MoneyView | null {
+    const base = {
+      app,
+      world,
+      readAt: s.asOf,
+      totalUsd: s.accountValueUsd,
+      elsewhere: [],
+      canMove: false,
+      inUseUsd: 0,
+      minUsd: null,
+    }
+    const held = s.holdings ?? []
+    if (conn.venue === 'coinbase') {
+      const cash = held.filter((h) => COINBASE_CASH.has(h.asset))
+      const usd = cash.reduce((sum, h) => sum + h.valueUsd, 0)
+      return { ...base, free: { name: 'cash', usd, coin: cash[0]?.asset ?? 'USD' } }
+    }
+    if (VENUES[conn.venue].kind !== 'wallet') return null
+    const coin = conn.venue === 'gram' ? 'TON' : 'ETH'
+    const total = s.accountValueUsd ?? 0
+    return {
+      ...base,
+      free: { name: 'wallet', usd: total, coin },
+      // Only a wallet that holds something can be short of fees: an empty one needs money first.
+      ...(total >= 1
+        ? {
+            fees: {
+              coin,
+              have: held.filter((h) => h.asset === coin).reduce((sum, h) => sum + h.amount, 0),
+              need: WALLET_FEE_COIN[coin],
+            },
+          }
+        : {}),
     }
   }
 
@@ -2210,6 +2275,7 @@ export class UserLive {
       mic: this.prefs.settings.voice.mic,
       voice: speechAvailable() && intentAvailable(),
       tips: this.prefs.settings.lens.tips,
+      telegram: this.telegramLinked(),
     }
   }
 

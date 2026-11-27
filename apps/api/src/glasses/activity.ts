@@ -368,7 +368,12 @@ function eventWords(row: Row, look: ActivityLookups, now: number): LensActivity 
     | { kind?: string; instrument?: string; side?: string; percent?: number }
     | undefined
   if (action?.instrument) {
-    const coin = action.instrument.includes(':') ? action.instrument.split(':').pop()! : action.instrument
+    // "BTC/USDT:USDT" (an exchange's) is BTC; "xyz:TSLA" (a Hyperliquid builder market) is TSLA.
+    const coin = action.instrument.includes('/')
+      ? (action.instrument.split('/')[0] ?? action.instrument)
+      : action.instrument.includes(':')
+        ? action.instrument.split(':').pop()!
+        : action.instrument
     const op = operation(action)
     const result = (detail.lines as string[] | undefined) ?? []
     const holding = look.holding(row.connectionId, action.instrument, action.side)
