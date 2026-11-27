@@ -461,6 +461,20 @@ export function fitFirst(candidates: string[], max = 40): string {
 }
 
 /** A price with sensible precision: 96,410 · 3,061.5 · 182.4 · 0.4123. */
+/**
+ * Lens 3.0's large type (the read-back's before → after, Detail's size): a
+ * quantity short enough to read at a glance. The terms beside it keep every
+ * digit that is sent. Coins sized in the millions compact (1.25M, 3.40B).
+ */
+export function glanceQty(n: number): string {
+  const abs = Math.abs(n)
+  if (abs >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(2)}B`
+  if (abs >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`
+  if (abs >= 1_000) return Math.round(n).toLocaleString('en-US')
+  if (abs >= 1) return Number(n.toFixed(2)).toLocaleString('en-US', { maximumFractionDigits: 2 })
+  return abs === 0 ? '0' : String(Number(n.toPrecision(3)))
+}
+
 export function formatUsdPrice(value: number): string {
   const abs = Math.abs(value)
   const digits = abs >= 1_000 ? 0 : abs >= 100 ? 1 : abs >= 1 ? 2 : 4

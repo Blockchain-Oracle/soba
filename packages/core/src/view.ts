@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { CardChartSchema, CardLineSchema, LensIconSchema } from './card'
+import { LensLayoutSchema } from './lens-layout'
 
 /**
  * Exactly what is on the lens right now: one header line split left/right,
@@ -21,5 +22,7 @@ export const GlassViewSchema = z.object({
   icon: LensIconSchema.optional(),
   /** With a picture or an icon: the full text, shown instead when the glasses can't draw the image. */
   textOnly: z.array(CardLineSchema).max(4).optional(),
+  /** Lens 3.0: the screen's pieces (big number, bars, ring…). Its body lines stay the text twin. */
+  layout: LensLayoutSchema.optional(),
 })
 export type GlassView = z.infer<typeof GlassViewSchema>

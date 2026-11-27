@@ -33,7 +33,11 @@ const QUESTIONS = [
 /** Plain question stack (Kraken recipe): hairline rows, no card, the whole row is the control. */
 export function Questions() {
   return (
-    <section aria-labelledby="questions-title" className="mx-auto max-w-[828px] px-4 pt-24 sm:pt-28">
+    <section
+      id="questions"
+      aria-labelledby="questions-title"
+      className="mx-auto max-w-[828px] scroll-mt-24 px-4 pt-24 pb-24 sm:pt-28 sm:pb-32"
+    >
       <h2 id="questions-title" className="text-heading text-center text-ink">
         Questions
       </h2>

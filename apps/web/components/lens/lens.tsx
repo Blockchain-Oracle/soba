@@ -1,20 +1,17 @@
 'use client'
 
 import type { GlassView } from '@soba/core'
-import type { ReactNode } from 'react'
+import { frameOf, lensMeasure } from '@soba/glass-format/frame'
+import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import { cn } from '@/lib/utils'
-import { LensImagesLayer } from './lens-picture'
-
-const toneClass = {
-  bright: 'text-lens lens-glow',
-  normal: 'text-lens/85',
-  dim: 'text-lens-dim',
-} as const
+import { paintFrame } from './draw-frame'
 
 /**
  * The Even G2 display, drawn the way the wearer sees it: 576×288 green light
  * floating on black. Every page that talks about the glasses shows this, live
- * or from real formatter output, never a mock-up.
+ * or from real formatter output, never a mock-up. Lens 3.0: it paints the very
+ * frame plan the glasses get (glass-format `frameOf`), so the website shows
+ * the wearer's pixels: outlines, dot digits, rings and all.
  */
 export function Lens({
   view,
@@ -38,11 +35,34 @@ export function Lens({
    */
   light?: boolean
 }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const frame = useMemo(() => (view ? frameOf(view, lensMeasure) : null), [view])
   const spoken = view
     ? [view.headerLeft, view.headerRight, ...view.body.map((l) => l.text), view.hint]
         .filter(Boolean)
         .join('. ')
     : undefined
+
+  useEffect(() => {
+    const el = canvas.current
+    if (!el || !frame) return
+    const paint = () => {
+      const width = el.clientWidth
+      if (!width) return
+      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      el.width = Math.round(width * dpr)
+      el.height = Math.round((width / 2) * dpr)
+      const ctx = el.getContext('2d')
+      if (!ctx) return
+      ctx.clearRect(0, 0, el.width, el.height)
+      paintFrame(ctx, frame, { scale: el.width / 576, glow: light ? 0 : 3 })
+    }
+    paint()
+    const ro = new ResizeObserver(paint)
+    ro.observe(el)
+    void document.fonts?.ready.then(paint)
+    return () => ro.disconnect()
+  }, [frame, light])
 
   return (
     <figure className={cn('relative flex flex-col gap-3', className)}>
@@ -59,10 +79,7 @@ export function Lens({
           bare ? null : <span key={pos} aria-hidden className={cn('absolute size-3 border-outline', pos)} />,
         )}
         <div
-          className={cn(
-            'relative aspect-[2/1] w-full overflow-hidden [container-type:inline-size]',
-            !light && 'bg-lens-ground',
-          )}
+          className={cn('relative aspect-[2/1] w-full overflow-hidden', !light && 'bg-lens-ground')}
           role="img"
           aria-label={spoken ? `Glasses display: ${spoken}` : 'Glasses display'}
         >
@@ -75,41 +92,16 @@ export function Lens({
               <div aria-hidden className="lens-scanlines pointer-events-none absolute inset-0" />
             </>
           )}
-          {view ? (
-            <div
-              key={`${view.headerLeft}|${view.headerRight}|${view.body.map((l) => `${l.text}${l.trail ?? ''}`).join('|')}`}
+          {frame && (
+            <canvas
+              ref={canvas}
+              key={frame.geometry}
               aria-hidden
-              className="absolute inset-0 flex animate-[lens-refresh_220ms_ease-out] flex-col px-[3.2cqw] py-[2.4cqw] font-sans text-[3.5cqw] leading-[1.42] tracking-normal"
-            >
-              <div className="flex justify-between gap-[2cqw]">
-                <span className="truncate text-lens-dim">{view.headerLeft}</span>
-                <span className={cn('shrink-0', view.freshness === 'live' ? 'text-lens-dim' : 'text-lens')}>
-                  {view.headerRight}
-                </span>
-              </div>
-              <div className="mt-[1.6cqw] flex flex-1 flex-col">
-                {view.body.map((line, i) => (
-                  <span
-                    // biome-ignore lint/suspicious/noArrayIndexKey: lens lines are positional
-                    key={i}
-                    className={cn(
-                      'flex gap-[2cqw] whitespace-pre',
-                      toneClass[line.tone],
-                      // An alert's icon sits at the right of its first two lines.
-                      view.icon && i < 2 && 'pr-[11cqw]',
-                    )}
-                  >
-                    <span className="min-w-0 flex-1 truncate">{line.text}</span>
-                    {line.trail && <span className="shrink-0">{line.trail}</span>}
-                  </span>
-                ))}
-              </div>
-              <span className="truncate text-lens-dim">{view.hint}</span>
-            </div>
-          ) : null}
-          {(view?.picture || view?.icon) && <LensImagesLayer view={view} />}
+              className="absolute inset-0 size-full animate-[lens-refresh_220ms_ease-out]"
+            />
+          )}
           {!view && (
-            <div className="absolute inset-0 flex items-center justify-center px-[6cqw] text-center text-[3.2cqw] text-lens-dim">
+            <div className="absolute inset-0 flex items-center justify-center px-[6cqw] text-center text-[3.2cqw] text-lens-dim [container-type:inline-size]">
               {empty ?? 'Waiting for your glasses…'}
             </div>
           )}

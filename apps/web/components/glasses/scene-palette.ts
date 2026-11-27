@@ -7,6 +7,8 @@
 export const SCENE = {
   /** The G2's light, full and dim. */
   phosphor: '#7dffb4',
+  /** The same green as numbers, for drawing the lens's pixels on a canvas. */
+  phosphorRgb: [125, 255, 180] as const,
   phosphorDim: '#3d9b6b',
   /** The frame: lit for phones (no reflection map), glossy with reflections. */
   frameLit: '#22262a',

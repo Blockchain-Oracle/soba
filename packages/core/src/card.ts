@@ -62,6 +62,25 @@ const CardActionBaseSchema = z.object({
    * the tap and the server refuses to run anything else (final spec, "Reviewed terms").
    */
   terms: z.string().max(2000).optional(),
+  /**
+   * Lens 3.0's read-back (plan R7, Codex review): what changes, as before → after
+   * from the same frozen numbers as the terms (never a guess), and the price it
+   * would fill near, shown faint under the terms. The confirm lines stay the terms.
+   */
+  review: z
+    .object({
+      rows: z
+        .array(z.object({ label: z.string().max(8), before: z.string().max(12), after: z.string().max(16) }))
+        .max(1),
+      price: z.string().max(40).optional(),
+      /** A stop or target: where it lands between liquidation, entry and the mark (the ladder). */
+      levels: z
+        .array(z.object({ label: z.string().max(12), price: z.number(), key: z.boolean().optional() }))
+        .max(4)
+        .optional(),
+      mark: z.number().optional(),
+    })
+    .optional(),
 })
 export const CardActionSchema = CardActionBaseSchema.extend({
   /**
@@ -114,8 +133,25 @@ export const CardRowSchema = z.object({
   nearLiq: z.boolean().optional(),
   /** Lower comes first on Home. */
   rank: z.number(),
+  /**
+   * Lens 3.0's gauge for this row (plan R7): a position's distance from
+   * liquidation (and whether a stop protects it), a bet's price and its move
+   * since entry. Lists draw a bar or a meter from it; the words stay the twin.
+   */
+  gauge: z
+    .discriminatedUnion('kind', [
+      z.object({ kind: z.literal('liq'), pct: z.number(), stop: z.boolean() }),
+      z.object({
+        kind: z.literal('odds'),
+        price: z.number().min(0).max(1),
+        move: z.number().optional(),
+        outcome: z.string().max(16),
+      }),
+    ])
+    .optional(),
 })
 export type CardRow = z.infer<typeof CardRowSchema>
+export type CardGauge = NonNullable<CardRow['gauge']>
 
 /**
  * What a card's chart is drawn from (Lens 2.0 pictures, plan §R5.4): a
@@ -207,6 +243,13 @@ const knownCard = z.object({
   app: z.string().max(64).optional(),
   /** The session card: today's change since midnight, in dollars (Home's header). */
   todayUsd: z.number().optional(),
+  /** Lens 3.0: the app a card belongs to, for its mark (Home rows, the Apps strip). */
+  venue: z.enum(VENUE_IDS).optional(),
+  /** Lens 3.0: Detail's four numbers (Mark, P/L, Size, To liq), label and value. */
+  facts: z
+    .array(z.tuple([z.string().max(16), z.string().max(20)]))
+    .max(4)
+    .optional(),
   /** Sent when the wearer skips this card (a shortcut's proposal: History records it as skipped). */
   skip: z.string().max(120).optional(),
   /** What the card holds, for Actions' header: "BTC short", "Bet". Default: the title. */

@@ -1,12 +1,11 @@
 import { AppsGrid } from '@/components/landing/apps-grid'
-import { Closing } from '@/components/landing/closing'
-import { DayStory } from '@/components/landing/day/day-story'
 import { DemoFeedProvider } from '@/components/landing/demo-feed'
-import { HowItWorks } from '@/components/landing/how-it-works'
+import { FilmStory } from '@/components/landing/film/film-story'
+import { Hardware } from '@/components/landing/film/hardware'
+import { Hero } from '@/components/landing/film/hero'
+import { TryLens } from '@/components/landing/film/try-lens'
 import { Questions } from '@/components/landing/questions'
-import { Safety } from '@/components/landing/safety'
 import { SiteHeader } from '@/components/landing/site-header'
-import { TickerStrip } from '@/components/landing/ticker-strip'
 import { SiteFooter } from '@/components/site-footer'
 import { loadDemo } from '@/lib/demo-data'
 
@@ -14,23 +13,23 @@ import { loadDemo } from '@/lib/demo-data'
 export const revalidate = 30
 
 /**
- * The landing page (plan §R5.7): a day of glances → how it works → apps →
- * safety → questions → closing invitation → directory. Every number on it
- * comes from the live public demo.
+ * The landing page (plan R7, Abu's picks): Sōba's own Home zooming into the
+ * lens, the eight apps flying in → the day as film, through the lens → the
+ * lens to use (Try) → the apps → the glasses → questions → the invitation.
+ * Every number on it comes from the live public demo.
  */
 export default async function Home() {
   const initial = await loadDemo()
   return (
     <DemoFeedProvider initial={initial}>
       <SiteHeader />
-      <TickerStrip />
       <main id="main" tabIndex={-1} className="outline-none">
-        <DayStory />
-        <HowItWorks />
+        <Hero />
+        <FilmStory />
+        <TryLens />
         <AppsGrid />
-        <Safety />
+        <Hardware />
         <Questions />
-        <Closing />
       </main>
       <SiteFooter />
     </DemoFeedProvider>

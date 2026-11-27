@@ -1,11 +1,9 @@
 'use client'
 
-import type { Card, CardAction, GlassView } from '@soba/core'
-import { confirmView, type ViewContext } from '@soba/glass-format'
-import { homeView } from '@soba/glass-format/screens'
-import { useEffect, useMemo, useState } from 'react'
+import type { Card, CardAction } from '@soba/core'
+import type { ViewContext } from '@soba/glass-format'
+import { useEffect, useState } from 'react'
 import { API_ORIGIN } from '@/lib/config'
-import { useDemoFeed } from './demo-feed'
 
 /**
  * The landing's lens screens, drawn by the same Lens 2.0 builders the glasses
@@ -56,20 +54,4 @@ export function riskiestWithClose(
   const card = rehearsalDeck?.find((c) => c.id === risky?.id) ?? risky
   const close = card?.actions.find((a) => /^close 25%/i.test(a.label))
   return card && close ? { card, close } : null
-}
-
-/** Home, as the glasses show it now. */
-export function useLiveHome(): GlassView | null {
-  const { cards } = useDemoFeed()
-  return useMemo(() => (cards.length ? homeView(cards, 0, deckContext(cards)) : null), [cards])
-}
-
-/** The read-back of closing a quarter of the riskiest holding: what, how much in dollars, P/L, where. */
-export function useLiveReadBack(): GlassView | null {
-  const { cards } = useDemoFeed()
-  const deck = useRehearsalDeck()
-  return useMemo(() => {
-    const found = riskiestWithClose(cards, deck)
-    return found ? confirmView(found.card, found.close, deckContext(cards)) : null
-  }, [cards, deck])
 }

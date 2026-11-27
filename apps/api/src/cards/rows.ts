@@ -41,6 +41,11 @@ export function positionRow(p: Position): CardRow {
   const name = `${p.symbol} ${p.side} ${Math.round(p.leverage)}x`
   const pnl = signedCompact(p.unrealizedPnlUsd)
   const liq = p.liquidationDistancePct
+  // Lens 3.0's bar: the distance from liquidation, and whether a stop (or protection) stands before it.
+  const gauge: Pick<CardRow, 'gauge'> =
+    liq === null
+      ? {}
+      : { gauge: { kind: 'liq', pct: liq, stop: p.stopPrice !== null || protectedBeforeLiquidation(p) } }
   if (liq !== null && liq < RISK.warnLiqDistancePct && !protectedBeforeLiquidation(p)) {
     return {
       text: fitRow(
@@ -50,6 +55,7 @@ export function positionRow(p: Position): CardRow {
       needs: true,
       nearLiq: true,
       rank: Math.max(0, liq),
+      ...gauge,
     }
   }
   if (p.stopPrice === null) {
@@ -57,6 +63,7 @@ export function positionRow(p: Position): CardRow {
       text: fitRow(`${name} ${GLYPH.dot} ${pnl} ${GLYPH.dot} no stop`, `${name} ${GLYPH.dot} no stop`),
       needs: true,
       rank: 25 + Math.min(liq ?? 100, 100) / 10,
+      ...gauge,
     }
   }
   return {
@@ -65,6 +72,7 @@ export function positionRow(p: Position): CardRow {
       `${name} ${GLYPH.dot} ${pnl}`,
     ),
     rank: 100 + (liq ?? 900),
+    ...gauge,
   }
 }
 
@@ -97,15 +105,29 @@ export function shortQuestion(title: string, max = 26): string {
 const BET_ROW_CHARS = 40 - 2 - 3
 
 export function predictionRow(p: PredictionPosition, now = Date.now()): CardRow {
+  // Lens 3.0's meter: the held outcome's price and its move since entry.
+  const gauge: Pick<CardRow, 'gauge'> = {
+    gauge: {
+      kind: 'odds',
+      price: Math.max(0, Math.min(1, p.price)),
+      move: p.price - p.avgPrice,
+      outcome: p.outcome.slice(0, 16),
+    },
+  }
   if (p.redeemable) {
-    return { text: `${shortQuestion(p.title, BET_ROW_CHARS - 3)} ${GLYPH.dot} won`, needs: true, rank: 21 }
+    return {
+      text: `${shortQuestion(p.title, BET_ROW_CHARS - 3)} ${GLYPH.dot} won`,
+      needs: true,
+      rank: 21,
+      ...gauge,
+    }
   }
   const value = `${p.outcome} ${formatCents(p.price)}`
   const text = `${shortQuestion(p.title, BET_ROW_CHARS - value.length)} ${GLYPH.dot} ${value}`
   const left = p.endsAt === null ? null : p.endsAt - now
   if (left !== null && left > 0 && left < PREDICTION.endingSoonHours * HOUR) {
     const hours = Math.max(1, Math.round(left / HOUR))
-    return { text, needs: hours <= 2, rank: 40 + hours }
+    return { text, needs: hours <= 2, rank: 40 + hours, ...gauge }
   }
-  return { text, rank: 500 }
+  return { text, rank: 500, ...gauge }
 }

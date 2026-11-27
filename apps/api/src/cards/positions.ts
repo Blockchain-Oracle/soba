@@ -12,7 +12,7 @@ import {
   RISK,
   VENUES,
 } from '@soba/core'
-import { compactUsd, lensSafe } from '@soba/glass-format'
+import { compactUsd, glanceQty, lensSafe } from '@soba/glass-format'
 import {
   closeSize,
   positionTerms,
@@ -181,6 +181,15 @@ export function withVariants(
 /** "$3.04", "$58,920": a trigger or price as the read-back prints it. */
 const usd = (value: number) => `$${formatUsdPrice(value)}`
 
+function glancePrice(n: number): string {
+  const abs = Math.abs(n)
+  if (abs >= 100_000) return `${(n / 1_000).toFixed(0)}K`
+  if (abs >= 10_000) return `${(n / 1_000).toFixed(1)}K`
+  if (abs >= 1_000) return Math.round(n).toLocaleString('en-US')
+  if (abs >= 1) return n.toFixed(2)
+  return String(Number(n.toPrecision(3)))
+}
+
 /** "-2.5%", "-58.6%", "+676%": a return on margin, one decimal until it's big. */
 export function marginPct(value: number): string {
   const abs = Math.abs(value)
@@ -201,7 +210,7 @@ export function venueWords(
   p: Position,
   action: VenueAction,
   account?: string,
-): Pick<CardAction, 'label' | 'confirm' | 'tag' | 'verb' | 'summary' | 'terms'> {
+): Pick<CardAction, 'label' | 'confirm' | 'tag' | 'verb' | 'summary' | 'terms' | 'review'> {
   const name = `${p.symbol} ${p.side}`
   const where = venueAccount(p, account)
   // Quantities exactly as sent: the venue's precision, never compacted.
@@ -228,6 +237,17 @@ export function venueWords(
           { text: `Est. P/L ${estPnl(closePnl(p, size))} before fees`, tone: 'normal' },
           { text: where, tone: 'normal' },
         ],
+        // Lens 3.0: the position before and after, from the same sizes, and the price it fills near.
+        review: {
+          rows: [
+            {
+              label: 'Size',
+              before: glanceQty(heldSize).slice(0, 12),
+              after: all ? 'closed' : `${glanceQty(heldSize - size)} ${p.symbol}`.slice(0, 16),
+            },
+          ],
+          price: `Near ${usd(p.markPrice)} ${GLYPH.dot} market order, may move`,
+        },
       }
     }
     case 'stop':
@@ -262,6 +282,12 @@ export function venueWords(
               { text: hit, tone: 'normal' as const },
             ]),
       ]
+      // Lens 3.0's ladder: where the new trigger lands between liquidation, entry and the mark.
+      const rung = (label: string, px: number, key?: boolean) => ({
+        label: `${label} ${glancePrice(px)}`.slice(0, 12),
+        price: px,
+        ...(key ? { key } : {}),
+      })
       return {
         label: `Set ${word} ${action.distancePct}% away`,
         tag: `${action.distancePct}%`,
@@ -269,6 +295,22 @@ export function venueWords(
         verb: isStop ? 'set stop' : 'set target',
         terms,
         confirm,
+        review: {
+          rows: [
+            {
+              label: isStop ? 'Stop' : 'Target',
+              before: had === null ? 'none' : glancePrice(had),
+              after: glancePrice(price),
+            },
+          ],
+          price: `Mark ${usd(p.markPrice)}`,
+          levels: [
+            ...(p.liquidationPrice !== null ? [rung('LIQ', p.liquidationPrice, true)] : []),
+            rung(isStop ? 'STOP' : 'TARGET', price, true),
+            rung('ENTRY', p.entryPrice),
+          ],
+          mark: p.markPrice,
+        },
       }
     }
     case 'clearStop':
@@ -434,6 +476,14 @@ export function positionCard(
     ],
     actions: positionActions(p, presets, account),
     row: positionRow(p),
+    // Lens 3.0: the app's mark, and Detail's four numbers under the chart (or beside the ring).
+    venue: p.venue,
+    facts: [
+      ['Mark', usd(p.markPrice)],
+      ['P/L', signedUsd(p.unrealizedPnlUsd).slice(0, 20)],
+      ['Size', `${glanceQty(p.size)} ${p.symbol}`.slice(0, 20)],
+      ['To liq', liq === null ? 'unknown' : liqFrom(liq)],
+    ],
   }
 }
 

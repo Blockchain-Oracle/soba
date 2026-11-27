@@ -379,6 +379,8 @@ socket = connectSocket({
         return
       case 'shortcuts':
         setShortcuts(message.items)
+        // The lens lists them too (More → Shortcuts).
+        navigator.setShortcuts(message.items)
         return
       case 'prefs':
         // Voice always listens with the glasses' own microphones (no phone-mic choice).

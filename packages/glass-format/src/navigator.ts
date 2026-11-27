@@ -9,6 +9,7 @@ import {
   LENS,
   type LensActivity,
   SETUP_TRY_ACTION,
+  type ShortcutSummary,
 } from '@soba/core'
 import {
   actionsView,
@@ -24,6 +25,22 @@ import {
   type ViewContext,
   voiceView,
 } from './index'
+import {
+  awayLayout,
+  callLayout,
+  checklistLayout,
+  codeLayout,
+  detailLayout,
+  frameLayout,
+  homeLayout,
+  legendLayout,
+  listLayout,
+  pulseLayout,
+  reviewLayout,
+  stripLayout,
+  voiceLayout,
+  withLayout,
+} from './lens3-screens'
 import {
   type ActivityEntry,
   activityView,
@@ -104,6 +121,8 @@ type Screen =
   | { k: 'record'; item: LensActivity }
   | { k: 'fills'; item: LensActivity; sel: number }
   | { k: 'help'; page: number }
+  /** More → Shortcuts: the account's shortcuts, on or off, each with its rule. */
+  | { k: 'shortcuts'; index: number; id?: string }
   /** A card's actions. Deck cards are looked up live; a notice's card is kept as it came. */
   | { k: 'actions'; card: Card; live: boolean; sel: number; id?: string }
   /**
@@ -145,6 +164,7 @@ const PASSIVE = new Set<Screen['k']>([
   'group',
   'activity',
   'cards',
+  'shortcuts',
 ])
 
 /** A holding: it opens as Detail, with its chart and its risk in words. */
@@ -230,6 +250,8 @@ export class Navigator {
   private deck: Card[] = []
   private stack: Screen[] = [{ k: 'home', index: 0 }]
   private activity: LensActivity[] = []
+  /** The account's shortcuts, as the phone page lists them. */
+  private shortcuts: ShortcutSummary[] = []
   private activityMore = false
   /** Where the next older page starts, as the server gave it. */
   private activityCursor: string | undefined = undefined
@@ -316,6 +338,7 @@ export class Navigator {
     const glasses = groups.find((g) => g.key === 'glasses')
     return [
       ...head.map((g) => ({ key: g.key, label: g.label, group: g })),
+      ...(this.shortcuts.length ? [{ key: 'shortcuts', label: 'Shortcuts' }] : []),
       ...(glasses ? [{ key: glasses.key, label: glasses.label, group: glasses }] : []),
       { key: 'help', label: 'How to use' },
     ]
@@ -530,6 +553,24 @@ export class Navigator {
     if (!this.organised || this.top.k === 'sending') return
     this.openActivity()
     this.emit()
+  }
+
+  /**
+   * The account's shortcuts (the same list the phone page switches): More →
+   * Shortcuts shows them. A list on the lens keeps its place; emptied, it closes.
+   */
+  setShortcuts(items: ShortcutSummary[]): void {
+    this.shortcuts = items
+    const top = this.top
+    if (top.k === 'shortcuts') {
+      if (!items.length) this.pop()
+      else {
+        const at = top.id ? items.findIndex((item) => item.id === top.id) : -1
+        const index = at >= 0 ? at : clamp(top.index, items.length)
+        this.replaceTop({ k: 'shortcuts', index, id: items[index]?.id })
+      }
+      this.emit()
+    } else if (top.k === 'more') this.emit()
   }
 
   /** Menu → How to use: the three help pages, over the current screen. */
@@ -1120,6 +1161,16 @@ export class Navigator {
         else if (gesture === 'double') this.pop()
         else return false
         return true
+      case 'shortcuts': {
+        // A list to read: they're switched on the phone page or the website, so Tap does nothing.
+        if (step) {
+          const index = clamp(top.index + step, this.shortcuts.length)
+          if (index === top.index) return false
+          this.replaceTop({ k: 'shortcuts', index, id: this.shortcuts[index]?.id })
+        } else if (gesture === 'double') this.pop()
+        else return false
+        return true
+      }
       case 'away':
         if (gesture === 'tap') {
           this.stack.pop()
@@ -1406,6 +1457,7 @@ export class Navigator {
     const item = items[top.sel]
     if (!item) return false
     if (item.key === 'help') this.push({ k: 'help', page: 0 })
+    else if (item.key === 'shortcuts') this.push({ k: 'shortcuts', index: 0, id: this.shortcuts[0]?.id })
     else if (item.group) this.push({ k: 'group', key: item.key, index: 0, id: item.group.cards[0]?.id })
     else return false
     return true
@@ -1647,7 +1699,7 @@ export class Navigator {
   // ── The screen ────────────────────────────────────────────────────────────
 
   view(ctx: ViewContext): GlassView | null {
-    const view = this.withWaiting(this.build(ctx), ctx)
+    const view = this.withWaiting(this.lens3(this.build(ctx), ctx), ctx)
     this.built = view ? { top: this.top, view } : null
     return view
   }
@@ -1664,6 +1716,80 @@ export class Navigator {
     const on = Math.floor(ctx.now / LENS.waitingBlinkMs) % 2 === 0
     const mark = `${on ? GLYPH.up : ' '}${count}`
     return { ...view, headerRight: view.headerRight ? `${view.headerRight} ${mark}` : mark }
+  }
+
+  /**
+   * Lens 3.0 (plan R7): the screen's template, where the glasses draw pictures.
+   * The view's words are untouched; the layout adds what the pictures show.
+   */
+  private lens3(view: GlassView | null, ctx: ViewContext): GlassView | null {
+    if (!view || !ctx.pictures) return view
+    const top = this.top
+    const cardOf = (id: string) => this.card(id)
+    switch (top.k) {
+      case 'home': {
+        const layout = homeLayout(this.deck, top.index)
+        return layout ? { ...view, layout } : view
+      }
+      case 'app': {
+        const app = this.card(top.card)
+        if (!app?.entries) return view
+        const index = clamp(top.index, app.entries.length)
+        // The Watchlist runs its pulse line; an app's home lists its holdings as bars or meters.
+        if (app.id === 'watchlist') {
+          const layout = pulseLayout(app.entries, index)
+          return layout ? { ...view, layout } : view
+        }
+        return withLayout(view, listLayout(app.entries, index, cardOf))
+      }
+      case 'choose': {
+        const apps = this.tradeApps()
+        const layout = apps.length ? stripLayout(apps, clamp(top.index, apps.length)) : undefined
+        return layout ? { ...view, layout } : view
+      }
+      case 'cards': {
+        const card = this.deck[top.index]
+        const layout = card ? codeLayout(card) : undefined
+        return layout ? { ...view, layout } : view
+      }
+      case 'help': {
+        const layout = legendLayout(HELP_PAGES[clamp(top.page, HELP_PAGES.length)] ?? [])
+        return layout ? { ...view, layout } : view
+      }
+      case 'shortcuts': {
+        const layout = checklistLayout(this.shortcuts, clamp(top.index, this.shortcuts.length))
+        return layout ? { ...view, layout } : view
+      }
+      case 'needs': {
+        const list = this.card('needs')?.entries ?? []
+        return withLayout(view, listLayout(list, clamp(top.index, list.length), cardOf))
+      }
+      case 'detail': {
+        const card = this.card(top.id)
+        const layout = card ? detailLayout(card) : undefined
+        return layout ? { ...view, layout } : view
+      }
+      case 'review': {
+        const sizes = sizesOf(top.card, top.actionId)
+        const action = sizes?.options[sizes.index]
+        const layout = action ? reviewLayout(action, sizes) : undefined
+        return layout ? { ...view, layout } : view
+      }
+      case 'frame': {
+        const layout = frameLayout(top.card, top.sel, ctx.now)
+        return layout ? { ...view, layout } : view
+      }
+      case 'notice': {
+        const layout = callLayout(top.card)
+        return layout ? { ...view, layout } : view
+      }
+      case 'voice':
+        return { ...view, layout: voiceLayout(top.phase, top.text) }
+      case 'away':
+        return { ...view, layout: awayLayout(top.items, ctx.now) }
+      default:
+        return view
+    }
   }
 
   private build(ctx: ViewContext): GlassView | null {
@@ -1822,6 +1948,26 @@ export class Navigator {
         return fillsView(top.item, top.sel, modeLabel(top.item.mode) || this.mode, ctx)
       case 'help':
         return helpView(top.page, ctx)
+      case 'shortcuts': {
+        const on = this.shortcuts.filter((item) => item.on).length
+        return listView(
+          {
+            header: [
+              ['Shortcuts', `${on} on`, this.mode].filter(Boolean).join(' · '),
+              `Shortcuts · ${on} on`,
+              'Shortcuts',
+            ],
+            rows: this.shortcuts.map((item) => ({
+              text: `${item.name} · ${item.on ? 'on' : 'off'}`,
+              dim: !item.on,
+              tap: null,
+            })),
+            selected: clamp(top.index, this.shortcuts.length),
+            back: 'back',
+          },
+          ctx,
+        )
+      }
     }
   }
 }

@@ -1,6 +1,17 @@
 {
   "workspaces": {
-    "apps/web": { "entry": ["scripts/scenes/{generate,finalize}.mjs"] },
-    "apps/api": { "entry": ["scripts/*.ts"] }
-  }
+    "apps/web": {
+      "entry": ["scripts/film/{stills,clips,finalize}.mjs", "scripts/lens-logos.mjs"]
+    },
+    "apps/api": {
+      "entry": ["scripts/*.ts"]
+    },
+    "apps/glasses": {
+      "entry": ["src/dev/lens3.ts"]
+    },
+    "packages/glass-format": {
+      "entry": ["scripts/*.ts"]
+    }
+  },
+  "ignoreBinaries": ["ffmpeg", "ffprobe"]
 }

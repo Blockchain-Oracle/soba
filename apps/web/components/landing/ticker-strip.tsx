@@ -2,63 +2,62 @@
 
 import { formatCents, formatUsdPrice } from '@soba/glass-format'
 import Image from 'next/image'
+import { AssetIcon } from '@/components/kit/asset-icon'
 import { cn } from '@/lib/utils'
 import { useDemoFeed } from './demo-feed'
 
 const pct = (value: number) => `${value >= 0 ? '+' : '−'}${Math.abs(value * 100).toFixed(2)}%`
+/** One full pass of the banner, in seconds: slow enough to read a price as it goes by. */
+const PASS_S = 48
 
 /**
- * The live market strip under the header: Hyperliquid mids with their 24-hour
- * change, and one prediction market people are trading now. Real numbers,
- * refreshed every few seconds; it scrolls sideways on phones.
+ * The live banner across the top (Abu's pick l10; 21st.dev "Marquee" pattern):
+ * Hyperliquid mids with their 24-hour change and real coin marks, and one
+ * prediction market people are trading now, moving slowly from right to left.
+ * Real numbers, refreshed every few seconds. Pointing at it holds it still;
+ * with reduced motion it stands still and scrolls by hand. Until the first
+ * prices arrive it shows their shapes, never an empty bar.
  */
 export function TickerStrip() {
   const { ticker, live } = useDemoFeed()
-  if (!ticker || ticker.quotes.length === 0)
-    return <div aria-hidden className="h-10 border-b border-hairline" />
-  const market = ticker.market
+  const quotes = ticker?.quotes ?? []
+  const market = ticker?.market
 
-  return (
-    <section aria-label="Live markets" className="border-b border-hairline bg-surface">
-      <div
-        // Scrolls sideways on narrow screens, so keyboards can reach it too.
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be focusable
-        tabIndex={0}
-        className="relative mx-auto flex h-10 max-w-[1284px] items-center gap-6 overflow-x-auto px-4 text-[13px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        <span className="flex shrink-0 items-center gap-1.5 font-medium text-muted-ink">
-          <span
-            aria-hidden
-            className={cn('size-1.5 rounded-full', live ? 'animate-pulse bg-status' : 'bg-muted-ink')}
-          />
-          Live
-        </span>
-        {ticker.quotes.map((q) => (
-          <span key={q.symbol} className="num flex shrink-0 items-center gap-2">
-            <span className="font-medium text-ink">{q.symbol}</span>
-            <span className="text-body">{formatUsdPrice(q.price)}</span>
-            {q.changePct !== null && (
-              <span className={q.changePct >= 0 ? 'text-up' : 'text-down'}>{pct(q.changePct)}</span>
-            )}
-          </span>
-        ))}
-        {market && (
+  const items = (copy: number) => (
+    <ul
+      aria-hidden={copy > 0 || undefined}
+      className="flex shrink-0 items-center gap-8 pr-8 [animation:soba-banner_var(--pass)_linear_infinite] group-hover:[animation-play-state:paused] motion-reduce:animate-none"
+    >
+      {quotes.map((q) => (
+        <li key={q.symbol} className="num flex shrink-0 items-center gap-2">
+          {/* The coin's real mark (Abu, C58), the same icon as on Markets. */}
+          <AssetIcon symbol={q.symbol} size="sm" />
+          <span className="font-semibold text-on-stage">{q.symbol}</span>
+          <span className="text-on-stage-dim">{formatUsdPrice(q.price)}</span>
+          {q.changePct !== null && (
+            <span className={q.changePct >= 0 ? 'text-up' : 'text-down'}>{pct(q.changePct)}</span>
+          )}
+        </li>
+      ))}
+      {market && (
+        <li className="flex shrink-0">
           <a
             href={market.url}
             target="_blank"
             rel="noreferrer"
-            className="num flex min-w-0 shrink-0 items-center gap-2 rounded-[6px] text-body transition-colors hover:text-ink"
+            tabIndex={copy > 0 ? -1 : undefined}
+            className="num flex items-center gap-2 text-on-stage-dim transition-colors hover:text-on-stage"
           >
             <Image
               src="/logos/polymarket.png"
               alt=""
-              className="size-4 rounded-[4px]"
-              width={16}
-              height={16}
+              className="size-5 rounded-[5px]"
+              width={20}
+              height={20}
             />
             <span className="sr-only">Polymarket: </span>
             <span className="max-w-[340px] truncate">{market.title}</span>
-            <span className="font-medium text-ink">
+            <span className="font-semibold text-on-stage">
               {market.outcome} {formatCents(market.price)}
             </span>
             {market.change !== null && Math.abs(market.change) >= 0.005 && (
@@ -69,8 +68,45 @@ export function TickerStrip() {
             )}
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
-        )}
-      </div>
+        </li>
+      )}
+    </ul>
+  )
+
+  return (
+    <section
+      aria-label="Live markets"
+      className="relative flex h-9 items-center border-b border-white/6 bg-black/60 text-[13px] backdrop-blur-md"
+    >
+      <span className="z-10 flex h-full shrink-0 items-center gap-1.5 bg-black/60 pr-3 pl-4 font-medium text-on-stage-dim">
+        <span
+          aria-hidden
+          className={cn('size-1.5 rounded-full', live ? 'animate-pulse bg-status' : 'bg-on-stage-dim')}
+        />
+        Live
+      </span>
+      {quotes.length ? (
+        <div
+          className="group flex min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_4%,#000_96%,transparent)] motion-reduce:overflow-x-auto"
+          style={{ ['--pass' as string]: `${PASS_S}s` }}
+        >
+          {items(0)}
+          {items(1)}
+        </div>
+      ) : (
+        // The prices' shapes until the first ones arrive.
+        <div aria-hidden className="flex min-w-0 flex-1 items-center gap-8 overflow-hidden pl-1">
+          {[88, 76, 82, 92, 70, 240].map((w, i) => (
+            <span
+              // biome-ignore lint/suspicious/noArrayIndexKey: fixed placeholder shapes
+              key={i}
+              className="h-3.5 shrink-0 animate-pulse rounded-full bg-white/10"
+              style={{ width: w }}
+            />
+          ))}
+        </div>
+      )}
+      <style>{'@keyframes soba-banner{from{transform:translateX(0)}to{transform:translateX(-100%)}}'}</style>
     </section>
   )
 }

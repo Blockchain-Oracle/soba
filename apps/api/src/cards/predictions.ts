@@ -238,6 +238,14 @@ export function predictionCard(
     body: lines.map((text, i) => ({ text, tone: i === 0 || text === price ? 'bright' : 'normal' })),
     actions,
     row: predictionRow(p, now),
+    // Lens 3.0: the app's mark, and Detail's numbers under the bet's chart.
+    venue: p.venue,
+    facts: [
+      ['Price', `${p.outcome} ${formatCents(p.price)}`.slice(0, 20)],
+      ['Bought at', formatCents(p.avgPrice)],
+      ['Shares', formatQty(p.shares).slice(0, 20)],
+      ['P/L', signedUsd(p.pnlUsd).slice(0, 20)],
+    ],
   }
 }
 

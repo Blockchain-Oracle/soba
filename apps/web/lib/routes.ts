@@ -38,9 +38,11 @@ export const betRoute = (slug: string, tokenId?: string) =>
 /** The coin the Trade tab opens when none is picked. */
 export const DEFAULT_TRADE_COIN = 'BTC'
 
-/** Landing page chapters (anchors). */
+/** Landing page chapters (anchors), in page order. */
 export const LANDING_SECTIONS = [
-  { href: '/#how', label: 'How it works' },
+  { href: '/#film', label: 'The day' },
+  { href: '/#try', label: 'Try it' },
   { href: '/#apps', label: 'Apps' },
-  { href: '/#safety', label: 'Safety' },
+  { href: '/#glasses', label: 'Glasses' },
+  { href: '/#questions', label: 'Questions' },
 ] as const

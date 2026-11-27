@@ -246,6 +246,8 @@ export function appCard(input: AppHomeInput): Card {
     ...(value ? { stat: value } : {}),
     ...(input.blocked ? { off: reasonHere(input.blocked.copy, conn.venue).slice(0, 40) } : {}),
     app: conn.id,
+    // Lens 3.0: Home's rows and the Apps strip draw the app's own mark.
+    venue: conn.venue,
     body: [
       { text: [value ? `${value} total` : null, free].filter(Boolean).join(DOT) || what, tone: 'bright' },
       { text: what, tone: 'normal' },

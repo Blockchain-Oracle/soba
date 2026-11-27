@@ -9,7 +9,9 @@
     "./navigator": "./src/navigator.ts",
     "./screens": "./src/screens.ts",
     "./pictures": "./src/pictures.ts",
-    "./socket": "./src/socket.ts"
+    "./socket": "./src/socket.ts",
+    "./frame": "./src/lens3.ts",
+    "./dev-samples": "./src/dev-samples.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
@@ -20,6 +22,7 @@
     "g2-kit": "0.4.0"
   },
   "devDependencies": {
+    "@evenrealities/pretext": "0.1.4",
     "@types/node": "24.19.2",
     "tsx": "4.23.15",
     "typescript": "5.9.3"
