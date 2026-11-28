@@ -2,8 +2,11 @@
 export const ROUTES = {
   home: '/',
   privacy: '/privacy',
+  terms: '/terms',
   /** Try (`37-`): Sōba's practice accounts lent to a visitor, every feature, no sign-up. */
   try: '/try',
+  /** Getting Sōba onto a G2: the Even app, Even Hub (or the Beta), then link. */
+  get: '/get',
   /** The walkthrough film and the Testnet proof. */
   demo: '/demo',
   /** The pretend-money sandbox: paused, unlinked, until the sandbox conversation (R6-14). */
@@ -42,9 +45,10 @@ export const DEFAULT_TRADE_COIN = 'BTC'
 
 /** Landing page chapters (anchors), in page order. */
 export const LANDING_SECTIONS = [
-  { href: '/#film', label: 'The day' },
-  { href: '/#try', label: 'Try it' },
-  { href: '/#apps', label: 'Apps' },
-  { href: '/#glasses', label: 'Glasses' },
-  { href: '/#questions', label: 'Questions' },
+  { href: '/#film', label: 'The day', hint: 'A trading day, through the lens' },
+  { href: '/#try', label: 'Try it', hint: 'The real lens, in your browser' },
+  { href: '/#apps', label: 'Apps', hint: 'The eight apps Sōba connects' },
+  { href: '/#glasses', label: 'Glasses', hint: 'Even G2, and how you act on it' },
+  { href: '/#get', label: 'Get it', hint: 'On your G2 in three steps' },
+  { href: '/#questions', label: 'Questions', hint: 'Keys, money, practice' },
 ] as const

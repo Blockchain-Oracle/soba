@@ -70,7 +70,12 @@ export function GlassesSettings() {
         ) : glasses.isError ? (
           <InlineAlert tone="error">Your glasses didn’t load. Refresh to try again.</InlineAlert>
         ) : !linked ? (
-          <p className="text-sm text-muted-ink">None yet. Open Sōba on your G2 and type the code it shows.</p>
+          <p className="text-sm text-muted-ink">
+            None yet. Open Sōba on your G2 and type the code it shows.{' '}
+            <Link href={ROUTES.get} className="text-accent-ink hover:underline">
+              Not on your G2 yet?
+            </Link>
+          </p>
         ) : (
           <ul>
             {glasses.data?.map((pair, i) => (

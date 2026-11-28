@@ -11,6 +11,10 @@ const sections = [
     body: 'Sōba stores your sign-in details, linked devices, wallet addresses and the accounts you connect. It reads balances and positions to show your portfolio and records activity so you can see what happened. Exchange credentials and trading keys are encrypted in storage.',
   },
   {
+    title: 'Sōba on your G2',
+    body: 'The Sōba plugin in the Even Realities app asks for three permissions. Network: it talks only to api.usesoba.xyz, to show your accounts and send the actions you confirm. Glasses microphone, and the phone microphone if you choose it for voice: audio is captured only while you hold the temple, streamed to Sōba and on to ElevenLabs for transcription, and not stored. The words heard are used to answer that one request. The plugin holds no keys; it remembers its link to your account on the phone until you unlink.',
+  },
+  {
     title: 'Telegram and Ask Sōba',
     body: 'Linking Telegram lets Sōba deliver the alerts and receipts you choose. When you allow call reading, Sōba sends call text or images to OpenAI to extract trade details. It keeps the resulting ticket and its status. You can change consent with /privacy in the bot. Spoken requests use ElevenLabs for transcription. Ask Sōba uses OpenAI to interpret requests.',
   },

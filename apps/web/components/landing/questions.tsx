@@ -22,7 +22,7 @@ const QUESTIONS = [
   },
   {
     q: 'Which glasses does it work with?',
-    a: 'Even Realities G2. Install Sōba from the Even Hub, then link it once with the code it shows.',
+    a: 'Even Realities G2. Add Sōba in the Even Realities app (from Even Hub, or the Beta while Even reviews it: usesoba.xyz/get), then link it once with the code it shows.',
   },
   {
     q: 'Is it free?',

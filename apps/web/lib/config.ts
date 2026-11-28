@@ -13,5 +13,9 @@ export const GITHUB_URL = 'https://github.com/Blockchain-Oracle/soba'
 /** Sōba's Telegram bot. */
 export const TELEGRAM_BOT_URL = 'https://t.me/soba1_bot'
 
+/** The Even Realities app (G2's phone app), where Sōba runs: iPhone and Android. */
+export const EVEN_APP_IOS_URL = 'https://apps.apple.com/app/even-realities/id6747017725'
+export const EVEN_APP_ANDROID_URL = 'https://play.google.com/store/apps/details?id=com.even.sg'
+
 /** Client IDs Sōba accepts for device linking, with the name users recognise. */
 export const KNOWN_DEVICE_CLIENTS = new Map([['soba-glasses', 'Sōba on Even G2 glasses']])

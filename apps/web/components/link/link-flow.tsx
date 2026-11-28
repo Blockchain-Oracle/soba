@@ -336,6 +336,9 @@ export function LinkFlow() {
                   <ClipboardPaste aria-hidden className="size-4" /> Paste code
                 </Button>
               </div>
+              <Link href={ROUTES.get} className="text-sm text-muted-ink hover:text-ink hover:underline">
+                Sōba not on your G2 yet? Get it first
+              </Link>
             </form>
           </Section>
         )}

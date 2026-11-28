@@ -18,6 +18,7 @@ const COLUMNS = [
       { label: 'Try free', href: ROUTES.try },
       ...LANDING_SECTIONS,
       { label: 'Demo', href: ROUTES.demo },
+      { label: 'Get it on G2', href: ROUTES.get },
       { label: 'Docs', href: DOCS_URL },
     ],
   },
@@ -29,6 +30,7 @@ const COLUMNS = [
       { label: 'Your apps', href: ROUTES.app },
       { label: 'Activity', href: ROUTES.activity },
       { label: 'Privacy', href: ROUTES.privacy },
+      { label: 'Terms', href: ROUTES.terms },
     ],
   },
   {

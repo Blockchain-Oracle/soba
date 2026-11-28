@@ -180,10 +180,10 @@ export default async function DemoPage({
                 body: 'Practice accounts Sōba lends you: send a trade through the same read-back as the lens.',
               },
               {
-                href: `${DOCS_URL}/docs/build/run-locally`,
-                kicker: 'In the simulator or on G2',
-                title: 'Run the plugin',
-                body: 'From a fresh clone in a few commands, or install soba.ehpk from the latest release.',
+                href: ROUTES.get,
+                kicker: 'On your G2',
+                title: 'Get Sōba',
+                body: 'In the Even Realities app: from Even Hub, or the Beta while Even reviews it. Then one code.',
               },
               {
                 href: TELEGRAM_BOT_URL,

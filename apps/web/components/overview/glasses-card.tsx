@@ -108,6 +108,12 @@ function LinkGlassesCard() {
       <Link href={ROUTES.link} className={buttonClasses('primary', 'md', 'mt-3 w-full')}>
         Type the code here instead
       </Link>
+      <Link
+        href={ROUTES.get}
+        className="mt-3 block text-center text-sm text-muted-ink hover:text-ink hover:underline"
+      >
+        Sōba not on your G2 yet? Get it
+      </Link>
     </Card>
   )
 }

@@ -1,15 +1,17 @@
 'use client'
 
-import { Menu, X } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, Menu, X } from 'lucide-react'
 import { motion, useMotionValueEvent, useScroll } from 'motion/react'
+import Image from 'next/image'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
+import { NavigationMenu } from 'radix-ui'
+import { type ReactNode, useState } from 'react'
+import { EvenMark } from '@/components/brand/even-mark'
 import { GithubMark } from '@/components/brand/github-mark'
 import { LogoMark } from '@/components/brand/logo'
 import { buttonClasses } from '@/components/ui/button'
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer'
-import { DOCS_URL, GITHUB_URL } from '@/lib/config'
+import { DOCS_URL, GITHUB_URL, TELEGRAM_BOT_URL } from '@/lib/config'
 import { LANDING_SECTIONS, ROUTES } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import { TickerStrip } from './ticker-strip'
@@ -17,19 +19,54 @@ import { TickerStrip } from './ticker-strip'
 /** Past this far down, scrolling on hides the bar (the film gets the whole screen); scrolling up brings it back. */
 const HIDE_AFTER_PX = 160
 
+/** Everything that isn't a landing section, each with what it is in a line. */
+const RESOURCES: { href: string; label: string; hint: string; icon: ReactNode; external?: boolean }[] = [
+  {
+    href: ROUTES.demo,
+    label: 'Demo',
+    hint: 'The walkthrough and every Testnet trade',
+    icon: <span className="size-2 rounded-full bg-lens" />,
+  },
+  {
+    href: DOCS_URL,
+    label: 'Docs',
+    hint: 'How every part works',
+    icon: <span className="font-mono text-[11px] text-white/70">{'{}'}</span>,
+    external: true,
+  },
+  {
+    href: TELEGRAM_BOT_URL,
+    label: 'Telegram bot',
+    hint: '@soba1_bot, alerts and Ask',
+    icon: <Image src="/logos/telegram.svg" alt="" width={16} height={16} unoptimized />,
+    external: true,
+  },
+  {
+    href: GITHUB_URL,
+    label: 'GitHub',
+    hint: 'The code, MIT licensed',
+    icon: <GithubMark className="size-4 text-white/80" />,
+    external: true,
+  },
+]
+
+const trigger =
+  'group inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-sm font-medium text-on-stage-dim transition-colors hover:text-on-stage data-[state=open]:bg-white/8 data-[state=open]:text-on-stage'
+
+const panel =
+  'absolute top-full left-0 mt-2 rounded-2xl border border-white/10 bg-[#0b0f0e]/95 p-2 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.9)] backdrop-blur-xl data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95'
+
 /**
- * The landing's bar (21st.dev "Floating Glassmorphic Navbar with Morphing Pill
- * Indicator", reworked for the film): the live price banner across the top,
- * and under it one dark glass capsule floating over the picture. A pill slides
- * to the link you point at, or to the section on screen. While you scroll down
- * into the film it steps out of the way; any scroll up brings it back.
+ * The site bar: the live price banner, then one dark glass capsule floating over
+ * the picture. Two menus (Product: the landing's chapters; Resources: demo,
+ * docs, bot, code), in Appwrite's dark dropdown pattern with a line for each
+ * item, then "Get on G2" with Even's mark, Sign in and Try free. While you
+ * scroll down into the film it steps out of the way; any scroll up brings it back.
  */
 export function SiteHeader() {
   const { scrollY } = useScroll()
   const [hidden, setHidden] = useState(false)
   const [open, setOpen] = useState(false)
-  const [hovered, setHovered] = useState<string | null>(null)
-  const active = useSectionOnScreen()
 
   useMotionValueEvent(scrollY, 'change', (y) => {
     const before = scrollY.getPrevious() ?? 0
@@ -37,8 +74,6 @@ export function SiteHeader() {
     if (next !== hidden) setHidden(next)
   })
 
-  const lit = hovered ?? active
-  const onDemo = usePathname() === ROUTES.demo
   return (
     <motion.header
       initial={false}
@@ -52,74 +87,58 @@ export function SiteHeader() {
           aria-label="Sōba"
           className="mx-auto flex h-14 max-w-[1080px] items-center justify-between gap-3 rounded-full border border-white/10 bg-[#0b0f0e]/70 pr-2 pl-5 shadow-[0_12px_40px_-14px_rgba(0,0,0,0.8)] backdrop-blur-xl"
         >
-          <Link
-            href="/"
-            className="flex items-center gap-2.5 text-lg font-semibold tracking-[-0.03em] text-on-stage"
-          >
-            <LogoMark />
-            Sōba
-          </Link>
+          <div className="flex items-center gap-6">
+            <Link
+              href="/"
+              className="flex items-center gap-2.5 text-lg font-semibold tracking-[-0.03em] text-on-stage"
+            >
+              <LogoMark />
+              Sōba
+            </Link>
 
-          <ul className="flex items-center gap-1 max-md:hidden" onPointerLeave={() => setHovered(null)}>
-            {LANDING_SECTIONS.map((link) => {
-              const on = lit === link.href
-              return (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    aria-current={active === link.href ? 'location' : undefined}
-                    onPointerEnter={(e) => e.pointerType === 'mouse' && setHovered(link.href)}
-                    onFocus={() => setHovered(link.href)}
-                    onBlur={() => setHovered(null)}
-                    className={cn(
-                      'relative isolate flex h-9 items-center rounded-full px-3.5 text-sm font-medium transition-colors duration-200',
-                      on ? 'text-on-stage' : 'text-on-stage-dim hover:text-on-stage',
-                    )}
-                  >
-                    {on && (
-                      <motion.span
-                        layoutId="landing-nav-pill"
-                        aria-hidden
-                        transition={{ type: 'spring', stiffness: 420, damping: 34, mass: 0.8 }}
-                        className="absolute inset-0 -z-10 rounded-full bg-white/10"
-                      />
-                    )}
-                    {link.label}
-                  </Link>
-                </li>
-              )
-            })}
-            <li>
-              <Link
-                href={ROUTES.demo}
-                aria-current={onDemo ? 'page' : undefined}
-                className={cn(
-                  'relative isolate flex h-9 items-center rounded-full px-3.5 text-sm font-medium transition-colors duration-200',
-                  onDemo ? 'bg-white/10 text-on-stage' : 'text-on-stage-dim hover:text-on-stage',
-                )}
-              >
-                Demo
-              </Link>
-            </li>
-            {/* The docs live on their own site: a plain link, no section pill. */}
-            <li>
-              <a
-                href={DOCS_URL}
-                className="relative isolate flex h-9 items-center rounded-full px-3.5 text-sm font-medium text-on-stage-dim transition-colors duration-200 hover:text-on-stage"
-              >
-                Docs
-              </a>
-            </li>
-          </ul>
+            <NavigationMenu.Root delayDuration={80} className="relative max-md:hidden">
+              <NavigationMenu.List className="flex items-center gap-1">
+                <NavigationMenu.Item className="relative">
+                  <NavigationMenu.Trigger className={trigger}>
+                    Product
+                    <ChevronDown
+                      className="size-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180"
+                      aria-hidden
+                    />
+                  </NavigationMenu.Trigger>
+                  <NavigationMenu.Content className={cn(panel, 'grid w-[440px] grid-cols-2 gap-1')}>
+                    {LANDING_SECTIONS.map((s) => (
+                      <MenuLink key={s.href} href={s.href} label={s.label} hint={s.hint} />
+                    ))}
+                  </NavigationMenu.Content>
+                </NavigationMenu.Item>
+                <NavigationMenu.Item className="relative">
+                  <NavigationMenu.Trigger className={trigger}>
+                    Resources
+                    <ChevronDown
+                      className="size-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180"
+                      aria-hidden
+                    />
+                  </NavigationMenu.Trigger>
+                  <NavigationMenu.Content className={cn(panel, 'flex w-[300px] flex-col gap-1')}>
+                    {RESOURCES.map((r) => (
+                      <MenuLink key={r.href} {...r} />
+                    ))}
+                  </NavigationMenu.Content>
+                </NavigationMenu.Item>
+              </NavigationMenu.List>
+            </NavigationMenu.Root>
+          </div>
 
           <div className="flex items-center gap-1.5">
-            <a
-              href={GITHUB_URL}
-              aria-label="Sōba on GitHub"
-              className="inline-flex size-10 items-center justify-center rounded-full text-on-stage-dim transition-colors hover:text-on-stage max-md:hidden"
+            <Link
+              href={ROUTES.get}
+              className="group relative isolate inline-flex h-10 items-center gap-2 overflow-hidden rounded-full border border-white/12 bg-black px-3.5 text-sm font-medium text-on-stage transition-colors hover:border-white/25 max-md:hidden"
             >
-              <GithubMark className="size-[18px]" />
-            </a>
+              <span aria-hidden className="even-badge-sheen" />
+              <EvenMark lit className="h-3 w-3.5" />
+              Get on G2
+            </Link>
             <Link
               href={ROUTES.signIn}
               className="inline-flex h-10 items-center rounded-full px-4 text-sm font-medium text-on-stage-dim transition-colors hover:text-on-stage max-md:hidden"
@@ -149,33 +168,31 @@ export function SiteHeader() {
                     <X className="size-5" strokeWidth={1.75} aria-hidden />
                   </DrawerClose>
                 </div>
-                <nav aria-label="Sections" className="flex flex-col">
-                  {LANDING_SECTIONS.map((link) => (
-                    <Link
-                      key={link.href}
-                      href={link.href}
-                      onClick={() => setOpen(false)}
-                      className="flex h-14 items-center border-b border-hairline text-lg font-medium text-ink"
-                    >
-                      {link.label}
+                <Link
+                  href={ROUTES.get}
+                  onClick={() => setOpen(false)}
+                  className="relative isolate mt-1 flex h-14 items-center gap-3 overflow-hidden rounded-2xl bg-black px-4 text-white"
+                >
+                  <span aria-hidden className="even-badge-sheen" />
+                  <EvenMark lit className="h-4 w-5" />
+                  <span className="font-medium">Get Sōba on your G2</span>
+                  <ArrowUpRight className="ml-auto size-4 text-white/60" aria-hidden />
+                </Link>
+                <DrawerGroup title="Product">
+                  {LANDING_SECTIONS.map((s) => (
+                    <Link key={s.href} href={s.href} onClick={() => setOpen(false)} className="drawer-link">
+                      {s.label}
                     </Link>
                   ))}
-                  <Link
-                    href={ROUTES.demo}
-                    onClick={() => setOpen(false)}
-                    className="flex h-14 items-center border-b border-hairline text-lg font-medium text-ink"
-                  >
-                    Demo
-                  </Link>
-                  <a
-                    href={DOCS_URL}
-                    onClick={() => setOpen(false)}
-                    className="flex h-14 items-center border-b border-hairline text-lg font-medium text-ink"
-                  >
-                    Docs
-                  </a>
-                </nav>
-                <div className="mt-5 grid grid-cols-2 gap-2">
+                </DrawerGroup>
+                <DrawerGroup title="Resources">
+                  {RESOURCES.map((r) => (
+                    <a key={r.href} href={r.href} onClick={() => setOpen(false)} className="drawer-link">
+                      {r.label}
+                    </a>
+                  ))}
+                </DrawerGroup>
+                <div className="mt-4 grid grid-cols-2 gap-2">
                   <Link
                     href={ROUTES.signIn}
                     onClick={() => setOpen(false)}
@@ -196,25 +213,59 @@ export function SiteHeader() {
   )
 }
 
-/** The landing section in the middle of the screen now, as its link ("/#film"), or null above the first. */
-function useSectionOnScreen(): string | null {
-  const [on, setOn] = useState<string | null>(null)
-  useEffect(() => {
-    const seen = new Map<string, boolean>()
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) seen.set(e.target.id, e.isIntersecting)
-        const first = LANDING_SECTIONS.find((s) => seen.get(s.href.slice(2)))
-        setOn(first?.href ?? null)
-      },
-      // A section counts once it crosses the middle of the screen.
-      { rootMargin: '-45% 0px -50% 0px' },
-    )
-    for (const s of LANDING_SECTIONS) {
-      const el = document.getElementById(s.href.slice(2))
-      if (el) observer.observe(el)
-    }
-    return () => observer.disconnect()
-  }, [])
-  return on
+/** One item in a menu: what it is and, under it, what you get there. */
+function MenuLink({
+  href,
+  label,
+  hint,
+  icon,
+  external,
+}: {
+  href: string
+  label: string
+  hint: string
+  icon?: ReactNode
+  external?: boolean
+}) {
+  const body = (
+    <>
+      {icon && (
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/8 bg-white/5">
+          {icon}
+        </span>
+      )}
+      <span className="min-w-0">
+        <span className="flex items-center gap-1 text-sm font-medium text-on-stage">
+          {label}
+          {external && <ArrowUpRight className="size-3 text-white/40" aria-hidden />}
+        </span>
+        <span className="mt-0.5 block text-xs text-on-stage-dim">{hint}</span>
+      </span>
+    </>
+  )
+  const classes = 'flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-white/6'
+  return (
+    <NavigationMenu.Link asChild>
+      {external ? (
+        <a href={href} className={classes}>
+          {body}
+        </a>
+      ) : (
+        <Link href={href} className={classes}>
+          {body}
+        </Link>
+      )}
+    </NavigationMenu.Link>
+  )
+}
+
+function DrawerGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="mt-4">
+      <p className="px-1 text-xs font-medium tracking-wide text-muted-ink uppercase">{title}</p>
+      <nav aria-label={title} className="mt-1 grid grid-cols-2 gap-x-3">
+        {children}
+      </nav>
+    </div>
+  )
 }

@@ -4,10 +4,12 @@ import { FilmStory } from '@/components/landing/film/film-story'
 import { Hardware } from '@/components/landing/film/hardware'
 import { Hero } from '@/components/landing/film/hero'
 import { TryLens } from '@/components/landing/film/try-lens'
+import { GetIt } from '@/components/landing/get-it'
 import { Questions } from '@/components/landing/questions'
 import { SiteHeader } from '@/components/landing/site-header'
 import { SiteFooter } from '@/components/site-footer'
 import { loadDemo } from '@/lib/demo-data'
+import { evenHubListed } from '@/lib/even-hub'
 
 /** The demo's numbers are re-read at most this often for the first paint; the socket keeps them live after. */
 export const revalidate = 30
@@ -19,7 +21,7 @@ export const revalidate = 30
  * Every number on it comes from the live public demo.
  */
 export default async function Home() {
-  const initial = await loadDemo()
+  const [initial, listed] = await Promise.all([loadDemo(), evenHubListed()])
   return (
     <DemoFeedProvider initial={initial}>
       <SiteHeader />
@@ -29,6 +31,7 @@ export default async function Home() {
         <TryLens />
         <AppsGrid />
         <Hardware />
+        <GetIt listed={listed} />
         <Questions />
       </main>
       <SiteFooter />

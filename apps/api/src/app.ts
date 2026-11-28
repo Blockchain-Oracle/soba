@@ -14,6 +14,7 @@ import { readTicker } from './market/ticker'
 import { signatureValid } from './nansen/alerts'
 import { onWalletMove } from './nansen/moves'
 import { clientIp } from './net/client-ip'
+import { beta } from './routes/beta'
 import { activityRoutes, connections } from './routes/connections'
 import { demo } from './routes/demo'
 import { earn } from './routes/earn'
@@ -132,6 +133,7 @@ app.route('/api/portfolio', portfolio)
 app.route('/api/demo', demo)
 app.route('/api/sandbox', sandbox)
 app.route('/api/try', tryRoutes)
+app.route('/api/beta', beta)
 app.route('/api/market', market)
 app.route('/api/glasses', glasses)
 app.route('/api/trade', trade)

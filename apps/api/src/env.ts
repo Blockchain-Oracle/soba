@@ -41,6 +41,8 @@ const EnvSchema = z.object({
   /** Email codes. Without a provider key, codes are printed to the server log (development only). */
   RESEND_API_KEY: optional,
   EMAIL_FROM: z.string().default('Sōba <sign-in@usesoba.xyz>'),
+  /** Where Beta requests from usesoba.xyz/get are emailed (the Even Hub app owner adds them as testers). */
+  BETA_INBOX: optional,
   /**
    * The server's public IPv4 address(es), comma-separated, shown to users so
    * they can lock exchange keys to Sōba. If unset it is detected at runtime.
