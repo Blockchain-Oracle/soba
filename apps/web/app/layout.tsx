@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Public_Sans } from 'next/font/google'
 import type { ReactNode } from 'react'
 import { MotionProvider } from '@/components/motion-provider'
 import { SITE_ORIGIN } from '@/lib/config'
+import { THEME_BOOT } from '@/lib/theme'
 import './globals.css'
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist', display: 'swap' })
@@ -25,19 +26,27 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  // The top of the render, where the header sits.
-  themeColor: '#030504',
-  colorScheme: 'dark',
+  // The top of each look, where the header sits.
+  themeColor: [
+    { media: '(prefers-color-scheme: dark)', color: '#030504' },
+    { media: '(prefers-color-scheme: light)', color: '#f8faf9' },
+  ],
+  colorScheme: 'dark light',
 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    // One theme: the render's colours, always.
+    // Dark by default; a saved light choice is applied by THEME_BOOT before paint.
     <html
       lang="en"
       data-theme="dark"
+      suppressHydrationWarning
       className={`${geist.variable} ${geistMono.variable} ${lensFont.variable}`}
     >
+      <head>
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: our own constant script, no user input */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+      </head>
       <body className="min-h-dvh antialiased">
         <a
           href="#main"

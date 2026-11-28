@@ -52,7 +52,7 @@ export function SiteFooter() {
   const online = useOnline()
 
   return (
-    <footer className="stage relative overflow-hidden border-t border-white/8">
+    <footer className="stage relative overflow-hidden border-t border-hairline">
       <div className="mx-auto max-w-[1180px] px-5 pt-20 md:px-10 md:pt-24">
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
@@ -67,7 +67,7 @@ export function SiteFooter() {
             </Link>
             <Link
               href={ROUTES.signIn}
-              className="inline-flex h-12 items-center rounded-full border border-white/12 bg-white/5 px-5 font-medium text-on-stage transition-colors hover:bg-white/10"
+              className="inline-flex h-12 items-center rounded-full border border-rule bg-control px-5 font-medium text-on-stage transition-colors hover:bg-control-hover"
             >
               Get started
             </Link>
@@ -75,7 +75,7 @@ export function SiteFooter() {
         </div>
 
         {/* Phones: the links two to a row, so the page ends in one screen, not a long list. */}
-        <div className="mt-16 grid grid-cols-2 gap-x-6 gap-y-10 border-t border-white/8 pt-10 sm:grid-cols-[minmax(0,1.2fr)_repeat(3,minmax(0,1fr))]">
+        <div className="mt-16 grid grid-cols-2 gap-x-6 gap-y-10 border-t border-hairline pt-10 sm:grid-cols-[minmax(0,1.2fr)_repeat(3,minmax(0,1fr))]">
           <div className="col-span-2 flex flex-col gap-3 sm:col-span-1">
             <p className="flex items-center gap-2.5 text-lg font-semibold tracking-[-0.03em] text-on-stage">
               <LogoMark /> Sōba
@@ -125,7 +125,7 @@ export function SiteFooter() {
             <a
               href={GITHUB_URL}
               aria-label="Sōba on GitHub"
-              className="inline-flex size-8 items-center justify-center rounded-full border border-white/10 text-on-stage-dim transition-colors hover:text-on-stage"
+              className="inline-flex size-8 items-center justify-center rounded-full border border-rule text-on-stage-dim transition-colors hover:text-on-stage"
             >
               <GithubMark className="size-4" />
             </a>
@@ -141,7 +141,7 @@ export function SiteFooter() {
           whileInView={{ y: '0%', opacity: 1 }}
           viewport={{ once: true, amount: 0.2 }}
           transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
-          className="absolute inset-x-0 top-0 text-center text-[clamp(140px,30vw,460px)] leading-[0.78] font-semibold tracking-[-0.07em] text-transparent [background-clip:text] [background-image:linear-gradient(180deg,rgba(125,255,180,0.55),rgba(125,255,180,0.08)_70%)] [-webkit-background-clip:text]"
+          className="absolute inset-x-0 top-0 text-center text-[clamp(140px,30vw,460px)] leading-[0.78] font-semibold tracking-[-0.07em] text-transparent [background-clip:text] [background-image:linear-gradient(180deg,var(--soba-watermark-top),var(--soba-watermark-bottom)_70%)] [-webkit-background-clip:text]"
         >
           Sōba
         </motion.p>

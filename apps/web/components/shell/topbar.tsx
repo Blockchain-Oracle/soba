@@ -26,6 +26,7 @@ import { VenueLogo } from '@/components/kit/asset-icon'
 import { Avatar } from '@/components/kit/avatar'
 import { ChangePill, Money } from '@/components/kit/money'
 import { usePrivacy } from '@/components/kit/privacy'
+import { ThemeToggle } from '@/components/theme-toggle'
 import { Button, buttonClasses } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -371,6 +372,7 @@ export function Topbar() {
       <div className="flex items-center gap-1 sm:gap-2">
         <Balances />
         <PrivacyButton />
+        <ThemeToggle />
         {signedIn ? (
           <>
             <ModeSwitch />

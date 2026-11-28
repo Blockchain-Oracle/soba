@@ -29,6 +29,7 @@ const PARTS = [
 export function Hardware() {
   return (
     <section
+      data-theme="dark"
       id="glasses"
       aria-labelledby="hardware-title"
       className="stage scroll-mt-24 overflow-hidden px-5 py-20 md:px-10 md:py-28"

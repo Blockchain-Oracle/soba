@@ -22,7 +22,7 @@ export function BetaButton({ className }: { className?: string }) {
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          'inline-flex h-11 items-center rounded-full border border-white/12 bg-white/5 px-4 text-sm font-medium text-on-stage transition-colors hover:bg-white/10',
+          'inline-flex h-11 items-center rounded-full border border-rule bg-control px-4 text-sm font-medium text-on-stage transition-colors hover:bg-control-hover',
           className,
         )}
       >

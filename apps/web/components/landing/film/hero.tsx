@@ -181,6 +181,7 @@ function FilmHero() {
 
   return (
     <section
+      data-theme="dark"
       ref={stage}
       aria-labelledby="promise"
       className="stage relative h-dvh min-h-[600px] overflow-hidden"
@@ -549,6 +550,7 @@ function StillHero() {
   const lens = useFilmLens()
   return (
     <section
+      data-theme="dark"
       aria-labelledby="promise"
       className="stage relative grid min-h-[80dvh] items-center gap-10 bg-[#0b0f0e] px-5 pt-32 pb-16 md:grid-cols-2 md:px-10"
     >

@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* One theme: <html data-theme="dark"> is fixed, so `dark:` utilities always apply. */
+/* Two themes on <html data-theme>: dark (the render's) by default, light by choice; a section can pin dark. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /*
@@ -69,6 +69,7 @@
   --color-lens: var(--soba-lens);
   --color-lens-dim: var(--soba-lens-dim);
   --color-lens-ground: var(--soba-lens-ground);
+  --color-lens-screen: var(--soba-lens-screen);
 
   /* Older names, kept so every page reads the new look while it is rebuilt. */
   --color-band: var(--soba-sunken);
@@ -185,8 +186,9 @@
   }
 }
 
-/* Light is the default. */
-:root {
+/* Dark is the default; any element with data-theme="dark" pins it for what's inside (the film, the lens). */
+:root,
+[data-theme="dark"] {
   color-scheme: dark;
   /* Surfaces: the render's fog, darkest at the bottom of the stack. */
   --soba-canvas: #090a0d;
@@ -273,10 +275,98 @@
   /* The Finish setup card's soft wash. */
   --soba-wash-1: rgb(255 255 255 / 0.06);
   --soba-wash-2: rgb(255 255 255 / 0.02);
+  /* The footer's big wordmark: lens light fading out. */
+  --soba-watermark-top: rgb(125 255 180 / 0.55);
+  --soba-watermark-bottom: rgb(125 255 180 / 0.08);
   /* The lens is a display: the G2's phosphor green, whatever the page does. */
   --soba-lens: #7dffb4;
   --soba-lens-dim: #3d9b6b;
   --soba-lens-ground: #010604;
+  /* The display itself: black glass in both themes. */
+  --soba-lens-screen: #010604;
+  /* How the lens paints: phosphor light on black glass, glowing, in both themes. */
+  --soba-lens-rgb: 125 255 180;
+  --soba-lens-glow: 3;
+  --soba-lens-img-filter: drop-shadow(0 0 10px rgb(125 255 180 / 0.35));
+  --soba-lens-line: rgb(125 255 180 / 0.035);
+}
+
+/*
+ * Light: the pale end of the same render. The render's black-green becomes the
+ * ink and the main action, its smoky floor becomes the paper (#eef2f0), cards
+ * are white with soft green-tinted shadows, and the lens's own green is the
+ * link and active colour. The lens screen stays a black display with phosphor
+ * light (it is the G2's), framed as a device on the paper; film sections pin dark.
+ */
+[data-theme="light"] {
+  color-scheme: light;
+  --soba-canvas: #eef2f0;
+  --soba-surface: #ffffff;
+  --soba-scrim: rgb(14 23 22 / 0.42);
+  --soba-raised: #ffffff;
+  --soba-sunken: #e4eae7;
+  --soba-control: #e7ece9;
+  --soba-control-hover: #dce3e0;
+  --soba-hairline: rgb(14 23 22 / 0.08);
+  --soba-rule: rgb(14 23 22 / 0.13);
+  --soba-outline: #94a19c;
+  --soba-field: #64726e;
+
+  --soba-ink: #0e1716;
+  --soba-body: #243130;
+  --soba-muted: #586663;
+  --soba-faint: #7c8986;
+
+  --soba-accent: #0e1716;
+  --soba-accent-hover: #1b2422;
+  --soba-accent-ink: #0a7a49;
+  --soba-accent-soft: rgb(10 122 73 / 0.08);
+  --soba-accent-soft-hover: rgb(10 122 73 / 0.13);
+  --soba-on-accent: #f1f7f4;
+  --soba-accent-fill: linear-gradient(180deg, #1b2422 0%, #0e1716 100%);
+
+  --soba-up: #0b8a55;
+  --soba-up-soft: rgb(11 138 85 / 0.1);
+  --soba-down: #cf2f3a;
+  --soba-down-soft: rgb(207 47 58 / 0.09);
+  --soba-on-down: #ffffff;
+  --soba-warn: #9a6100;
+  --soba-warn-soft: rgb(196 125 0 / 0.12);
+  --soba-status: #0f9d63;
+  --soba-focus: #0f9d63;
+  --soba-on-up: #ffffff;
+  --soba-practice: #5b47cf;
+  --soba-practice-soft: rgb(91 71 207 / 0.09);
+
+  --soba-glow: conic-gradient(from 140deg, #0e1716, #8fd3b0, #0f9d63, #e4eae7, #243130, #0e1716);
+  --soba-glow-shadow: 0 12px 30px -16px rgb(14 23 22 / 0.35), 0 0 0 4px rgb(15 157 99 / 0.06);
+
+  --soba-shadow-xs: 0 1px 2px rgb(14 23 22 / 0.05);
+  --soba-shadow-sm:
+    0 1px 2px rgb(14 23 22 / 0.05), 0 4px 14px -8px rgb(14 23 22 / 0.12), 0 0 0 1px rgb(14 23 22 / 0.06);
+  --soba-shadow-md: 0 10px 26px -14px rgb(14 23 22 / 0.22), 0 0 0 1px rgb(14 23 22 / 0.06);
+  --soba-shadow-lg: 0 28px 60px -26px rgb(14 23 22 / 0.3), 0 0 0 1px rgb(14 23 22 / 0.07);
+
+  --soba-stage-base: #eef2f0;
+  --soba-stage-lift: #ffffff;
+  --soba-stage:
+    radial-gradient(70% 55% at 75% 100%, rgb(15 157 99 / 0.07) 0%, transparent 70%),
+    linear-gradient(180deg, #f8fbfa 0%, #eef2f0 55%, #e3e9e6 100%);
+  --soba-on-stage: #0e1716;
+  --soba-on-stage-dim: #566461;
+  --soba-stage-accent: #0e1716;
+  --soba-stage-accent-hover: #1b2422;
+  --soba-stage-on-accent: #f1f7f4;
+  --soba-stage-accent-ink: #0a7a49;
+  --soba-stage-accent-fill: linear-gradient(180deg, #1b2422 0%, #0e1716 100%);
+  --soba-wash-1: rgb(15 157 99 / 0.06);
+  --soba-wash-2: rgb(15 157 99 / 0.015);
+  --soba-watermark-top: rgb(14 23 22 / 0.1);
+  --soba-watermark-bottom: rgb(14 23 22 / 0.015);
+
+  --soba-lens: #0a7a49;
+  --soba-lens-dim: #4f8f70;
+  --soba-lens-ground: #e6eeea;
 }
 
 /*
@@ -586,8 +676,8 @@ html {
 .lens-scanlines {
   background-image: repeating-linear-gradient(
     to bottom,
-    rgba(125, 255, 180, 0.035) 0,
-    rgba(125, 255, 180, 0.035) 1px,
+    var(--soba-lens-line) 0,
+    var(--soba-lens-line) 1px,
     transparent 1px,
     transparent 3px
   );
@@ -838,4 +928,19 @@ html {
   font-size: 1rem;
   font-weight: 500;
   color: var(--color-ink);
+}
+
+/* A lens screenshot (a PNG of lit pixels): glowing phosphor in dark, deep green ink in daylight. */
+.lens-img {
+  filter: var(--soba-lens-img-filter);
+}
+
+/* A lens screen on the page: black glass with a bezel's edge light and a lifted shadow, so on paper it reads as a device. */
+.lens-glass {
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgb(255 255 255 / 0.06), transparent 55%), var(--soba-lens-screen);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    inset 0 0 0 1px rgb(255 255 255 / 0.05),
+    var(--soba-shadow-lg);
 }

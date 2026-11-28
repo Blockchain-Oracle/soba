@@ -6,7 +6,9 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect } from 'react'
 import { SignInCard } from '@/components/auth/sign-in-card'
 import { Logo } from '@/components/brand/logo'
+import { StoreGallery } from '@/components/get/store-gallery'
 import { WalletProvider } from '@/components/providers/wallet-provider'
+import { ThemeToggle } from '@/components/theme-toggle'
 import { authClient, isGuest } from '@/lib/auth-client'
 import { ROUTES } from '@/lib/routes'
 
@@ -32,11 +34,12 @@ export function SignInPage() {
     <div className="flex min-h-dvh flex-col bg-canvas">
       <header className="mx-auto flex h-16 w-full max-w-[1284px] items-center justify-between px-4">
         <Logo />
+        <ThemeToggle />
       </header>
       <main
         id="main"
         tabIndex={-1}
-        className="outline-none mx-auto grid w-full max-w-[1284px] flex-1 grid-cols-1 items-center gap-10 px-4 pb-16 lg:gap-16"
+        className="outline-none mx-auto grid w-full max-w-[1284px] flex-1 grid-cols-1 items-center gap-10 px-4 pb-16 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:gap-20"
       >
         <div className="mx-auto w-full max-w-[420px] lg:mx-0">
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">
@@ -73,6 +76,11 @@ export function SignInPage() {
               />
             </Link>
           )}
+        </div>
+        {/* What the lens shows once you're in: the store's own screens, playing. */}
+        <div className="max-lg:hidden">
+          <p className="mb-4 text-sm font-medium text-muted-ink">On your lens, once you’re in</p>
+          <StoreGallery />
         </div>
       </main>
     </div>

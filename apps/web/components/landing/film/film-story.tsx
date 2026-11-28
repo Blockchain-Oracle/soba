@@ -145,6 +145,7 @@ export function FilmStory() {
 
   return (
     <section
+      data-theme="dark"
       ref={track}
       id="film"
       aria-labelledby="film-title"
@@ -348,7 +349,7 @@ function Credit({ chapter }: { chapter: Chapter }) {
 /** Without motion or WebGL: each chapter as its still, with the real lens drawn flat on it. */
 function StillFilm({ views, phone }: { views: ReturnType<typeof useFilmLens>; phone: boolean }) {
   return (
-    <section aria-labelledby="film-title" className="stage px-4 py-16 md:px-10">
+    <section data-theme="dark" aria-labelledby="film-title" className="stage px-4 py-16 md:px-10">
       <h2 id="film-title" className="text-display text-center text-on-stage">
         One day with Sōba
       </h2>

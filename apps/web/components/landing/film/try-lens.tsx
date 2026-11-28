@@ -80,7 +80,12 @@ export function TryLens() {
   const live = phase === 'on' && glasses.view
   const waiting = phase === 'starting' || (phase === 'on' && !glasses.view)
   return (
-    <section id="try" aria-labelledby="try-title" className="stage scroll-mt-24 px-5 py-20 md:px-10 md:py-28">
+    <section
+      data-theme="dark"
+      id="try"
+      aria-labelledby="try-title"
+      className="stage scroll-mt-24 px-5 py-20 md:px-10 md:py-28"
+    >
       <div className="mx-auto grid max-w-[1180px] items-center gap-10 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div>
           <p className="text-md text-accent-ink">The last chapter is yours</p>

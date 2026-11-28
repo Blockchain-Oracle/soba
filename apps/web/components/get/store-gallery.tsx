@@ -43,7 +43,7 @@ export function StoreGallery({ className }: { className?: string }) {
           if (from !== null && to !== undefined && Math.abs(to - from) > 40) go(at + (to < from ? 1 : -1))
           swipeFrom.current = null
         }}
-        className="relative overflow-hidden rounded-[1.75rem] border border-white/8 bg-[#020403] p-[6%] shadow-[0_40px_120px_-40px_rgb(125_255_180_/_0.25)]"
+        className="relative overflow-hidden lens-glass rounded-[1.75rem] p-[6%]"
       >
         <span
           aria-hidden
@@ -64,7 +64,7 @@ export function StoreGallery({ className }: { className?: string }) {
                 alt={screen.caption}
                 fill
                 sizes="(min-width: 1024px) 560px, 92vw"
-                className="object-contain [filter:drop-shadow(0_0_10px_rgb(125_255_180_/_0.35))]"
+                className="lens-img object-contain"
                 priority={at === 0}
               />
             </motion.div>
@@ -101,7 +101,7 @@ export function StoreGallery({ className }: { className?: string }) {
               onClick={() => go(i)}
               className={cn(
                 'h-1.5 rounded-full transition-all duration-300',
-                i === at ? 'w-5 bg-lens' : 'w-1.5 bg-white/20 hover:bg-white/40',
+                i === at ? 'w-5 bg-status' : 'w-1.5 bg-on-stage/20 hover:bg-on-stage/40',
               )}
             />
           ))}

@@ -124,7 +124,7 @@ export default async function GetPage() {
             </Panel>
 
             <Panel n={3} title="Link it once" note="Open Sōba on your glasses and type the code it shows.">
-              <div className="overflow-hidden rounded-xl border border-white/8 bg-[#020403] p-2">
+              <div className="lens-glass overflow-hidden rounded-xl p-2">
                 <Lens view={CODE_SCREEN} bare />
               </div>
               <Link
@@ -161,9 +161,9 @@ function Panel({
   children: ReactNode
 }) {
   return (
-    <li className="flex min-w-0 flex-col gap-5 rounded-[1.5rem] border border-white/8 bg-white/[0.03] p-6">
+    <li className="flex min-w-0 flex-col gap-5 rounded-[1.5rem] border border-hairline bg-surface p-6 shadow-[var(--soba-shadow-sm)]">
       <div>
-        <p className="font-mono text-xs text-lens">0{n}</p>
+        <p className="font-mono text-xs text-status">0{n}</p>
         <h2 className="mt-2 text-lg font-semibold text-on-stage">{title}</h2>
         <p className="mt-1 text-sm leading-relaxed text-on-stage-dim">{note}</p>
       </div>

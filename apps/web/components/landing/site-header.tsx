@@ -9,6 +9,7 @@ import { type ReactNode, useState } from 'react'
 import { EvenMark } from '@/components/brand/even-mark'
 import { GithubMark } from '@/components/brand/github-mark'
 import { LogoMark } from '@/components/brand/logo'
+import { ThemeToggle } from '@/components/theme-toggle'
 import { buttonClasses } from '@/components/ui/button'
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer'
 import { DOCS_URL, GITHUB_URL, TELEGRAM_BOT_URL } from '@/lib/config'
@@ -31,7 +32,7 @@ const RESOURCES: { href: string; label: string; hint: string; icon: ReactNode; e
     href: DOCS_URL,
     label: 'Docs',
     hint: 'How every part works',
-    icon: <span className="font-mono text-[11px] text-white/70">{'{}'}</span>,
+    icon: <span className="font-mono text-[11px] text-muted-ink">{'{}'}</span>,
     external: true,
   },
   {
@@ -45,16 +46,16 @@ const RESOURCES: { href: string; label: string; hint: string; icon: ReactNode; e
     href: GITHUB_URL,
     label: 'GitHub',
     hint: 'The code, MIT licensed',
-    icon: <GithubMark className="size-4 text-white/80" />,
+    icon: <GithubMark className="size-4 text-ink" />,
     external: true,
   },
 ]
 
 const trigger =
-  'group inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-sm font-medium text-on-stage-dim transition-colors hover:text-on-stage data-[state=open]:bg-white/8 data-[state=open]:text-on-stage'
+  'group inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-sm font-medium text-on-stage-dim transition-colors hover:text-on-stage data-[state=open]:bg-control data-[state=open]:text-on-stage'
 
 const panel =
-  'absolute top-full left-0 mt-2 rounded-2xl border border-white/10 bg-[#0b0f0e]/95 p-2 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.9)] backdrop-blur-xl data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95'
+  'absolute top-full left-0 mt-2 rounded-2xl border border-hairline bg-surface/95 p-2 shadow-[var(--soba-shadow-lg)] backdrop-blur-xl data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95'
 
 /**
  * The site bar: the live price banner, then one dark glass capsule floating over
@@ -85,7 +86,7 @@ export function SiteHeader() {
       <div className="px-3 pt-3">
         <nav
           aria-label="Sōba"
-          className="mx-auto flex h-14 max-w-[1080px] items-center justify-between gap-3 rounded-full border border-white/10 bg-[#0b0f0e]/70 pr-2 pl-5 shadow-[0_12px_40px_-14px_rgba(0,0,0,0.8)] backdrop-blur-xl"
+          className="mx-auto flex h-14 max-w-[1080px] items-center justify-between gap-3 rounded-full border border-hairline bg-surface/75 pr-2 pl-5 shadow-[var(--soba-shadow-md)] backdrop-blur-xl"
         >
           <div className="flex items-center gap-6">
             <Link
@@ -133,12 +134,13 @@ export function SiteHeader() {
           <div className="flex items-center gap-1.5">
             <Link
               href={ROUTES.get}
-              className="group relative isolate inline-flex h-10 items-center gap-2 overflow-hidden rounded-full border border-white/12 bg-black px-3.5 text-sm font-medium text-on-stage transition-colors hover:border-white/25 max-md:hidden"
+              className="group relative isolate inline-flex h-10 items-center gap-2 overflow-hidden rounded-full border border-black/10 bg-black px-3.5 text-sm font-medium text-white transition-colors hover:border-white/25 max-md:hidden"
             >
               <span aria-hidden className="even-badge-sheen" />
               <EvenMark lit className="h-3 w-3.5" />
               Get on G2
             </Link>
+            <ThemeToggle className="max-md:hidden" />
             <Link
               href={ROUTES.signIn}
               className="inline-flex h-10 items-center rounded-full px-4 text-sm font-medium text-on-stage-dim transition-colors hover:text-on-stage max-md:hidden"
@@ -154,13 +156,14 @@ export function SiteHeader() {
             <Drawer open={open} onOpenChange={setOpen}>
               <DrawerTrigger
                 aria-label="Open menu"
-                className="touch-target inline-flex size-10 items-center justify-center rounded-full text-on-stage transition-colors hover:bg-white/10 md:hidden"
+                className="touch-target inline-flex size-10 items-center justify-center rounded-full text-on-stage transition-colors hover:bg-control md:hidden"
               >
                 <Menu className="size-5" strokeWidth={1.75} aria-hidden />
               </DrawerTrigger>
               <DrawerContent className="rounded-t-[20px] border-none bg-surface px-4 pb-[max(20px,env(safe-area-inset-bottom))]">
                 <div className="flex items-center justify-between pt-2 pb-1">
                   <DrawerTitle className="text-sm font-medium text-muted-ink">Menu</DrawerTitle>
+                  <ThemeToggle className="ml-auto" />
                   <DrawerClose
                     aria-label="Close menu"
                     className="inline-flex size-11 items-center justify-center rounded-[12px] text-muted-ink hover:bg-control"
@@ -230,20 +233,20 @@ function MenuLink({
   const body = (
     <>
       {icon && (
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/8 bg-white/5">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-hairline bg-control">
           {icon}
         </span>
       )}
       <span className="min-w-0">
         <span className="flex items-center gap-1 text-sm font-medium text-on-stage">
           {label}
-          {external && <ArrowUpRight className="size-3 text-white/40" aria-hidden />}
+          {external && <ArrowUpRight className="size-3 text-faint" aria-hidden />}
         </span>
         <span className="mt-0.5 block text-xs text-on-stage-dim">{hint}</span>
       </span>
     </>
   )
-  const classes = 'flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-white/6'
+  const classes = 'flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-control'
   return (
     <NavigationMenu.Link asChild>
       {external ? (

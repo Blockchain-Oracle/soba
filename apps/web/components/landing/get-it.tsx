@@ -50,16 +50,10 @@ export function GetIt({ listed }: { listed: boolean }) {
             <div
               // biome-ignore lint/suspicious/noArrayIndexKey: the strip repeats the same screens twice for the loop
               key={i}
-              className="relative aspect-[2/1] w-[min(72vw,420px)] shrink-0 rounded-2xl border border-white/8 bg-[#020403] p-4"
+              className="relative aspect-[2/1] w-[min(72vw,420px)] shrink-0 lens-glass rounded-2xl p-4"
             >
               <div className="relative size-full">
-                <Image
-                  src={s.src}
-                  alt=""
-                  fill
-                  sizes="420px"
-                  className="object-contain [filter:drop-shadow(0_0_8px_rgb(125_255_180_/_0.3))]"
-                />
+                <Image src={s.src} alt="" fill sizes="420px" className="lens-img object-contain" />
               </div>
             </div>
           ))}

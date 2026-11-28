@@ -55,13 +55,25 @@ export function Lens({
       const ctx = el.getContext('2d')
       if (!ctx) return
       ctx.clearRect(0, 0, el.width, el.height)
-      paintFrame(ctx, frame, { scale: el.width / 576, glow: light ? 0 : 3 })
+      // The theme decides the light: phosphor on black glass, or deep green in daylight.
+      const css = getComputedStyle(el)
+      const rgb = css.getPropertyValue('--soba-lens-rgb').trim().split(/\s+/).map(Number)
+      const glow = Number(css.getPropertyValue('--soba-lens-glow')) || 0
+      paintFrame(ctx, frame, {
+        scale: el.width / 576,
+        glow: light ? 0 : glow,
+        ...(rgb.length === 3 && rgb.every(Number.isFinite) ? { rgb: rgb as [number, number, number] } : {}),
+      })
     }
     paint()
     const ro = new ResizeObserver(paint)
     ro.observe(el)
     void document.fonts?.ready.then(paint)
-    return () => ro.disconnect()
+    window.addEventListener('soba-theme', paint)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('soba-theme', paint)
+    }
   }, [frame, light])
 
   return (
@@ -79,7 +91,7 @@ export function Lens({
           bare ? null : <span key={pos} aria-hidden className={cn('absolute size-3 border-outline', pos)} />,
         )}
         <div
-          className={cn('relative aspect-[2/1] w-full overflow-hidden', !light && 'bg-lens-ground')}
+          className={cn('relative aspect-[2/1] w-full overflow-hidden', !light && 'bg-lens-screen')}
           role="img"
           aria-label={spoken ? `Glasses display: ${spoken}` : 'Glasses display'}
         >

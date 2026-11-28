@@ -166,8 +166,12 @@ export function LinkFlow() {
   return (
     <div className="grid w-full items-center gap-8 lg:min-h-[calc(100svh-12rem)] lg:grid-cols-[1.15fr_1fr] lg:gap-14">
       {/* The stage: the glasses rise out of the dark, their light spilling onto the page. On a phone they stay
-          pinned above the form while you type, when the screen is tall enough to fit both. */}
-      <div className="relative order-first max-lg:[@media(min-height:640px)]:sticky max-lg:top-0 max-lg:z-20 max-lg:-mx-4 max-lg:bg-lens-ground max-lg:px-4 max-lg:pt-2 max-lg:pb-1">
+          pinned above the form while you type, when the screen is tall enough to fit both. It stays dark in
+          light mode too: a dark card on the paper. */}
+      <div
+        data-theme="dark"
+        className="relative order-first max-lg:[@media(min-height:640px)]:sticky max-lg:top-0 max-lg:z-20 max-lg:-mx-4 max-lg:bg-lens-ground max-lg:px-4 max-lg:pt-2 max-lg:pb-1 lg:overflow-hidden lg:rounded-2xl lg:bg-lens-ground lg:p-6"
+      >
         <span aria-hidden className="link-aura" data-state={aura} />
         {code && stage === 'code' && <span key={code.length} aria-hidden className="link-beat" />}
         <div className="link-stage relative">
