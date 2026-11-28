@@ -57,7 +57,7 @@ async function sendDue(link: TelegramLinkRow): Promise<void> {
   const { day, hour } = localNow(link.timeZone)
   if (hour < link.summaryHour || link.lastSummaryOn === day) return
   await updateLink(link.userId, { lastSummaryOn: day })
-  // The day as a picture (R6-10); the text if the picture can't be sent.
+  // The day as a picture; the text if the picture can't be sent.
   if (!(await sendPanel(link.chatId, link.userId, 'today')))
     await send(link.chatId, await summaryText(link.userId))
 }

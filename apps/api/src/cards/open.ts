@@ -58,7 +58,7 @@ export function openWords(
   const entry = kind === 'limit' || kind === 'stop' ? (order.price ?? ctx.mark) : ctx.mark
   const qty = order.sizeUsd / entry
   const reduce = order.reduceOnly === true
-  // Never a silent add (bug 2): an order on the side held adds to that position, the other side cuts it.
+  // Never a silent add: an order on the side held adds to that position, the other side cuts it.
   const adds = !reduce && ctx.held === order.side
   const cuts = !reduce && ctx.held !== undefined && ctx.held !== order.side
 

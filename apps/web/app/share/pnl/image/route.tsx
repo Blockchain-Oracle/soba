@@ -11,7 +11,7 @@ const DOWN = '#f8535a'
 const PRACTICE = '#a78bfa'
 
 /**
- * A P/L share card (R6-9), 1200×630: the stage the share image uses (green
+ * A P/L share card, 1200×630: the stage the share image uses (green
  * light from below), the coin, side and leverage, the return in big type,
  * entry → now, and where it was traded. Practice says so. No money amounts.
  */

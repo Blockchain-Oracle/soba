@@ -31,7 +31,7 @@ export function useSetupSteps(): { steps: SetupStep[]; loading: boolean } {
       done: (connections.data ?? []).some((c) => c.status === 'active' || c.status === 'error'),
     },
   ]
-  // An app with no money where it trades (`36-` §7): its page says where it is, and Add money.
+  // An app with no money where it trades: its page says where it is, and Add money.
   const unfunded = portfolio.data?.connections.find((c) => c.money)
   if (unfunded)
     steps.push({

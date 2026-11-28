@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 
 /**
  * Steps for a task that moves on its own (a wallet answers, the server checks
- * a key), from the 21st pick "Wizard Steps" (ddoemonn): a named rail where done
+ * a key), from 21st.dev "Wizard Steps" (ddoemonn): a named rail where done
  * steps get a check and the current one its number, and panels that slide in
  * the direction of travel. Controlled: the flow's state sets `index`. A failed
  * step shows its error on the rail and in its own panel, never elsewhere.

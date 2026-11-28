@@ -221,7 +221,7 @@ export const ServerMessageSchema = z.discriminatedUnion('t', [
         login: z.string().optional(),
         condition: ConditionSchema.optional(),
         warnings: z.array(z.string()).optional(),
-        /** Money isn't where it trades (`36-`): the line, and that Add money fixes it. */
+        /** Money isn't where it trades: the line, and that Add money fixes it. */
         money: z.object({ copy: z.string().max(80), fixCopy: z.string().max(40).nullable() }).optional(),
         health: z.enum(['connecting', 'live', 'stale', 'error']),
         valueUsd: z.number().nullable(),

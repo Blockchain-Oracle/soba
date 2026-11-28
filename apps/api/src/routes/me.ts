@@ -27,7 +27,7 @@ me.put('/mode', async (c) => {
   const userId = c.get('userId')
   const body = z.object({ mode: ModeSchema }).safeParse(await c.req.json().catch(() => null))
   if (!body.success) return c.json({ error: 'Send mode "live" or "test".' }, 400)
-  // A visitor trying Sōba has practice money only: Real needs their own account (bug 45).
+  // A visitor trying Sōba has practice money only: Real needs their own account.
   if (c.get('guest') && body.data.mode === 'live')
     return c.json({ error: 'Real money needs your own account. Sign up free.' }, 403)
   await setViewMode(userId, body.data.mode)

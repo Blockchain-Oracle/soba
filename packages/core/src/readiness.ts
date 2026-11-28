@@ -197,7 +197,7 @@ export const FUND_LINKS = {
 } as const
 
 /**
- * One way to get money to an app, in the order Add money lists them (`36-` §6):
+ * One way to get money to an app, in the order Add money lists them:
  * a move inside the app, its practice top-up, a deposit address, or its own page.
  */
 export type FundRoute =

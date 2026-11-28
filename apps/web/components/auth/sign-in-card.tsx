@@ -17,7 +17,7 @@ import { useWalletSignIn } from '@/lib/use-wallet-sign-in'
 import { shortAddress } from '@/lib/venues'
 
 /**
- * One card for signing in and signing up (§R11): the first sign-in with any
+ * One card for signing in and signing up: the first sign-in with any
  * method creates the account. Wallet (any network), Google and Telegram when
  * this server has them, and a 6-digit email code. `onSignedIn` runs once a
  * session exists; `returnTo` is where Google and Telegram come back to.

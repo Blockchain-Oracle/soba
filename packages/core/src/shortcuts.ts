@@ -406,7 +406,7 @@ export const SHORTCUT_TEMPLATES: ShortcutTemplate[] = [
     when: { k: 'liq', below: 10 },
     do: { k: 'move', to: 'perps', usd: 100 },
   }),
-  // P4 (`36-` Proposals): keep money ready to trade with, moved from spot when free runs low.
+  // P4: keep money ready to trade with, moved from spot when free runs low.
   t('protect-free', 'protect', {
     name: 'Keep money to trade',
     when: { k: 'balance', of: 'free', op: 'below', usd: 50 },

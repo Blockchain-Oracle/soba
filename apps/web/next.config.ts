@@ -17,7 +17,7 @@ const config: NextConfig = {
   async redirects() {
     return [
       { source: '/app/connections', destination: '/app?connect=apps', permanent: true },
-      // R6-9: five places. Old pages land on the tab that took them over.
+      // Old pages land on the tab that took them over.
       { source: '/app/shortcuts', destination: '/app/automate', permanent: true },
       { source: '/app/alerts', destination: '/app/automate?tab=prices', permanent: true },
       { source: '/app/telegram', destination: '/app/settings?tab=telegram', permanent: true },

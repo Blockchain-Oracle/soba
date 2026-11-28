@@ -13,7 +13,7 @@ import { API_ORIGIN } from './config'
  * Auth lives on the API (api.usesoba.xyz); the website is a client of it.
  * Telegram login is a generic OAuth provider, which Better Auth 1.7 exposes
  * through the standard `signIn.social({ provider: 'telegram' })`. Sandbox
- * visitors sign in as guests (`signIn.anonymous()`, plan R5-6).
+ * visitors sign in as guests (`signIn.anonymous()`).
  */
 export const authClient = createAuthClient({
   baseURL: API_ORIGIN,

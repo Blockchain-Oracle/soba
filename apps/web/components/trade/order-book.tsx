@@ -10,7 +10,7 @@ import { type BookLevel, type Trade, useBook, useTrades } from '@/lib/hl-market'
 import { cn } from '@/lib/utils'
 
 /**
- * The order book and the trades tape. No 21st.dev component draws a live
+ * The order book and the trades tape. No ready-made component draws a live
  * book (only depth charts), so this is the plan's one hand-built panel, on the
  * kit's tokens: asks over bids, each row's depth as a tinted bar, the spread
  * between them, and any price one click from the ticket.

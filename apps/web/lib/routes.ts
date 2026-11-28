@@ -1,15 +1,15 @@
-/** Every page's path in one place (§R5), so links never drift from the routes. */
+/** Every page's path in one place, so links never drift from the routes. */
 export const ROUTES = {
   home: '/',
   privacy: '/privacy',
   terms: '/terms',
-  /** Try (`37-`): Sōba's practice accounts lent to a visitor, every feature, no sign-up. */
+  /** Try: Sōba's practice accounts lent to a visitor, every feature, no sign-up. */
   try: '/try',
   /** Getting Sōba onto a G2: the Even app, Even Hub (or the Beta), then link. */
   get: '/get',
   /** The walkthrough film and the Testnet proof. */
   demo: '/demo',
-  /** The pretend-money sandbox: paused, unlinked, until the sandbox conversation (R6-14). */
+  /** The pretend-money sandbox: paused, unlinked, until the sandbox conversation. */
   sandbox: '/sandbox',
   signIn: '/signin',
   link: '/link',

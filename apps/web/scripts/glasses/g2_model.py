@@ -10,7 +10,7 @@ Blender axes: X right, Z up, -Y towards the viewer (the front of the glasses).
   $B -b --factory-startup --python g2_model.py -- apps/web/public/glasses turntable black|crystal 41
   # One frame of it, larger (a page's still): frames, then a size scale, then the frame to render:
   $B -b --factory-startup --python g2_model.py -- <out_dir> turntable black 5 2 1
-  # The live 3D pair for the website (plan §R5.8): the glasses only, as glTF binary, with the
+  # The live 3D pair for the website: the glasses only, as glTF binary, with the
   # display zones as two named planes (hud_L, hud_R) the site paints the lens screen onto:
   $B -b --factory-startup --python g2_model.py -- <out_dir> glb black
 """

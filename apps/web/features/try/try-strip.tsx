@@ -11,7 +11,7 @@ import { TRY_BUSY_KEY } from './start-try'
 const KEEP_MS = 5 * 60_000
 
 /**
- * Above every page while a visitor is trying Sōba (`37-` §4): one line saying
+ * Above every page while a visitor is trying Sōba: one line saying
  * whose accounts these are, and the way to make it theirs. A live violet dot,
  * and a slow light along the edge, like the glasses' own.
  * Keeps the seat while the tab is open; a seat given back meanwhile is lent again.

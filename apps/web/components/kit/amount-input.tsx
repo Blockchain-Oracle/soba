@@ -16,7 +16,7 @@ const num = (v: string) => {
 }
 
 /**
- * One amount box (the 21st pick "Swap Ticket", ssychui): a label row, a big
+ * One amount box (21st.dev "Swap Ticket", ssychui): a label row, a big
  * number, a unit or an action at its end, and a line under it. Prices,
  * stakes and bets use it as is; sizes use `AmountInput`.
  */
@@ -232,7 +232,7 @@ export function AmountInput({
           ) : null}
         </p>
       ) : usdValue > 0 && typeof free === 'number' ? (
-        // What it uses, against what's free (`36-` §7): margin for perps, the dollars for spot.
+        // What it uses, against what's free: margin for perps, the dollars for spot.
         <p className="num text-sm text-muted-ink">
           Uses {money(usdValue / Math.max(1, leverage ?? 1))} of {money(free)} free
         </p>

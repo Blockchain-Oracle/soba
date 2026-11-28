@@ -64,7 +64,7 @@ const approvedView: GlassView = {
 export function LinkFlow() {
   const params = useSearchParams()
   const { data: session, isPending } = authClient.useSession()
-  // Real glasses link to a real account: someone trying Sōba signs up first (bug 44).
+  // Real glasses link to a real account: someone trying Sōba signs up first.
   const trying = isGuest(session?.user)
   const member = session && !trying ? session : null
   const [code, setCode] = useState((params.get('user_code') ?? '').toUpperCase())

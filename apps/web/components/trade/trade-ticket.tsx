@@ -417,7 +417,7 @@ export function TradeTicket({
         : []),
       { label: 'Fee', value: `≈ ${money(fee)}` },
     ]
-    // What it does to what you already hold (bug 2: never a silent add).
+    // What it does to what you already hold (never a silent add).
     const note = position
       ? position.side === side
         ? `Adds to your ${symbol} ${position.side}`

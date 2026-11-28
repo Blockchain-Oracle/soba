@@ -7,8 +7,8 @@ import type { AuthedEnv } from './middleware'
 export const earn = new Hono<AuthedEnv>()
 
 /**
- * What the user's apps can earn on, with what each holds in it now (plan
- * R4-6), in the mode they're viewing. The apps are read first (their streams
+ * What the user's apps can earn on, with what each holds in it now, in the
+ * mode they're viewing. The apps are read first (their streams
  * start for a moment when nobody is watching), then each one's products.
  */
 earn.get('/', async (c) => {

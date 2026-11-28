@@ -7,7 +7,7 @@ import { callConditions } from './availability'
 import type { CallRow } from './repo'
 import { statusMessage } from './text'
 
-/** The buttons under a waiting call: copy it here (R6-10) or ignore it, and each fix that's needed. */
+/** The buttons under a waiting call: copy it here or ignore it, and each fix that's needed. */
 export function ignoreKeyboard(
   callId: string,
   conditions: Condition[] = [],

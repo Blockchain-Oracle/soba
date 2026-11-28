@@ -5,17 +5,14 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /*
- * Sōba design tokens: one theme, sampled from the glasses render of the glasses
- * (context/glass-refs/story/render-ref.png, plan §R5.6). The render runs from
- * black at the top (#030504) through #0e1716 and #1b2422 into a pale, smoky
- * grey-green floor (#2b3a37 → #374341); its average is #1f2826 and the lens
- * text is #e5f5eb. Every role below is taken from that range, so the page,
- * cards, text and actions all sit inside the same fog.
- * Roles: the pale mint button is the primary action; mint-green is links and
- *   the active item; up/down are money changes only; the lens keeps the G2's
- *   own phosphor green (it is a display, not the brand).
- * Rejected: violet, saturated emerald, near-black pages, a light theme
- *
+ * Sōba design tokens, sampled from the render of the glasses. The render runs
+ * from black at the top (#030504) through #0e1716 and #1b2422 into a pale,
+ * smoky grey-green floor (#2b3a37 → #374341); its average is #1f2826 and the
+ * lens text is #e5f5eb. Dark takes every role from that range; light takes
+ * the pale end of it.
+ * Roles: the main button is the primary action; mint (lens green in light) is
+ *   links and the active item; up/down are money changes only; the lens keeps
+ *   the G2's own phosphor green (it is a display, not the brand).
  */
 
 @theme inline {
@@ -701,7 +698,7 @@ html {
     radial-gradient(90% 80% at 0% 100%, var(--soba-wash-2), transparent 60%), var(--soba-surface);
 }
 
-/* Try (`37-`): a violet light from the lens mark, and a slow light along the strip's edge. */
+/* Try: a violet light from the lens mark, and a slow light along the strip's edge. */
 .try-glow {
   background:
     radial-gradient(40% 160% at 0% 50%, var(--soba-practice-soft), transparent 70%), var(--color-canvas);
@@ -823,7 +820,7 @@ html {
   }
 }
 
-/* An app on its first read (bug 46): "Checking…" with a slow sheen, never $0 or a bare dash. */
+/* An app on its first read: "Checking…" with a slow sheen, never $0 or a bare dash. */
 @utility checking-text {
   background:
     linear-gradient(90deg, var(--soba-faint) 0%, var(--soba-body) 45%, var(--soba-faint) 90%) 0 0 / 200% 100%;

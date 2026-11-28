@@ -350,7 +350,7 @@ const NO_MONEY =
   /insufficient|not enough (free )?(margin|cash|usdt|usdc|balance|money)|margin is insufficient|-2019\b|110007|110004|51008|balance (is )?not enough/i
 /** Hyperliquid's smallest order, in dollars ("Order must have minimum value of $10"). */
 const HL_MIN_ORDER_USD = 10
-/** A deposit being watched (`36-` §6): read every 15 s for 30 minutes; a step up of at least 0.5% is money in. */
+/** A deposit being watched: read every 15 s for 30 minutes; a step up of at least 0.5% is money in. */
 const ARRIVAL = { everyMs: 15_000, watchMs: 30 * 60_000, minShare: 0.005 } as const
 /** Bybit and OKX Practice offer "Get practice money" while less than this is free. */
 const PRACTICE_TOP_UP_BELOW_USD = 1_000
@@ -2040,7 +2040,7 @@ export class UserLive {
   }
 
   /**
-   * Readiness for apps that report no free money of their own (`36-` §2):
+   * Readiness for apps that report no free money of their own:
    * Coinbase buys with its cash (USD or USDC), and a wallet spends what it
    * holds but needs its network's fee coin (ETH on EVM, TON on Gram) to send
    * anything. Null for anything else.
@@ -2100,7 +2100,7 @@ export class UserLive {
     return { ...result, headline: headline ?? result.headline, detail }
   }
 
-  /** Orders checked for money where they spend (`36-` §5): why they can't be paid, or null. */
+  /** Orders checked for money where they spend: why they can't be paid, or null. */
   private unpaid(orders: TradeOrder[]): string | null {
     for (const order of orders) {
       const action = actionForOrder(order)
@@ -2145,7 +2145,7 @@ export class UserLive {
   }
 
   /**
-   * New trade's sizes on this app, as much as fits what's free (`36-` §3): the
+   * New trade's sizes on this app, as much as fits what's free: the
    * presets at or under it, else the most that fits ("Max"); none when it can't
    * pay for the smallest order (its App home's money row says why). Unchanged
    * while the balance is still being read: the app is the final check.
@@ -2645,7 +2645,7 @@ export class UserLive {
       await this.logShortcut(fire, words, 'skipped', plan.reason)
       return
     }
-    // Money where it would spend, checked before it's proposed (`36-` §5): one that can't be paid
+    // Money where it would spend, checked before it's proposed: one that can't be paid
     // isn't offered; Activity and the bell say why, with the fix.
     const unpaid = this.unpaid(plan.proposal.orders)
     if (unpaid) {
@@ -3239,7 +3239,7 @@ export class UserLive {
 
   /**
    * Apps in the viewed mode that can open this coin: trading enabled, the
-   * market listed, and money free there (`36-` §5). Each copies the preset, or
+   * market listed, and money free there. Each copies the preset, or
    * all that's free when that's less; an app without enough isn't offered.
    */
   private copyVenues(call: CallRow): CopyVenue[] {
@@ -3297,7 +3297,7 @@ export class UserLive {
   }
 
   /**
-   * A call's copy offers for Telegram (R6-10): the lens card's own copy actions,
+   * A call's copy offers for Telegram: the lens card's own copy actions,
    * so the sizes and the read-back are word for word the glasses'. Null when
    * the call moved on; no offers comes with the card's reason ("too late…").
    */
@@ -4618,7 +4618,7 @@ export class UserLive {
   }
 
   /**
-   * "How much can I trade on Bybit", "is Binance ready" (R6-11): what's free
+   * "How much can I trade on Bybit", "is Binance ready": what's free
    * where the app trades, or where the money is and the fix, in readiness's
    * own words. Without an app, what's free across the trading apps.
    */
@@ -4677,7 +4677,7 @@ export class UserLive {
   }
 
   /**
-   * "Add money to Bybit", "top up practice" (R6-11): the first way Add money
+   * "Add money to Bybit", "top up practice": the first way Add money
    * lists for that app, as a review to tap (a practice top-up, a move from
    * Funding or spot), or in words when it's the user's own step (a deposit,
    * a faucet), with Add money one tap away on the website and Telegram.
@@ -5483,7 +5483,7 @@ export class UserLive {
     const mark = await this.markOf(connectionId, order.symbol)
     const at = order.orderType === 'limit' || order.orderType === 'stop' ? (order.price ?? mark) : mark
     const sent = at ? (up * order.sizeUsd) / at : undefined
-    // An order on the side already held adds to that position, and its receipt says so (bug 2).
+    // An order on the side already held adds to that position, and its receipt says so.
     const adds = !order.reduceOnly && before !== 0 && Math.sign(before) === up
     return this.sendMoney({
       conn,
@@ -6138,7 +6138,7 @@ export class UserLive {
   }
 
   /**
-   * A deposit address was shown (`36-` §6, "Arrival"): read the app every 15 s
+   * A deposit address was shown: read the app every 15 s
    * for 30 minutes, and say when money arrives, on the lens if worn, else
    * Telegram, and the bell always. Showing it again extends the watch.
    */
@@ -6864,7 +6864,7 @@ export class UserLive {
       instrument: input.instrument,
       clientRef: input.clientRef ?? newClientRef(),
       detail: input.detail,
-      // An app's "not enough money" is said as Sōba says it, with the fix (`36-` §5, C50).
+      // An app's "not enough money" is said as Sōba says it, with the fix.
       send: async () => {
         const result = SPENDING_KINDS.has(input.kind)
           ? this.inPlainWords(input.conn.id, await input.send())
@@ -7178,7 +7178,7 @@ export class UserLive {
   /** Fills from anywhere (the venue's app, a bot, Sōba): Sōba's own already have a receipt. */
   private async onFill(conn: ConnectionRow, fill: Fill): Promise<void> {
     if (fill.connectionId !== conn.id) return
-    // Closing a trade copied from a Telegram call: its result card there (R6-10).
+    // Closing a trade copied from a Telegram call: its result card there.
     if (!fill.outcome && !this.readOnly) void this.callResult(conn, fill)
     this.recentFills.push(fill)
     if (this.recentFills.length > RECENT_FILLS_KEPT) this.recentFills.shift()

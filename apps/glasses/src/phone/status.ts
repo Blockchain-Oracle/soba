@@ -346,7 +346,7 @@ function alertsRow(): string {
   const until = prefs.mutedUntil !== null && prefs.mutedUntil > Date.now() ? prefs.mutedUntil : null
   const time =
     until === null ? '' : new Date(until).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-  // Where they go: the glasses, and Telegram while they're off when it's linked (`37-` delivery).
+  // Where they go: the glasses, and Telegram while they're off when it's linked.
   const where =
     until !== null
       ? `Paused till ${time}`

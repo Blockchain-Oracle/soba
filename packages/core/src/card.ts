@@ -111,7 +111,7 @@ const knownCardKind = z.enum([
   'notice',
   /** A coin's last 24 hours of trading, from Nansen. */
   'market',
-  /** One connected app's home on the lens: its total, its reason or New trade, its holdings (R6-6). */
+  /** One connected app's home on the lens: its total, its reason or New trade, its holdings. */
   'app',
   /** What needs the wearer now, across apps, each row opening its fix. */
   'needs',

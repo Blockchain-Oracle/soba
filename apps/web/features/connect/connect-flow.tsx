@@ -12,7 +12,6 @@ import { isExchangeVenue } from '@/lib/exchange-guides'
 /**
  * One app's connect steps, inside the connect dialog. Loaded only when an app
  * is picked, so the wallet kit (AppKit, wagmi) never weighs on other pages.
- * Each app's own steps are rebuilt in R6-4.
  */
 export default function ConnectFlow({
   venue,

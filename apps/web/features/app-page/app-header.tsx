@@ -76,7 +76,7 @@ export function AppHeader({ connection }: { connection: PortfolioConnection }) {
         </div>
       </div>
       {c.money && !blocked && (
-        // Its main job can't be paid for now: where the money is, and the fix (`36-` §7).
+        // Its main job can't be paid for now: where the money is, and the fix.
         <div className="relative mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg bg-warn-soft px-3.5 py-2.5 text-sm">
           <span className="min-w-0 flex-1 text-ink">{c.money.copy}</span>
           {addMoney && c.money.fixCopy && (

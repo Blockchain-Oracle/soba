@@ -31,7 +31,7 @@ const OFF_VIEW: GlassView = {
 }
 
 /**
- * Settings → Glasses (§R8, J6): your G2 as it is now, the pairs linked to this
+ * Settings → Glasses: your G2 as it is now, the pairs linked to this
  * account, and the gestures. What one tap does lives in Settings → Trading.
  */
 export function GlassesSettings() {

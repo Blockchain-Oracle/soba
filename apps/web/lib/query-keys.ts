@@ -38,7 +38,7 @@ export const keys = {
   betEvent: (slug: string) => ['bet-event', slug] as const,
   betHistory: (tokenId: string, range: BetChartRange) => ['bet-history', tokenId, range] as const,
   betDeposit: (connectionId: string) => ['bet-deposit', connectionId] as const,
-  /** Add money on one app: where its money is and the ways to get more there (`36-`). */
+  /** Add money on one app: where its money is and the ways to get more there. */
   fund: (connectionId: string) => ['fund', connectionId] as const,
   walletTxs: (mode: Mode | undefined) => ['wallet-txs', mode ?? ''] as const,
   earn: (mode: Mode | undefined) => ['earn', mode ?? ''] as const,

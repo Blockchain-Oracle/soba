@@ -34,7 +34,7 @@ const OFF_VIEW: GlassView = {
 export function GlassesCard() {
   const live = useLive()
   const glasses = useGlassesList()
-  // Trying Sōba: Try works on the glasses too; linking real ones comes with signing up (bug 44).
+  // Trying Sōba: Try works on the glasses too; linking real ones comes with signing up.
   if (isGuest(authClient.useSession().data?.user))
     return (
       <Card>

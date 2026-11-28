@@ -21,7 +21,7 @@ function hashOf(text: string): number {
 
 /**
  * Three soft lights in one hue family, placed from the account id (in the
- * spirit of 21st.dev's Fallback Avatar, drawn in CSS: no canvas to paint).
+ * style of a fallback avatar, drawn in CSS: no canvas to paint).
  */
 function lightsFor(id: string, hueOf?: number): CSSProperties {
   const h = hashOf(id)

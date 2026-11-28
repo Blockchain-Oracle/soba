@@ -388,7 +388,7 @@ function build(b: Bot): Bot {
     )
   })
 
-  // An asked trade's read-back (R6-11): Confirm sends it once, through the same path as the lens.
+  // An asked trade's read-back: Confirm sends it once, through the same path as the lens.
   b.callbackQuery(/^ak(!|x):(.+)$/, async (ctx) => {
     const link = await owner(ctx)
     if (!link) return
@@ -479,7 +479,7 @@ function build(b: Bot): Bot {
     await ctx.answerCallbackQuery({ text: settled ? 'Ignored' : 'It already moved on' })
   })
 
-  // Copying a call here (R6-10): pick the app, read it back word for word as the lens does,
+  // Copying a call here: pick the app, read it back word for word as the lens does,
   // then the same copy path as the glasses. Everything is re-checked when you confirm.
   const ownCall = async (ctx: CallbackQueryContext<Context>, callId: string) => {
     const link = await owner(ctx)
@@ -679,7 +679,7 @@ function build(b: Bot): Bot {
       })
       return
     }
-    // Ask (R6-11): a voice note, or typed words that aren't a call, get the lens's answers.
+    // Ask: a voice note, or typed words that aren't a call, get the lens's answers.
     const ask = (text: string, heard?: boolean) =>
       answerInChat({
         chatId: String(ctx.chat.id),

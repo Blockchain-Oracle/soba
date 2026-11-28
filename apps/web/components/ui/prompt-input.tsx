@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils'
 import { Tip } from './tooltip'
 
 /**
- * AI Prompt Box, from 21st.dev (@jahed, the most downloaded chat input): a
+ * AI Prompt Box, from 21st.dev (@jahed): a
  * rounded box holding a self-sizing text area and a row of actions; Enter
  * sends, Shift+Enter breaks the line; while recording, a timer and a live
  * level meter take the text area's place. Adapted: Sōba's tokens instead of

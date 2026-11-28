@@ -52,7 +52,7 @@ export const auth = betterAuth({
       // Try's practice logins belong to system users nobody signs in as.
       if (typeof email === 'string' && isHouseEmail(email))
         throw new APIError('FORBIDDEN', { message: 'Use your own email.' })
-      // Real glasses link to a real account: a visitor trying Sōba signs up first (bug 44).
+      // Real glasses link to a real account: a visitor trying Sōba signs up first.
       if (ctx.path.startsWith('/device/approve')) {
         const session = await getSessionFromCtx(ctx).catch(() => null)
         if ((session?.user as { isAnonymous?: boolean } | undefined)?.isAnonymous)

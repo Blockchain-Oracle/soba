@@ -190,7 +190,7 @@ export const SURFACE_GAPS = {
   },
   web: { 'copy-call': 'copy-on-lens' },
 } as const satisfies Record<Surface, Partial<Record<Action, string>>>
-// Existing exact-term shortcut approvals can be confirmed in Telegram. Direct call copying arrives in R6-10.
+// Existing exact-term shortcut approvals can be confirmed in Telegram.
 export const TELEGRAM_CONFIRM: readonly Action[] = [
   'close',
   'stop',

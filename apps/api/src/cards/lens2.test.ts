@@ -82,7 +82,7 @@ const fill = (n: number, at: number): Card => ({
 })
 
 /**
- * A deck as the server sends it since R6-6: the session, one app whose home
+ * A deck as the server sends it: the session, one app whose home
  * lists these holdings riskiest first, and the holdings themselves. With one
  * app, Home is that app's home: its rows are Home's.
  */

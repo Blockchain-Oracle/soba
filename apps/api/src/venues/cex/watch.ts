@@ -133,7 +133,7 @@ export function watchCex(
   }
 
   /**
-   * Where the cash is (money readiness, `36-`): free in the futures/trading
+   * Where the cash is (money readiness): free in the futures/trading
    * wallet, and cash elsewhere in the same account (Binance Spot; Bybit and
    * OKX funding) that a move would bring.
    */

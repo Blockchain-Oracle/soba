@@ -4,7 +4,7 @@ import { shortcutEvents } from './events'
 import { listShortcuts, usersWithArmedShortcuts } from './repo'
 
 /**
- * Keeps shortcuts running with nothing open (plan §R5.5: "a shortcut fires on
+ * Keeps shortcuts running with nothing open ("a shortcut fires on
  * the train"). Every user with at least one armed shortcut holds their engine
  * awake at background priority, so their apps keep streaming and the rules keep
  * being checked; a proposal then goes to the glasses if they're on, else to

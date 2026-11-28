@@ -4,7 +4,7 @@ import type { ConnectionRow } from '../connections/repo'
 import { portfolioHistory } from '../history/history'
 
 /**
- * The day so far, worked out once for every surface (R6-11): the lens's Home
+ * The day so far, worked out once for every surface: the lens's Home
  * header, "how am I doing" by voice, the website's Ask and Telegram's Today
  * all read this, so they never disagree. The change is the day's PnL from
  * history (a deposit isn't a gain), and only when every app has a value now:

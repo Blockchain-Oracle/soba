@@ -30,7 +30,7 @@ const QUESTIONS = [
   },
 ]
 
-/** Plain question stack (Kraken recipe): hairline rows, no card, the whole row is the control. */
+/** Plain question stack: hairline rows, no card, the whole row is the control. */
 export function Questions() {
   return (
     <section

@@ -56,7 +56,7 @@ startTelegramSummaries()
 // Armed shortcuts keep their user's engine running with nothing open.
 startShortcutWatcher()
 void syncWalletAlerts().catch((error) => console.warn(`[nansen] ${String(error).slice(0, 120)}`))
-// Sends a restart cut off mid-flight are checked against their accounts, then settled (R6-5).
+// Sends a restart cut off mid-flight are checked against their accounts, then settled.
 void recheckCutOffSends().catch((error) => console.warn(`[money] ${String(error).slice(0, 120)}`))
 
 const wss = new WebSocketServer({ noServer: true })

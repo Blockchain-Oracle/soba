@@ -353,7 +353,7 @@ function AlertChip({ item, alert }: { item: WatchItem; alert: PriceAlert }) {
 }
 
 /**
- * Set a line (Perplexity's price-alert pattern): type it, see "now" beside it,
+ * Set a line: type it, see "now" beside it,
  * and the sentence says which way it fires. It fires once, then waits.
  */
 function AlertForm({

@@ -4,7 +4,7 @@ import { isCexVenue, parseCredentials, userClient } from '../venues/cex/exchange
 import { topUpPractice } from '../venues/cex/fund'
 
 /**
- * A returned Try login made ready for the next visitor (`37-` §5): every
+ * A returned Try login made ready for the next visitor: every
  * order cancelled, every position closed at market, and practice money topped
  * up where the app allows it (Bybit Demo; Binance tops up only by hand).
  * Practice money only: these are Demo and Testnet accounts.

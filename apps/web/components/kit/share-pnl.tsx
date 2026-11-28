@@ -10,7 +10,7 @@ import { SITE_ORIGIN } from '@/lib/config'
 import { pnlShare, SHARE_PATH, shareQuery } from '@/lib/share'
 
 /**
- * Share a position's P/L (R6-9): the card as it will look, then a link that
+ * Share a position's P/L: the card as it will look, then a link that
  * unfurls as that card (X, Telegram), the image to save, or a post on X. The
  * card carries the move in percent and the prices, never an amount of money.
  */

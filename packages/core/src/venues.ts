@@ -160,7 +160,7 @@ export const VENUE_ORDER: VenueId[] = [
 ]
 
 /**
- * A login's world in Sōba's two words, Real and Practice (decision N1, bug 52):
+ * A login's world in Sōba's two words, Real and Practice:
  * the provider's own name ("Demo Trading", "Testnet") appears only where you
  * connect. `venue` stays so a caller can't drop which app it means.
  */

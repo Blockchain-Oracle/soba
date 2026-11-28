@@ -68,7 +68,7 @@ export interface CopyVenue {
   connectionId: string
   venue: VenueId
   mode: Mode
-  /** The margin it copies with: the preset, or all that's free there when that's less (`36-` §5). */
+  /** The margin it copies with: the preset, or all that's free there when that's less. */
   marginUsd?: number
 }
 

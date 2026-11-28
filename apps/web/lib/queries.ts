@@ -627,7 +627,7 @@ export function useConfirmTicket() {
   })
 }
 
-// ── Bets (Polymarket, plan R4-4): public reads, shared by every visitor ──
+// ── Bets (Polymarket): public reads, shared by every visitor ──
 
 /** Open events for a view, a category and a search (the server caches each for 30 s). */
 export function useBets(view: BetView, category: BetCategory | null, q: string) {

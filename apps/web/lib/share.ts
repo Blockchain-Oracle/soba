@@ -1,7 +1,7 @@
 import { type Mode, type Position, VENUE_IDS, type VenueId } from '@soba/core'
 
 /**
- * A P/L share card (R6-9): what a position did, as a public link that
+ * A P/L share card: what a position did, as a public link that
  * unfurls as an image. Only what the card shows travels in the link (coin,
  * side, leverage, the move, the two prices, the app, the world), never an
  * amount of money or an account.

@@ -13,7 +13,7 @@ import { ROUTES } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import { useFilmLens } from './film-lens'
 
-/** One line about what just happened, so features are found by doing (R6-12). */
+/** One line about what just happened, so features are found by doing. */
 const DISCOVERY: Record<string, string> = {
   up: 'A swipe on the temple moves the selection.',
   down: 'A swipe on the temple moves the selection.',

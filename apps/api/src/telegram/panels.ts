@@ -409,7 +409,7 @@ export const DEPOSIT_NETWORKS: Record<string, string> = {
 }
 
 /**
- * One app's deposit address as a card (`36-` §6): an exchange's for the network
+ * One app's deposit address as a card: an exchange's for the network
  * picked, Polymarket's bridge address, or a wallet's own. Read-only: nothing moves.
  */
 export async function depositFor(

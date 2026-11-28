@@ -27,7 +27,7 @@ function sessionCard(_user: DeckUser, connectedApps: number): Card {
       connectedApps === 0
         ? [
             { text: 'No apps connected', tone: 'bright' },
-            // The phone page can't connect apps: the website does (bug 53).
+            // The phone page can't connect apps: the website does.
             { text: `Connect one at ${env.WEB_DISPLAY_HOST}/app`, tone: 'normal' },
           ]
         : [{ text: `${connectedApps} apps connected`, tone: 'normal' }],
@@ -37,7 +37,7 @@ function sessionCard(_user: DeckUser, connectedApps: number): Card {
 
 /** Every app the user connected is in the other mode: say so instead of "no apps". */
 export function otherModeCard(_user: DeckUser, mode: Mode, otherApps: number): Card {
-  // Real and Practice, the one pair of words everywhere (bug 52).
+  // Real and Practice, the one pair of words everywhere.
   const here = mode === 'live' ? 'Real' : 'Practice'
   const there = mode === 'live' ? 'Practice' : 'Real'
   return {

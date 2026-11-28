@@ -43,7 +43,7 @@ const CODE_SCREEN: GlassView = {
 }
 
 /**
- * Getting Sōba onto a G2 (Perplexity's app card + Amie's dark QR panels):
+ * Getting Sōba onto a G2:
  * the app card with the Even Hub badge beside the store's own screenshots,
  * then the three steps as panels, each carrying the thing you act on.
  */

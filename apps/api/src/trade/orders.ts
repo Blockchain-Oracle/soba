@@ -33,7 +33,7 @@ export type TradeOrder =
   | { kind: 'transfer'; connectionId: string; order: TransferOrder }
   /** Into or out of an Earn product, as reviewed. */
   | { kind: 'earn'; connectionId: string; order: EarnOrder }
-  /** Money to where the app trades: its practice top-up, or Funding → trading (`36-` §6). */
+  /** Money to where the app trades: its practice top-up, or Funding → trading. */
   | { kind: 'fund'; connectionId: string; action: FundAction }
   /** From a wallet to an address typed on the website; `valueUsd` counts against the per-order cap. */
   | {

@@ -221,7 +221,7 @@ export class GlassesConnection implements GlassesSink {
     if (!this.session || !this.live) return
     const userId = this.session.user.id
     const next = (await getViewMode(userId)) === 'live' ? 'test' : 'live'
-    // A visitor trying Sōba has practice money only (bug 45): Real needs their own account.
+    // A visitor trying Sōba has practice money only: Real needs their own account.
     if (next === 'live' && isGuest(this.session.user)) {
       this.send({
         t: 'interrupt',

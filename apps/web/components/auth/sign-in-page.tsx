@@ -55,7 +55,7 @@ export function SignInPage() {
               <SignInCard returnTo={next} onSignedIn={done} />
             </WalletProvider>
           </div>
-          {/* Trying first is a real choice, not a footnote (`37-`). */}
+          {/* Trying first is a real choice, not a footnote. */}
           {!guest && (
             <Link
               href={ROUTES.try}

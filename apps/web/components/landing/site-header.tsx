@@ -60,8 +60,8 @@ const panel =
 /**
  * The site bar: the live price banner, then one dark glass capsule floating over
  * the picture. Two menus (Product: the landing's chapters; Resources: demo,
- * docs, bot, code), in Appwrite's dark dropdown pattern with a line for each
- * item, then "Get on G2" with Even's mark, Sign in and Try free. While you
+ * docs, bot, code), each item with a line saying what it is,
+ * then "Get on G2" with Even's mark, Sign in and Try free. While you
  * scroll down into the film it steps out of the way; any scroll up brings it back.
  */
 export function SiteHeader() {
@@ -140,6 +140,14 @@ export function SiteHeader() {
               <EvenMark lit className="h-3 w-3.5" />
               Get on G2
             </Link>
+            <a
+              href={GITHUB_URL}
+              aria-label="Sōba on GitHub"
+              title="Sōba on GitHub"
+              className="inline-flex size-10 items-center justify-center rounded-full text-on-stage-dim transition-colors hover:bg-control hover:text-on-stage max-md:hidden"
+            >
+              <GithubMark className="size-[18px]" />
+            </a>
             <ThemeToggle className="max-md:hidden" />
             <Link
               href={ROUTES.signIn}

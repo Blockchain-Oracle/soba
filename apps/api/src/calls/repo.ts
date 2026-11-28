@@ -160,7 +160,7 @@ export async function settleCall(
 const RESULT_WITHIN_MS = 14 * 24 * 60 * 60 * 1000
 
 /**
- * The copied call a closed trade belongs to (R6-10's result card): the latest
+ * The copied call a closed trade belongs to (its result card): the latest
  * copy on this app and coin that hasn't had its result yet, claimed in one
  * update so the card goes out once, whichever fill gets here first.
  */

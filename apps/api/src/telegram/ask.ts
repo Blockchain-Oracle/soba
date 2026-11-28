@@ -9,7 +9,7 @@ import { telegramClient } from './client'
 import { sendPanel } from './panels'
 
 /**
- * Ask Sōba in the chat (R6-11): a typed question or a voice note gets the
+ * Ask Sōba in the chat: a typed question or a voice note gets the
  * same reader, the same checks and the same words as the glasses and the
  * website (`UserLive.ask`). An answer comes back as text, "how am I doing"
  * as the Today picture, and a trade as its read-back with a Confirm button.

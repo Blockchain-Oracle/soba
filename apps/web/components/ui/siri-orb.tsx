@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
- * Siri Orb, from 21st.dev (@m.umairwaheedansari, the most downloaded orb).
+ * Siri Orb, from 21st.dev (@m.umairwaheedansari).
  * Ask Sōba's face: on the sidebar button, the phone's Ask tab, the panel's
  * greeting and beside each answer. Adapted: Sōba's orb colours (violet, pink,
  * sky) and the CSS moved to globals.css (`.siri-orb`) so it costs nothing to

@@ -390,7 +390,7 @@ export const tradeCall = pgTable(
     copyRef: text('copy_ref'),
     copyFillPrice: doublePrecision('copy_fill_price'),
     copySize: doublePrecision('copy_size'),
-    /** When the copied trade's result card went out (R6-10): one per copy. */
+    /** When the copied trade's result card went out: one per copy. */
     resultAt: timestamp('result_at'),
     /** When the call was first posted (the forward's original date), for "old forward" checks. */
     postedAt: timestamp('posted_at').notNull(),
