@@ -80,13 +80,15 @@ export function SiteHeader() {
       initial={false}
       animate={{ y: hidden && !open ? '-120%' : '0%' }}
       transition={{ duration: 0.35, ease: [0.32, 0.72, 0, 1] }}
+      // The bar stays dark in both themes: one dark band over the page, as over the film.
+      data-theme="dark"
       className="fixed inset-x-0 top-0 z-50"
     >
       <TickerStrip />
       <div className="px-3 pt-3">
         <nav
           aria-label="Sōba"
-          className="mx-auto flex h-14 max-w-[1080px] items-center justify-between gap-3 rounded-full border border-hairline bg-surface/75 pr-2 pl-5 shadow-[var(--soba-shadow-md)] backdrop-blur-xl"
+          className="mx-auto flex h-14 max-w-[1080px] items-center justify-between gap-3 rounded-full border border-white/10 bg-[#0b0f0e]/90 pr-2 pl-5 shadow-[0_12px_40px_-14px_rgba(0,0,0,0.55)] backdrop-blur-xl"
         >
           <div className="flex items-center gap-6">
             <Link

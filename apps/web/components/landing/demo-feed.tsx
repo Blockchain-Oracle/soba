@@ -20,14 +20,22 @@ export interface DemoSnapshot {
 interface DemoFeed extends DemoSnapshot {
   /** The socket is open and data is streaming. */
   live: boolean
+  /** A DemoFeedProvider is above: pages without one (/get, /privacy) read prices on their own. */
+  provided: boolean
 }
 
-const DemoContext = createContext<DemoFeed>({ portfolio: null, cards: [], ticker: null, live: false })
+const DemoContext = createContext<DemoFeed>({
+  portfolio: null,
+  cards: [],
+  ticker: null,
+  live: false,
+  provided: false,
+})
 
 const RECONNECT_MS = [1_000, 3_000, 10_000]
 
 export function DemoFeedProvider({ initial, children }: { initial: DemoSnapshot; children: ReactNode }) {
-  const [state, setState] = useState<DemoFeed>({ ...initial, live: false })
+  const [state, setState] = useState<DemoFeed>({ ...initial, live: false, provided: true })
 
   useEffect(() => {
     let socket: WebSocket | null = null

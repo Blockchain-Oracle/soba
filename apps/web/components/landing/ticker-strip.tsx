@@ -1,8 +1,11 @@
 'use client'
 
+import type { Ticker } from '@soba/core'
 import { formatCents, formatUsdPrice } from '@soba/glass-format'
 import Image from 'next/image'
+import { useEffect, useState } from 'react'
 import { AssetIcon } from '@/components/kit/asset-icon'
+import { API_ORIGIN } from '@/lib/config'
 import { cn } from '@/lib/utils'
 import { useDemoFeed } from './demo-feed'
 
@@ -19,7 +22,10 @@ const PASS_S = 48
  * prices arrive it shows their shapes, never an empty bar.
  */
 export function TickerStrip() {
-  const { ticker, live } = useDemoFeed()
+  const feed = useDemoFeed()
+  const own = useOwnTicker(!feed.provided)
+  const ticker = feed.provided ? feed.ticker : own
+  const live = feed.provided ? feed.live : own !== null
   const quotes = ticker?.quotes ?? []
   const market = ticker?.market
 
@@ -77,9 +83,9 @@ export function TickerStrip() {
     <section
       aria-label="Live markets"
       data-theme="dark"
-      className="relative flex h-9 items-center border-b border-white/6 bg-black/60 text-[13px] backdrop-blur-md"
+      className="relative flex h-9 items-center border-b border-white/6 bg-[#050706]/95 text-[13px] backdrop-blur-md"
     >
-      <span className="z-10 flex h-full shrink-0 items-center gap-1.5 bg-black/60 pr-3 pl-4 font-medium text-on-stage-dim">
+      <span className="z-10 flex h-full shrink-0 items-center gap-1.5 bg-[#050706] pr-3 pl-4 font-medium text-on-stage-dim">
         <span
           aria-hidden
           className={cn('size-1.5 rounded-full', live ? 'animate-pulse bg-status' : 'bg-on-stage-dim')}
@@ -110,4 +116,26 @@ export function TickerStrip() {
       <style>{'@keyframes soba-banner{from{transform:translateX(0)}to{transform:translateX(-100%)}}'}</style>
     </section>
   )
+}
+
+/** Banner prices for pages without the landing's live feed: read now, then every 15 seconds. */
+function useOwnTicker(enabled: boolean): Ticker | null {
+  const [ticker, setTicker] = useState<Ticker | null>(null)
+  useEffect(() => {
+    if (!enabled) return
+    let stopped = false
+    const read = async () => {
+      try {
+        const response = await fetch(`${API_ORIGIN}/api/demo/ticker`)
+        if (response.ok && !stopped) setTicker((await response.json()) as Ticker)
+      } catch {}
+    }
+    void read()
+    const timer = setInterval(read, 15_000)
+    return () => {
+      stopped = true
+      clearInterval(timer)
+    }
+  }, [enabled])
+  return ticker
 }
