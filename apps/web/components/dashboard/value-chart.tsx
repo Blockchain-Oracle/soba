@@ -23,8 +23,7 @@ function withAlpha(hex: string, alpha: number): string {
 }
 
 /**
- * Value or PnL over a range as an area chart (TradingView Lightweight Charts,
- * Apache-2.0, credited with a visible link below it). Quiet chrome: no axes or grid,
+ * Value or PnL over a range as an area chart. Quiet chrome: no axes or grid,
  * the line coloured by whether the range is up or down. Scrubbing reports the
  * point under the pointer, so the header can show it.
  */
@@ -61,7 +60,6 @@ export function ValueChart({
             background: { type: ColorType.Solid, color: 'transparent' },
             textColor: token('--soba-caption'),
             fontFamily: 'var(--font-geist), ui-sans-serif, system-ui',
-            // Credited with a text link instead: the logo can't be read on the dark page or by screen readers.
             attributionLogo: false,
           },
           grid: { vertLines: { visible: false }, horzLines: { visible: false } },
@@ -130,26 +128,9 @@ export function ValueChart({
   }, [ready, tone])
 
   return (
-    <>
-      <div role="img" aria-label={label} className={cn('relative', className)}>
-        <div
-          ref={box}
-          aria-hidden
-          className="absolute inset-0"
-          onPointerLeave={() => hover.current?.(null)}
-        />
-        {!ready && <Skeleton className="absolute inset-0 rounded-md" />}
-      </div>
-      <p className="mt-1 text-right text-2xs text-muted-ink">
-        <a
-          href="https://www.tradingview.com/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="touch-target hover:text-muted-ink hover:underline"
-        >
-          Chart by TradingView<span className="sr-only"> (opens in a new tab)</span>
-        </a>
-      </p>
-    </>
+    <div role="img" aria-label={label} className={cn('relative', className)}>
+      <div ref={box} aria-hidden className="absolute inset-0" onPointerLeave={() => hover.current?.(null)} />
+      {!ready && <Skeleton className="absolute inset-0 rounded-md" />}
+    </div>
   )
 }

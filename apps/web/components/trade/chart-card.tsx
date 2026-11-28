@@ -19,7 +19,7 @@ const INTERVAL_LABEL: Record<CandleInterval, string> = {
   '1d': '1D',
 }
 
-/** O H L C and the candle's change, for the candle under the pointer or the newest one (ssych ui's legend). */
+/** O H L C and the candle's change, for the candle under the pointer or the newest one. */
 function Legend({ candle }: { candle: Candle | undefined }) {
   if (!candle) return <div className="h-5" />
   const change = (candle.c - candle.o) / candle.o
@@ -46,7 +46,7 @@ function Legend({ candle }: { candle: Candle | undefined }) {
 
 /**
  * The price chart: interval pills, the OHLC legend, candles and volume
- * (ssych ui's Candle Chart layout on TradingView's engine), live.
+ * (on TradingView's chart engine), live.
  */
 export function ChartCard({ symbol, mode, className }: { symbol: string; mode: Mode; className?: string }) {
   const [interval, setCandleInterval] = useState<CandleInterval>('15m')

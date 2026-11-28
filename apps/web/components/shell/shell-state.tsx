@@ -21,7 +21,7 @@ const ShellContext = createContext<ShellState | null>(null)
 
 /**
  * The shell's shared state: Ask Sōba and the command menu. The sidebar keeps
- * its own (shadcn's SidebarProvider; see app-shell).
+ * its own (the SidebarProvider; see app-shell).
  */
 export function ShellStateProvider({ source, children }: { source: Source; children: ReactNode }) {
   const [askOpen, setAskOpen] = useState(false)

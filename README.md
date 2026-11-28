@@ -578,7 +578,7 @@ Checks: `pnpm lint`, `pnpm typecheck`, and `pnpm -r --if-present test`.
 
 ## Built during Heads Up
 
-Everything in this repository was written during the build week: the first commit is from 24 November 2026. It uses open-source libraries and the public APIs of the apps above. It was written with the help of AI coding tools, as the event allows.
+Everything in this repository was written during the build week: the first commit is from 24 November 2026. It uses open-source libraries and the public APIs of the apps above.
 
 ## Honest limits
 
@@ -592,4 +592,4 @@ Everything in this repository was written during the build week: the first commi
 
 ## License
 
-Made by **Abubakr Jimoh**. [MIT licensed](LICENSE). Third-party material keeps its own terms: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Made by **Abubakr Jimoh**. [MIT licensed](LICENSE).

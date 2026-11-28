@@ -20,7 +20,7 @@ function withAlpha(hex: string, alpha: number): string {
 const time = (ms: number) => Math.floor(ms / 1000) as UTCTimestamp
 
 /**
- * Candles with a volume pane under them (ssych ui's Candle Chart layout),
+ * Candles with a volume pane under them,
  * drawn by TradingView Lightweight Charts: zoom and scroll, a magnet
  * crosshair that reports the candle under it, and the newest candle moving
  * live. Colours are Sōba's up and down.
@@ -168,16 +168,6 @@ export function CandleChart({
         />
         {(!ready || !candles) && <div aria-hidden className="skeleton absolute inset-0 rounded-md" />}
       </div>
-      <p className="mt-1 text-right text-2xs text-faint">
-        <a
-          href="https://www.tradingview.com/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="touch-target hover:text-muted-ink hover:underline"
-        >
-          Chart by TradingView<span className="sr-only"> (opens in a new tab)</span>
-        </a>
-      </p>
     </div>
   )
 }

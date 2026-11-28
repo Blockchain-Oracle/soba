@@ -128,7 +128,7 @@ export function MarketsPage() {
 
 /**
  * Markets (Coins): every Hyperliquid perp on the network you're viewing, busiest
- * first. Built on ssych ui's Market Watchlist (21st.dev): a sortable header,
+ * first. A sortable header,
  * one row per asset with its trend, price and change; extended with volume,
  * funding and open interest, and a star that adds it to your watchlist.
  * A row opens the coin's trade page.

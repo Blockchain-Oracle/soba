@@ -86,7 +86,7 @@
   --color-signal: var(--soba-accent-ink);
   --color-on-signal: var(--soba-on-accent);
 
-  /* shadcn names, so installed primitives (sheet, drawer, menus) speak Sōba. */
+  /* The primitives' standard names (sheet, drawer, menus), mapped to Sōba's tokens. */
   --color-background: var(--soba-canvas);
   --color-foreground: var(--soba-ink);
   --color-card: var(--soba-surface);
@@ -104,7 +104,7 @@
   --color-input: var(--soba-rule);
   --color-ring: var(--soba-focus);
 
-  /* The installed sidebar (shadcn) speaks Sōba too. */
+  /* The sidebar's names, mapped to Sōba's tokens. */
   --color-sidebar: var(--soba-surface);
   --color-sidebar-foreground: var(--soba-body);
   --color-sidebar-primary: var(--soba-accent);
@@ -440,7 +440,7 @@ body {
 }
 
 /*
- * Siri Orb (21st.dev, @m.umairwaheedansari): soft conic lights turning inside
+ * The orb: soft conic lights turning inside
  * a circle. Ask Sōba's face everywhere, instead of a generic AI icon. Sizes
  * and speed come in as variables from components/ui/siri-orb.tsx.
  */

@@ -1,7 +1,7 @@
 import type * as React from 'react'
 import { cn } from '@/lib/utils'
 
-/** shadcn Textarea, restyled to match Input (for multi-line keys). */
+/** Textarea, matching Input (for multi-line keys). */
 function Textarea({ className, ...props }: React.ComponentProps<'textarea'>) {
   return (
     <textarea

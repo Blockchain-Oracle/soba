@@ -41,7 +41,7 @@ function useCloseOnPhone() {
 }
 
 /**
- * One destination (shadcn SidebarMenuButton): Solid violet pill with
+ * One destination (SidebarMenuButton): Solid violet pill with
  * a white dot when active; an icon with a tooltip when the rail is collapsed.
  */
 function NavLink({ item }: { item: NavItem }) {
@@ -82,7 +82,7 @@ function NavLink({ item }: { item: NavItem }) {
 
 /**
  * Ask Sōba: first in the sidebar, the one control with the iridescent border
- *. Shiny Button + Siri Orb from 21st.dev; ⌘J from anywhere.
+ *. ⌘J from anywhere.
  */
 function AskSobaButton() {
   const { openAsk } = useShell()
@@ -197,7 +197,7 @@ function YourApps() {
 }
 
 /**
- * The app's sidebar, built on shadcn's Sidebar (21st.dev) and laid out as
+ * The app's sidebar, laid out as
  * brand and collapse, Ask Sōba, the main places, your apps (each one's own
  * page), setup, then Settings. It collapses to an icon rail at any width
  * (the button or ⌘B); on phones the same content opens as a sheet from the

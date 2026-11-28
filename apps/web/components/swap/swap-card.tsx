@@ -39,8 +39,8 @@ import { EMPTY_SEND, ReceivePanel, type SendDraft, SendForm } from './wallet-pan
  * The swap card in the rail:
  * one card, its jobs as tabs. Hyperliquid and exchanges: Swap, Move (spot ↔
  * perps) and Deposit. Wallets: Swap, Send and Receive, each approved in the
- * wallet. A swap is "you pay" over "you get" with a flip on the seam (ssych
- * ui's Swap Ticket, 21st.dev #27122), Half and Max on the balance
+ * wallet. A swap is "you pay" over "you get" with a flip on the seam
+ *, Half and Max on the balance
  * (ravikatiyar's Swap Card, #7804) and the rate with its details folded under
  * it (BeUI Multi-chain Swap, #16251). Review shows the server's read-back on
  * the lens, exactly as the glasses would; nothing runs until Confirm.

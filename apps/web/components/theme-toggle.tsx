@@ -12,7 +12,7 @@ const MODES: { theme: Theme; label: string; Icon: typeof Sun }[] = [
 ]
 
 /**
- * The look, as a two-way switch (21st.dev bundui/switch8, both icons kept):
+ * The look, as a two-way switch:
  * sun and moon side by side, a thumb sliding under the one that is on, so the
  * current mode is always visible. Every switch on the page follows the same
  * choice, which this browser remembers.

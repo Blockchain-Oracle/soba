@@ -77,7 +77,7 @@ function greeting(): string {
 }
 
 /**
- * The last 24 hours (Outcrowd's "AI Summary" card): four numbers computed here
+ * The last 24 hours: four numbers computed here
  * from real data, so the reader never does sums.
  */
 function Summary({ portfolio }: { portfolio: Portfolio | undefined }) {
@@ -293,10 +293,9 @@ function AnswerNext({ reply, onGo }: { reply: Extract<AskReply, { kind: 'answer'
 }
 
 /**
- * Ask Sōba: the same brain as the glasses' voice. Built from 21st.dev parts:
- * Siri Orb (its face), AI Chat Card (New chat), Claude-style Chat Input (the
- * greeting and suggestion chips) and AI Prompt Box (the composer with voice);
- * laid out as Outcrowd's docked assistant. Questions get an answer; trades,
+ * Ask Sōba: the same brain as the glasses' voice. Its face is the orb;
+ * it has New chat, a greeting with suggestion chips and a composer with
+ * voice, docked at the side. Questions get an answer; trades,
  * alerts and sends get the lens's read-back and run only on Confirm.
  */
 export function AskPanel() {

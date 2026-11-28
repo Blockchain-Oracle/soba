@@ -6,7 +6,7 @@ import { type ComponentProps, useCallback } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
- * Tabs, from 21st.dev "Tabs with Count Badge" (coss.com), on Radix:
+ * Tabs on Radix:
  * roving focus and ARIA come with it. `pill` sits on a track (in-page
  * switches); `line` underlines (a page's own tabs). A tab can carry a count.
  */

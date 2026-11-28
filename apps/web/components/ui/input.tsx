@@ -1,7 +1,7 @@
 import type * as React from 'react'
 import { cn } from '@/lib/utils'
 
-/** shadcn Input, restyled with Sōba tokens (control surface, hairline rule, signal focus ring). */
+/** Input, in Sōba tokens (control surface, hairline rule, signal focus ring). */
 function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
   return (
     <input

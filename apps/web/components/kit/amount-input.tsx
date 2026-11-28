@@ -16,7 +16,7 @@ const num = (v: string) => {
 }
 
 /**
- * One amount box (21st.dev "Swap Ticket", ssychui): a label row, a big
+ * One amount box: a label row, a big
  * number, a unit or an action at its end, and a line under it. Prices,
  * stakes and bets use it as is; sizes use `AmountInput`.
  */

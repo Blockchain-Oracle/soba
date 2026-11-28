@@ -34,7 +34,6 @@ const CLEAN = [
   'components/app',
   'components/site-footer.tsx',
   'components/status-page.tsx',
-  'components/nansen-credit.tsx',
 ]
 // Files where a raw colour is the medium, each with its reason.
 const RAW_COLOUR_OK = {

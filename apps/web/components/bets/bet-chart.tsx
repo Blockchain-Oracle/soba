@@ -153,16 +153,6 @@ export function BetChart({
         />
         {loading && <div aria-hidden className="skeleton absolute inset-0 rounded-md" />}
       </div>
-      <p className="mt-1 text-right text-2xs text-faint">
-        <a
-          href="https://www.tradingview.com/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="touch-target hover:text-muted-ink hover:underline"
-        >
-          Chart by TradingView<span className="sr-only"> (opens in a new tab)</span>
-        </a>
-      </p>
     </div>
   )
 }

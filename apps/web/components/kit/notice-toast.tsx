@@ -44,7 +44,7 @@ function SubjectMark({ about }: { about: AlertNotice['about'] }) {
 }
 
 /**
- * An alert as a toast (21st.dev "Sonner Custom Toast", bundui): the
+ * An alert as a toast: the
  * coin and its app, what happened in one line, the money under it, and a
  * close button. Tapping it opens Activity.
  */

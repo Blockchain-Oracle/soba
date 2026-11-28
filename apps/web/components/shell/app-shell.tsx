@@ -6,7 +6,6 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { Toaster } from 'sonner'
 import { LiveProvider } from '@/components/app/live'
 import { PrivacyProvider } from '@/components/kit/privacy'
-import { NansenCredit } from '@/components/nansen-credit'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -35,7 +34,7 @@ const SIDEBAR_WIDE_QUERY = '(min-width: 1280px)'
 const SIDEBAR_CLOSED_KEY = 'soba.sidebarCollapsed'
 
 /**
- * shadcn's SidebarProvider, controlled. Until you choose, it starts open on
+ * The SidebarProvider, controlled. Until you choose, it starts open on
  * wide screens and as a rail below 1280px. Once you open or collapse it (the
  * button or ⌘B, at any width), your choice wins and is remembered on this
  * device.
@@ -136,9 +135,6 @@ function ShellFrame({
               >
                 {children}
               </main>
-              <footer className="mx-auto w-full max-w-[1440px] px-6 pb-24 md:pb-6">
-                <NansenCredit className="text-center text-2xs text-faint" />
-              </footer>
             </div>
             <MobileNav />
             <AskPanel />

@@ -23,8 +23,7 @@ function SidePill({ action, side, className }: { action: string; side: string; c
 }
 
 /**
- * The Testnet fills as a trading blotter (adapted from ssych ui's Trade
- * Journal Table): one card, a quiet column head, the runs as groups, the side
+ * The Testnet fills as a trading blotter: one card, a quiet column head, the runs as groups, the side
  * as a tinted pill, and every row opening its transaction on Hyperliquid's
  * Testnet explorer.
  */

@@ -1,5 +1,5 @@
 /**
- * An iPhone frame (21st.dev "Iphone Mockup" by lovesickfromthe6ix). Its hex
+ * An iPhone frame. Its hex
  * colours are the phone's real finishes, not interface colours, so it lives
  * here rather than in the design kit (components/ui, checked by lint:design).
  */

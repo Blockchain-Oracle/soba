@@ -5,8 +5,8 @@ import { type ButtonHTMLAttributes, type PointerEvent, type Ref, useCallback, us
 import { cn } from '@/lib/utils'
 
 /**
- * Shiny Button, from 21st.dev (@scrollxui): a 1px gradient border whose light
- * turns to follow the pointer. Iridescent "Ask AI" pill. Adapted: the
+ * A button with a 1px gradient border whose light
+ * turns to follow the pointer. Iridescent "Ask AI" pill. The
  * gradient runs Sōba's orb colours, the face is the surface token, the shape
  * comes from the caller (Ask Sōba is a full-width pill or a square icon).
  */

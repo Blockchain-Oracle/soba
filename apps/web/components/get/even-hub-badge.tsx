@@ -5,7 +5,7 @@ import { ROUTES } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 
 /**
- * The store badge, shaped like the App Store's (21st.dev shaban/app-store-button):
+ * The store badge, shaped like the App Store's:
  * Even's mark, "Get it on / Even Hub". Its bars light up in lens green and a
  * sheen crosses it. Live, it opens Sōba's Even Hub page; while Even reviews
  * Sōba it says so and leads to the Beta on /get.

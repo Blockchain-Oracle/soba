@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { GithubMark } from '@/components/brand/github-mark'
 import { LogoMark } from '@/components/brand/logo'
-import { NansenCredit } from '@/components/nansen-credit'
 import { buttonClasses } from '@/components/ui/button'
 import { API_ORIGIN, DOCS_URL, GITHUB_URL, TELEGRAM_BOT_URL } from '@/lib/config'
 import { LANDING_SECTIONS, ROUTES } from '@/lib/routes'
@@ -44,7 +43,7 @@ const COLUMNS = [
 ]
 
 /**
- * The end of the page (21st.dev "Giant Wordmark Footer", reworked): the one
+ * The end of the page: the one
  * invitation, the directory with Sōba's status, then the name itself, huge,
  * rising out of the bottom edge with the lens's light on it.
  */
@@ -121,7 +120,6 @@ export function SiteFooter() {
         <div className="mt-12 flex flex-wrap items-center justify-between gap-3 text-xs text-on-stage-dim">
           <p>Built for the Heads Up hackathon. Not financial advice. Sōba never holds your money.</p>
           <div className="flex items-center gap-4">
-            <NansenCredit className="" />
             <a
               href={GITHUB_URL}
               aria-label="Sōba on GitHub"

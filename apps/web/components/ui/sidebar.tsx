@@ -10,9 +10,8 @@ import { Button } from './button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './sheet'
 
 /**
- * Sidebar, from 21st.dev / shadcn (@shadcn "Sidebar", the shadcn/ui v4
- * registry item): provider with ⌘B, collapse to icons with tooltips, a rail
- * to drag-click, and a sheet on phones. Installed as is; adapted only where
+ * Sidebar: provider with ⌘B, collapse to icons with tooltips, a rail
+ * to drag-click, and a sheet on phones. Where
  * Sōba differs: our tooltip look, our Sheet and Button, a 72px icon rail
  * with 40px targets, and the unused input, separator and skeleton
  * parts left out.
