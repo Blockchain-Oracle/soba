@@ -24,7 +24,7 @@
   &nbsp;·&nbsp;
   <a href="https://t.me/soba1_bot"><b>Telegram @soba1_bot</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/Blockchain-Oracle/soba/releases/latest"><b>G2 plugin (.ehpk)</b></a>
+  <a href="https://usesoba.xyz/get"><b>Get it on your G2</b></a>
 </p>
 
 Sōba takes the trading apps people already use every day (Hyperliquid, Binance, Bybit, OKX, Coinbase, Polymarket, Gram Wallet and Trust Wallet) and Telegram, and makes them work on **Even Realities G2**. The lens shows the one thing that matters now, ranked across every app: the position closest to liquidation, the Telegram call worth copying, the shortcut asking for a yes. You act on it in seconds with a tap, a swipe or a spoken sentence. Every move of money comes back as a read-back with exact numbers first, and is sent only when you say so. Sōba lives in four places that share one engine: the **G2 lens** (an Even Hub plugin), its **phone page** in the Even app, the website **[usesoba.xyz](https://usesoba.xyz)** with Ask, and the Telegram bot **[@soba1_bot](https://t.me/soba1_bot)**.
@@ -564,7 +564,11 @@ What the optional settings turn on (names only; values go in `apps/api/.env`):
 | `GOOGLE_CLIENT_*`, `TELEGRAM_OIDC_*`, `RESEND_API_KEY` | Google and Telegram sign-in, emailed sign-in codes (codes show on the page in development) |
 | `TRY_BINANCE_DEMO`, `TRY_BYBIT_DEMO`, `TRY_OKX_DEMO`, `TRY_HL_WALLETS` | Try's lent practice accounts |
 
-The installable package for the Even app is attached to the [latest release](https://github.com/Blockchain-Oracle/soba/releases/latest) as `soba.ehpk`. To build it yourself (it lands in `apps/glasses/soba.ehpk`, pointed at usesoba.xyz):
+### Getting Sōba onto a G2
+
+Sōba runs inside the **Even Realities** app ([App Store](https://apps.apple.com/app/even-realities/id6747017725) · [Google Play](https://play.google.com/store/apps/details?id=com.even.sg); "Even G1" is the older glasses' app). An `.ehpk` is not installed by opening it: it goes through the [Even Hub developer portal](https://hub.evenrealities.com). Sōba 0.1.3 is uploaded there as `trade.soba.glasses`, promoted to **Beta**, and submitted to Even's review for the public Even Hub store. Until it is listed, a G2 owner asks for the Beta at **[usesoba.xyz/get](https://usesoba.xyz/get)** with their Even account's email, accepts Even's invite, and installs Sōba from their **Even Hub profile** in the Even app. The same package is attached to the [latest release](https://github.com/Blockchain-Oracle/soba/releases/latest).
+
+To build it yourself (it lands in `apps/glasses/soba.ehpk`, pointed at usesoba.xyz), then upload it to your own Even Hub project (`evenhub upload soba.ehpk -m "…"`; change `package_id` first, since `trade.soba.glasses` is taken):
 
 ```bash
 pnpm --filter @soba/glasses run pack
@@ -578,7 +582,7 @@ Everything in this repository was written during the build week: the first commi
 
 ## Honest limits
 
-- The glasses plugin was built and walked in the Even Hub simulator and installs from its `.ehpk`; it is not yet listed in the Even Hub catalogue. R1 ring input reaches the same handlers through the SDK and was not tested on its own.
+- The glasses plugin was built and walked in the Even Hub simulator. It is on Even Hub as a Beta and in Even's store review; it is not yet in the public Even Hub catalogue, and it has not been run on physical G2 glasses, so Even's locked-phone check is unverified. R1 ring input reaches the same handlers through the SDK and was not tested on its own.
 - Practice money is the apps' own: Hyperliquid Testnet, and Binance, Bybit and OKX Demo. Coinbase and Polymarket have no practice mode for users (Polymarket's only sandbox, NEX on Polygon Amoy, is by application), so their demos use public accounts, read-only.
 - Try lends Binance Demo (shared) and Bybit Demo seats today; Hyperliquid Testnet seats are added once they are funded.
 - Testnet order books are thin: a Hyperliquid Testnet spot swap of HYPE found no sellers during the run above.

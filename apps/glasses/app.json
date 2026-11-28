@@ -2,7 +2,7 @@
   "package_id": "trade.soba.glasses",
   "edition": "202601",
   "name": "Soba",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "min_sdk_version": "0.0.16",
   "entrypoint": "index.html",
   "permissions": [
@@ -14,6 +14,10 @@
     {
       "name": "g2-microphone",
       "desc": "Hold the temple to speak a command or ask about your trades. Audio is used only while you hold it."
+    },
+    {
+      "name": "phone-microphone",
+      "desc": "If you choose the phone's microphone for voice in Soba's settings, hold the temple to speak. Audio is used only while you hold it."
     }
   ],
   "supported_languages": ["en"]
