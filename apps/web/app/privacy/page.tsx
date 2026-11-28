@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { Logo } from '@/components/brand/logo'
+import { SiteHeader } from '@/components/landing/site-header'
+import { SiteFooter } from '@/components/site-footer'
 import { ROUTES } from '@/lib/routes'
 
 export const metadata: Metadata = { title: 'Privacy' }
@@ -30,18 +31,23 @@ const sections = [
 
 export default function PrivacyPage() {
   return (
-    <main id="main" className="mx-auto max-w-2xl px-6 py-12 text-ink">
-      <Logo />
-      <h1 className="mt-12 text-4xl font-semibold">Privacy</h1>
-      {sections.map(({ title, body }) => (
-        <section key={title} className="mt-8">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <p className="mt-2 leading-relaxed text-muted-ink">{body}</p>
-        </section>
-      ))}
-      <Link href={ROUTES.settings} className="mt-8 inline-block underline">
-        Open account settings
-      </Link>
-    </main>
+    <>
+      <SiteHeader />
+      <main id="main" className="stage">
+        <div className="mx-auto max-w-2xl px-6 pt-36 pb-24 text-on-stage">
+          <h1 className="text-4xl font-semibold">Privacy</h1>
+          {sections.map(({ title, body }) => (
+            <section key={title} className="mt-8">
+              <h2 className="text-lg font-semibold">{title}</h2>
+              <p className="mt-2 leading-relaxed text-on-stage-dim">{body}</p>
+            </section>
+          ))}
+          <Link href={ROUTES.settings} className="mt-8 inline-block underline">
+            Open account settings
+          </Link>
+        </div>
+      </main>
+      <SiteFooter />
+    </>
   )
 }

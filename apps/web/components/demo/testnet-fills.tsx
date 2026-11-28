@@ -31,8 +31,8 @@ function SidePill({ action, side, className }: { action: string; side: string; c
 export function TestnetFills() {
   const count = TESTNET_RUNS.reduce((n, run) => n + run.fills.length, 0)
   return (
-    <div className="overflow-hidden rounded-2xl border border-white/8 bg-[#070b0a] shadow-[0_24px_80px_-30px_rgb(125_255_180/0.25)]">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/8 px-5 py-4">
+    <div className="overflow-hidden rounded-2xl border border-hairline bg-surface shadow-[var(--soba-shadow-md)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-4">
         <div className="flex items-center gap-3">
           <VenueLogo venue="hyperliquid" size="md" />
           <div>
@@ -44,7 +44,7 @@ export function TestnetFills() {
         </div>
         <a
           href={testnetAddressUrl(TESTNET_ACCOUNT)}
-          className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 font-mono text-xs transition-colors hover:bg-white/[0.08]"
+          className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-control px-3 py-1.5 font-mono text-xs transition-colors hover:bg-control-hover"
         >
           {shortHash(TESTNET_ACCOUNT)} <ArrowUpRight className="size-3.5" aria-hidden />
         </a>
@@ -61,7 +61,7 @@ export function TestnetFills() {
 
       {TESTNET_RUNS.map((run) => (
         <div key={run.title}>
-          <div className="border-y border-white/6 bg-white/[0.02] px-5 py-2.5">
+          <div className="border-y border-hairline bg-sunken/60 px-5 py-2.5">
             <p className="font-mono text-[11px] tracking-[0.06em] text-on-stage-dim uppercase">{run.title}</p>
             <p className="mt-1 text-sm text-on-stage-dim">{run.note}</p>
           </div>
@@ -70,7 +70,7 @@ export function TestnetFills() {
               key={fill.hash}
               href={testnetTxUrl(fill.hash)}
               className={cn(
-                'group grid items-center gap-3 border-b border-white/[0.04] px-5 py-3 transition-colors last:border-b-0 hover:bg-white/[0.03]',
+                'group grid items-center gap-3 border-b border-hairline px-5 py-3 transition-colors last:border-b-0 hover:bg-raised',
                 COLS,
               )}
             >
@@ -93,7 +93,7 @@ export function TestnetFills() {
               </span>
               <span className="text-right text-sm tabular-nums max-sm:hidden">{fill.size}</span>
               <span className="text-right text-sm tabular-nums max-sm:hidden">{fill.price}</span>
-              <span className="inline-flex items-center justify-end gap-1 font-mono text-xs text-lens">
+              <span className="inline-flex items-center justify-end gap-1 font-mono text-xs text-accent-ink">
                 {shortHash(fill.hash)}
                 <ArrowUpRight
                   className="size-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"

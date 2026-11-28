@@ -39,7 +39,7 @@ const VARIANT: Record<ButtonVariant, string> = {
   ghost: 'text-body hover:bg-control hover:text-ink',
   danger: 'bg-down text-on-down hover:brightness-110',
   'ghost-danger': 'text-muted-ink hover:bg-down-soft hover:text-down',
-  'on-stage': 'bg-white/10 text-on-stage ring-1 ring-white/16 ring-inset hover:bg-white/16',
+  'on-stage': 'bg-control text-on-stage ring-1 ring-rule ring-inset hover:bg-control-hover',
 }
 
 export function buttonClasses(

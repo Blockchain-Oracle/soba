@@ -39,7 +39,7 @@ const filmHref = (film: Film, at?: number) =>
   `/demo?film=${film.key}${at === undefined ? '' : `&t=${at}`}#watch`
 
 const outline =
-  'inline-flex h-12 items-center gap-1.5 rounded-full border border-white/12 bg-white/5 px-5 font-medium transition-colors hover:bg-white/10'
+  'inline-flex h-12 items-center gap-1.5 rounded-full border border-rule bg-control px-5 font-medium transition-colors hover:bg-control-hover'
 
 /**
  * /demo: the walkthrough film (YouTube's no-cookie player, chapters as links),
@@ -87,7 +87,10 @@ export default async function DemoPage({
 
           <div id="watch" className="mt-12 scroll-mt-24">
             {film ? (
-              <div className="grid gap-5 rounded-[2rem] border border-white/8 bg-[#050807] p-3 sm:p-5 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6">
+              <div
+                data-theme="dark"
+                className="grid gap-5 rounded-[2rem] border border-white/8 bg-[#050807] p-3 sm:p-5 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6"
+              >
                 <figure className="flex min-w-0 flex-col gap-3">
                   {/* YouTube refuses an embed that arrives without a referrer; the site sends its origin. */}
                   <iframe
@@ -130,7 +133,10 @@ export default async function DemoPage({
                 </nav>
               </div>
             ) : (
-              <figure className="relative overflow-hidden rounded-2xl border border-white/8 bg-black">
+              <figure
+                data-theme="dark"
+                className="relative overflow-hidden rounded-2xl border border-white/8 bg-black"
+              >
                 <Image
                   src="/demo/cover.png"
                   alt="Watch Sōba on Even G2: a liquidation warning on the lens, with a play button."
@@ -195,7 +201,7 @@ export default async function DemoPage({
               <a
                 key={card.title}
                 href={card.href}
-                className="group flex flex-col gap-2 rounded-2xl border border-white/8 bg-white/[0.03] p-6 transition-colors hover:bg-white/[0.06]"
+                className="group flex flex-col gap-2 rounded-2xl border border-hairline bg-surface p-6 shadow-[var(--soba-shadow-sm)] transition-colors hover:bg-raised"
               >
                 <span className="text-sm text-on-stage-dim">{card.kicker}</span>
                 <span className="flex items-center gap-1.5 text-lg font-semibold">

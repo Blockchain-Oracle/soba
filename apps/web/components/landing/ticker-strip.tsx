@@ -76,9 +76,10 @@ export function TickerStrip() {
   return (
     <section
       aria-label="Live markets"
-      className="relative flex h-9 items-center border-b border-hairline bg-surface/70 text-[13px] backdrop-blur-md"
+      data-theme="dark"
+      className="relative flex h-9 items-center border-b border-white/6 bg-black/60 text-[13px] backdrop-blur-md"
     >
-      <span className="z-10 flex h-full shrink-0 items-center gap-1.5 bg-surface/70 pr-3 pl-4 font-medium text-on-stage-dim">
+      <span className="z-10 flex h-full shrink-0 items-center gap-1.5 bg-black/60 pr-3 pl-4 font-medium text-on-stage-dim">
         <span
           aria-hidden
           className={cn('size-1.5 rounded-full', live ? 'animate-pulse bg-status' : 'bg-on-stage-dim')}
@@ -100,7 +101,7 @@ export function TickerStrip() {
             <span
               // biome-ignore lint/suspicious/noArrayIndexKey: fixed placeholder shapes
               key={i}
-              className="h-3.5 shrink-0 animate-pulse rounded-full bg-control"
+              className="h-3.5 shrink-0 animate-pulse rounded-full bg-white/10"
               style={{ width: w }}
             />
           ))}
