@@ -33,6 +33,7 @@ Your trading day on Even G2: eight trading apps and Telegram, riskiest first, in
 - Demo page: https://usesoba.xyz/demo
 - Demo video (YouTube): *add once uploaded*
 - Docs and judges' guide: https://docs.usesoba.xyz/docs/build/judges
+- The whole docs as one text file, for AI-assisted review: https://docs.usesoba.xyz/llms-full.txt
 - Telegram bot: https://t.me/soba1_bot
 - Hyperliquid Testnet proof: https://app.hyperliquid-testnet.xyz/explorer/address/0x18fb4f6679dcb927ef70b3b9be8b0440e7836b78
 
