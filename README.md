@@ -108,7 +108,7 @@ How each of these is built is in [Under the hood](#under-the-hood).
 
 <p align="center">
   <a href="https://youtu.be/T0QYfNxTAhw">
-    <img src=".github/assets/demo-cover.png" width="960" alt="Watch the Sōba demo on YouTube: Abu makes glasses with his hands and the real lens shows in one of them, $15.1K, 4 apps, 1 needs you. 8 trading apps on G2 glasses: voice and tap, real Hyperliquid Testnet orders." />
+    <img src=".github/assets/demo-cover.png" width="960" alt="Watch the Sōba demo on YouTube (2:57): 8 trading apps on G2 glasses, voice and tap, real Hyperliquid Testnet orders, with a play button." />
   </a>
 </p>
 
