@@ -164,7 +164,7 @@ export function lensMenu(
       { id: MENU.activity, label: 'Activity' },
       { id: MENU.voice, label: 'Ask Soba' },
       { id: MENU.pause, label: state.paused ? 'Resume alerts' : 'Pause alerts 15 min' },
-      { id: MENU.switchMode, label: state.mode === 'test' ? 'Switch to Real' : 'Switch to Practice' },
+      { id: MENU.switchMode, label: state.mode === 'test' ? 'Switch to Real' : 'Switch to Demo' },
       help,
     ]
   if (access === 'offline') return [help]

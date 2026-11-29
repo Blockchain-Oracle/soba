@@ -30,7 +30,7 @@ export interface AppWallet {
 export interface MoneyView {
   /** "Binance", or "Hyperliquid …4f2a" with two accounts there. */
   app: string
-  world: 'Real' | 'Practice'
+  world: 'Real' | 'Demo'
   /** When the balance was read (epoch ms); null until it comes in. */
   readAt: number | null
   /** The login can't read balances. */
@@ -221,7 +221,7 @@ export interface FundView {
   connectionId: string
   app: string
   venue: string
-  world: 'Real' | 'Practice'
+  world: 'Real' | 'Demo'
   totalUsd: number | null
   free: AppWallet | null
   elsewhere: AppWallet[]

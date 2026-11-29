@@ -341,7 +341,7 @@ connections.post('/polymarket/lookup', async (c) => {
     .safeParse(await c.req.json().catch(() => null))
   if (!body.success) return c.json({ error: 'Paste your Polymarket profile link or address.' }, 400)
   if (!supportsNetwork('polymarket', body.data.mode))
-    return c.json({ error: 'Polymarket has no Practice account', condition: 'practice-none' }, 400)
+    return c.json({ error: 'Polymarket has no Demo account', condition: 'practice-none' }, 400)
   try {
     const address = await resolveProfileInput(body.data.input)
     if (!address)
@@ -399,7 +399,7 @@ connections.post('/polymarket', async (c) => {
   if (!body.success) return c.json({ error: 'Send the Polymarket account to connect.' }, 400)
   const { mode } = body.data
   if (!supportsNetwork('polymarket', mode))
-    return c.json({ error: 'Polymarket has no Practice account', condition: 'practice-none' }, 400)
+    return c.json({ error: 'Polymarket has no Demo account', condition: 'practice-none' }, 400)
   const account = body.data.account.toLowerCase()
   const owner = body.data.owner?.toLowerCase()
   const [profile, owned] = await Promise.all([findProfile(account), owner ? findProfile(owner) : null])
@@ -449,7 +449,7 @@ connections.post('/:id/polymarket/session', async (c) => {
   const userId = c.get('userId')
   const row = await getConnection(userId, c.req.param('id'))
   if (row && !supportsNetwork(row.venue, row.mode))
-    return c.json({ error: 'Polymarket has no Practice account', condition: 'practice-none' }, 400)
+    return c.json({ error: 'Polymarket has no Demo account', condition: 'practice-none' }, 400)
   if (row?.venue !== 'polymarket' || row.status !== 'active')
     return c.json({ error: 'Connection not found.' }, 404)
   if (row.mode !== 'live') return c.json({ error: 'Test connections are read-only.' }, 400)
@@ -468,7 +468,7 @@ connections.post('/:id/polymarket/session/activate', async (c) => {
   const row = await getConnection(userId, c.req.param('id'))
   const sessionAddress = typeof row?.meta.sessionAddress === 'string' ? row.meta.sessionAddress : null
   if (row && !supportsNetwork(row.venue, row.mode))
-    return c.json({ error: 'Polymarket has no Practice account', condition: 'practice-none' }, 400)
+    return c.json({ error: 'Polymarket has no Demo account', condition: 'practice-none' }, 400)
   if (row?.venue !== 'polymarket' || !row.secretId || !sessionAddress) {
     return c.json({ error: 'Start again: there is no session key waiting.' }, 404)
   }
@@ -505,7 +505,7 @@ connections.post('/:id/polymarket/session/forget', async (c) => {
   const userId = c.get('userId')
   const row = await getConnection(userId, c.req.param('id'))
   if (row && !supportsNetwork(row.venue, row.mode))
-    return c.json({ error: 'Polymarket has no Practice account', condition: 'practice-none' }, 400)
+    return c.json({ error: 'Polymarket has no Demo account', condition: 'practice-none' }, 400)
   if (row?.venue !== 'polymarket') return c.json({ error: 'Connection not found.' }, 404)
   await setConnectionSecret(row, null, { sessionStatus: 'off', sessionAddress: null, validUntil: null })
   forgetSessionClient(row.id)
@@ -632,7 +632,7 @@ connections.delete('/:id', async (c) => {
     mode: row.mode,
     kind: 'disconnect',
     status: 'done',
-    summary: `Disconnected ${VENUES[row.venue].name} ${row.mode === 'test' ? 'Testnet' : 'Mainnet'}`,
+    summary: `Disconnected ${VENUES[row.venue].name} ${row.mode === 'test' ? 'Demo' : 'Real'}`,
   })
   await liveFor(userId).connectionsChanged()
   return c.json({ ok: true })
@@ -730,10 +730,10 @@ connections.get('/:id/polymarket/deposit', async (c) => {
   if (!depositReads(userId)) return c.json({ error: 'Too many in a minute. Try again shortly.' }, 429)
   const row = await getConnection(userId, c.req.param('id'))
   if (row && !supportsNetwork(row.venue, row.mode))
-    return c.json({ error: 'Polymarket has no Practice account', condition: 'practice-none' }, 400)
+    return c.json({ error: 'Polymarket has no Demo account', condition: 'practice-none' }, 400)
   if (row?.venue !== 'polymarket' || row.status === 'revoked')
     return c.json({ error: 'Connection not found.' }, 404)
-  if (row.mode !== 'live') return c.json({ error: 'Polymarket has no Testnet money.' }, 422)
+  if (row.mode !== 'live') return c.json({ error: 'Polymarket has no demo money.' }, 422)
   try {
     return c.json(await polymarketDeposit(row.accountRef))
   } catch (error) {

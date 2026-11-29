@@ -25,7 +25,7 @@ const RESOURCES: { href: string; label: string; hint: string; icon: ReactNode; e
   {
     href: ROUTES.demo,
     label: 'Demo',
-    hint: 'The walkthrough and every Testnet trade',
+    hint: 'The walkthrough and every Hyperliquid Testnet trade',
     icon: <span className="size-2 rounded-full bg-lens" />,
   },
   {

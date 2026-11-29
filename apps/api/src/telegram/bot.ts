@@ -250,7 +250,7 @@ function build(b: Bot): Bot {
     else
       await sendBanner(
         String(ctx.chat.id),
-        '<b>Sōba puts your trading on Even G2 glasses.</b>\nLink this chat to get your home, your day and trading calls here. Or try Sōba first: practice accounts, nothing to set up.',
+        '<b>Sōba puts your trading on Even G2 glasses.</b>\nLink this chat to get your home, your day and trading calls here. Or try Sōba first: demo accounts, nothing to set up.',
         connectKeyboard(),
       )
   })

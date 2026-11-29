@@ -183,7 +183,7 @@ export default async function DemoPage({
                 href: ROUTES.try,
                 kicker: 'On the website',
                 title: 'Try free',
-                body: 'Practice accounts Sōba lends you: send a trade through the same read-back as the lens.',
+                body: 'Demo accounts Sōba lends you: send a trade through the same read-back as the lens.',
               },
               {
                 href: ROUTES.get,

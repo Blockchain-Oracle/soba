@@ -213,7 +213,7 @@ export function condition(id: string, app: VenueId, network: Network, connection
   const name = VENUES[app].name
   const edit: Fix = `app:${app}#trading`
   const reasons: Record<string, [string, Fix | null, string | null]> = {
-    'practice-none': [`${name} has no Practice account`, 'switch:real', 'Switch to Real'],
+    'practice-none': [`${name} has no Demo account`, 'switch:real', 'Switch to Real'],
     'practice-action': ['This action needs a Real account', 'switch:real', 'Switch to Real'],
     'provider-action': [`Not available on ${name}`, null, null],
     none: [`Connect ${name} first`, edit, 'Connect'],

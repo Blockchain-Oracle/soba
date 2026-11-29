@@ -184,7 +184,7 @@ export function CommandMenu() {
               <Command.Group heading="Actions" className={groupHeading}>
                 {signedIn && (
                   <Command.Item
-                    value={`switch to ${MODE_NAME[otherMode(mode)]} mode live practice`}
+                    value={`switch to ${MODE_NAME[otherMode(mode)]} mode live demo`}
                     onSelect={() => run(() => setMode.mutate(otherMode(mode)))}
                     className={itemClass}
                   >

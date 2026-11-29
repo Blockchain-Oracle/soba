@@ -57,7 +57,7 @@ export function SiteFooter() {
           <div>
             <p className="text-heading-lg text-on-stage">Trade with your eyes up.</p>
             <p className="mt-2 max-w-[440px] text-on-stage-dim">
-              Try it first on practice accounts Sōba lends you, or connect your own.
+              Try it first on demo accounts Sōba lends you, or connect your own.
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">

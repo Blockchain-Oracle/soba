@@ -35,7 +35,7 @@ const CODE_SCREEN: GlassView = {
   headerRight: '',
   body: [
     { text: 'Link · usesoba.xyz/link · K7PM 4XRD', tone: 'bright' },
-    { text: 'Try · tap · practice, no sign-up', tone: 'normal' },
+    { text: 'Try · tap · demo, no sign-up', tone: 'normal' },
     { text: 'A new code every 10 min', tone: 'dim' },
   ],
   hint: 'Tap: try · Double-tap: exit',

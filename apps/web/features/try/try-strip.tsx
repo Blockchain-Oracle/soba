@@ -60,7 +60,7 @@ export function TryStrip() {
         </span>
         <p className="min-w-0 flex-1 truncate text-sm">
           <span className="font-medium text-ink">Trying Sōba</span>
-          <span className="text-practice"> · Practice</span>
+          <span className="text-practice"> · Demo</span>
           <span className="text-muted-ink max-md:hidden"> · accounts lent to you, no real money</span>
           {busy && <span className="text-muted-ink max-lg:hidden"> · {busy} busy, back soon</span>}
         </p>

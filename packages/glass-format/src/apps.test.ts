@@ -92,7 +92,7 @@ const body = (n: Navigator) =>
 test('one app: Home is its home, headed by the app, its first row New trade', () => {
   const { n } = nav()
   n.setDeck(deckOf(app('bybit', 'Bybit')))
-  assert.match(n.view(ctx)!.headerLeft, /^Bybit · Practice/)
+  assert.match(n.view(ctx)!.headerLeft, /^Bybit · Demo/)
   assert.match(n.view(ctx)!.body[0]!.text, /New trade/)
 })
 
@@ -114,7 +114,7 @@ test('several apps: Home lists each app; Detail swipes stay inside the app', () 
   assert.match(body(n), /Bybit · \$9\.96K/)
   assert.match(body(n), /Hyperliquid/)
   n.gesture('tap')
-  assert.match(n.view(ctx)!.headerLeft, /^Bybit · Practice · \$9,963/)
+  assert.match(n.view(ctx)!.headerLeft, /^Bybit · Demo · \$9,963/)
   n.gesture('down')
   n.gesture('tap')
   n.gesture('down')

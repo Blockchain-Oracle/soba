@@ -16,7 +16,7 @@ import { useMe, useSetMode } from '@/lib/queries'
 import { cn } from '@/lib/utils'
 
 /** Sōba's two worlds, one word each, on every surface (N1). Provider names live in connect flows only. */
-export const MODE_NAME: Record<Mode, string> = { live: 'Real', test: 'Practice' }
+export const MODE_NAME: Record<Mode, string> = { live: 'Real', test: 'Demo' }
 
 export function otherMode(mode: Mode): Mode {
   return mode === 'live' ? 'test' : 'live'
@@ -46,7 +46,7 @@ export function ShowModeButton({
 /** What each network holds, in a few words, for the picker. */
 const MODE_LINE: Record<Mode, string> = {
   live: 'Your real accounts and money',
-  test: 'Pretend money, no risk',
+  test: 'Each app’s demo money · nothing real moves',
 }
 
 /**
@@ -77,7 +77,7 @@ export function ModeSwitch({ className }: { className?: string }) {
         )}
       >
         <span aria-hidden className="size-2 rounded-full bg-practice" />
-        Practice
+        Demo
       </span>
     )
   return (

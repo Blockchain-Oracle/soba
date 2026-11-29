@@ -21,7 +21,7 @@ type Raw = Record<string, (params: Record<string, unknown>) => Promise<unknown>>
 export async function topUpPractice(exchange: Exchange, venue: CexVenue): Promise<ActionResult> {
   const plan = PRACTICE_TOP_UP[venue]
   const name = VENUES[venue].name
-  if (!plan) return { ok: false, headline: `${name} has no practice top-up` }
+  if (!plan) return { ok: false, headline: `${name} has no demo top-up` }
   const raw = exchange as unknown as Raw
   try {
     if (venue === 'bybit')
@@ -36,7 +36,7 @@ export async function topUpPractice(exchange: Exchange, venue: CexVenue): Promis
       })
     return {
       ok: true,
-      headline: `Added ${plan.usd.toLocaleString('en-US')} practice USDT`,
+      headline: `Added ${plan.usd.toLocaleString('en-US')} demo USDT`,
       detail: `${name} Demo`,
     }
   } catch (error) {
@@ -48,7 +48,7 @@ export async function topUpPractice(exchange: Exchange, venue: CexVenue): Promis
     if (/equity|10,?000|enough/i.test(text))
       return {
         ok: false,
-        headline: `${name} says there's enough practice money`,
+        headline: `${name} says there's enough demo money`,
         detail: 'It tops up below 10,000 USDT',
       }
     return { ok: false, headline: `${name} said no`, detail: text.slice(0, 80) }

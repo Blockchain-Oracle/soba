@@ -14,7 +14,7 @@ tryRoutes.use('*', async (c, next) => {
   const session = await auth.api.getSession({ headers: c.req.raw.headers })
   if (!session) return c.json({ error: 'Start Try first.' }, 401)
   if (!isGuest(session.user))
-    return c.json({ error: 'You’re signed in: your own accounts have Practice for the same thing.' }, 403)
+    return c.json({ error: 'You’re signed in: your own accounts have Demo for the same thing.' }, 403)
   c.set('userId', session.user.id)
   await next()
 })

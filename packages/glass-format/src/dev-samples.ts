@@ -191,7 +191,7 @@ export const SAMPLES: { name: string; view: GlassView }[] = [
       hint: 'Tap: skip · Double-tap: back',
       body: [
         { text: 'Long SOL 5x · entry 182-184', tone: 'bright' },
-        { text: 'Your size: $2,000 · Bybit · Practice', tone: 'normal' },
+        { text: 'Your size: $2,000 · Bybit · Demo', tone: 'normal' },
         { text: '▶ Skip this call', tone: 'bright' },
         { text: '▷ Review copy', tone: 'normal' },
       ],
@@ -200,7 +200,7 @@ export const SAMPLES: { name: string; view: GlassView }[] = [
         style: 'call',
         pills: [],
         title: 'Long SOL 5x',
-        lines: ['entry 182-184 · stop 176 · target 198', 'Your size: $2,000 · Bybit · Practice'],
+        lines: ['entry 182-184 · stop 176 · target 198', 'Your size: $2,000 · Bybit · Demo'],
         choices: ['Skip this call', 'Review copy'],
         selected: 0,
       },
@@ -443,14 +443,14 @@ export const SAMPLES: { name: string; view: GlassView }[] = [
       hint: 'Tap: try · Double-tap: exit',
       body: [
         { text: 'Link · usesoba.xyz/link · QXT7 NA9S', tone: 'bright' },
-        { text: 'Try · tap · practice, no sign-up', tone: 'normal' },
+        { text: 'Try · tap · demo, no sign-up', tone: 'normal' },
         { text: 'A new code every 10 min', tone: 'dim' },
       ],
       layout: {
         kind: 'code',
         code: 'QXT7 NA9S',
         url: 'usesoba.xyz/link',
-        note: 'Try · tap · practice, no sign-up',
+        note: 'Try · tap · demo, no sign-up',
         foot: 'A new code every 10 min',
       },
     },
@@ -459,7 +459,7 @@ export const SAMPLES: { name: string; view: GlassView }[] = [
     name: 'Accounts · bracket panels (d17)',
     view: {
       ...live,
-      headerLeft: 'Bybit · Practice',
+      headerLeft: 'Bybit · Demo',
       headerRight: '',
       hint: 'Tap: add money · Double-tap: back',
       body: [

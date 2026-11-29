@@ -28,9 +28,9 @@ export const VISIBLE_BODY_LINES = 4
 
 export function modeLabel(mode: Mode | undefined, trying = false): string {
   // A visitor on Sōba's practice accounts: Try, always Practice.
-  if (trying) return 'Try · Practice'
+  if (trying) return 'Demo'
   if (mode === 'live') return 'Real'
-  if (mode === 'test') return 'Practice'
+  if (mode === 'test') return 'Demo'
   return ''
 }
 

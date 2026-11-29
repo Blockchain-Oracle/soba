@@ -93,7 +93,7 @@ export function TryLens() {
             Now use it.
           </h2>
           <p className="mt-3 max-w-[440px] text-lg text-on-stage-dim">
-            A real lens on practice accounts Sōba lends you. Move, open, read back, send. No glasses, no
+            A real lens on demo accounts Sōba lends you. Move, open, read back, send. No glasses, no
             sign-up, no real money.
           </p>
           <div className="mt-6 flex flex-wrap gap-2.5">
@@ -124,7 +124,7 @@ export function TryLens() {
             // biome-ignore lint/a11y/noNoninteractiveTabindex: the lens takes the keyboard like the temple pad
             tabIndex={0}
             role="application"
-            aria-label="Practice lens: arrows move, Enter taps, Escape goes back"
+            aria-label="Demo lens: arrows move, Enter taps, Escape goes back"
             onKeyDown={onKey}
             className="relative rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-lens/60"
           >
@@ -133,7 +133,7 @@ export function TryLens() {
               <div className="absolute inset-0 grid place-items-center bg-black/45 backdrop-blur-[2px]">
                 {waiting ? (
                   <span className="flex items-center gap-2 text-on-stage">
-                    <Loader2 className="size-4 animate-spin" aria-hidden /> Lending you practice accounts…
+                    <Loader2 className="size-4 animate-spin" aria-hidden /> Lending you demo accounts…
                   </span>
                 ) : (
                   <button

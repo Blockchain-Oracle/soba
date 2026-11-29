@@ -604,7 +604,7 @@ export const HELP_PAGES: string[][] = [
   ],
   [
     'Tap, then hold: the menu',
-    'Menu: New trade, Pause, Practice',
+    'Menu: New trade, Pause, Demo',
     'Every event stays in Activity',
     'Connect apps on the website',
   ],

@@ -69,7 +69,7 @@ export function Total() {
           <WorldPill mode={p.mode} />
         </div>
         <p className="text-2xl font-semibold tracking-tight text-ink">
-          Nothing connected in {p.mode === 'test' ? 'Practice' : 'Real'} yet
+          Nothing connected in {p.mode === 'test' ? 'Demo' : 'Real'} yet
         </p>
         <Button onClick={() => openConnect()}>
           <Plus className="size-4" aria-hidden />

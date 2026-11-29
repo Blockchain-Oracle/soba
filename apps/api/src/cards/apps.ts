@@ -215,7 +215,7 @@ function firstRows(input: AppHomeInput): CardEntry[] {
   if (topUp && !(input.money?.go.to === 'action' && input.money.go.action === topUp.action))
     rows.push({
       id: `topup:${conn.id}`,
-      text: 'Get practice money',
+      text: 'Get demo money',
       go: { to: 'action', card: topUp.card, action: topUp.action },
     })
   return rows

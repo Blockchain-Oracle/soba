@@ -217,8 +217,8 @@ export function buildWorld(input: {
     account: portfolio.demo
       ? 'a public demo account (read-only)'
       : portfolio.mode === 'live'
-        ? 'Live (real money)'
-        : 'Testnet (test money)',
+        ? 'Real (real money)'
+        : 'Demo (demo money)',
     totals: {
       valueUsd: portfolio.totals.valueUsd === null ? null : money(portfolio.totals.valueUsd),
       openPnlUsd: money(portfolio.totals.pnlUsd),
@@ -472,7 +472,7 @@ const HELP: Record<HelpTopic, [string, string]> = {
   add_money: ['Say “add money to” and the app', 'Or open the app, then Add money'],
   shortcuts: ['Shortcuts watch and act for you', 'Say “when ETH liq is under 5%…”'],
   calls: ['Forward a call to Sōba on Telegram', 'It shows here; tap to copy it'],
-  practice: ['Practice is test money, Real is yours', 'Switch in the menu or on the website'],
+  practice: ['Demo is test money, Real is yours', 'Switch in the menu or on the website'],
   voice: ['Ask about P/L, prices or an app', 'Or say “close half my ETH”'],
 }
 
@@ -499,7 +499,7 @@ function wrongApp(heard: string | undefined, world: VoiceWorld, picked: VenueId 
   const here = new Set([...world.apps.values()].map((a) => a.venue))
   const missing = named.find((id) => !here.has(id))
   if (missing)
-    return refuse(`${VENUES[missing].name} isn’t connected here`, 'Connect it, or switch Real / Practice')
+    return refuse(`${VENUES[missing].name} isn’t connected here`, 'Connect it, or switch Real / Demo')
   return picked ? refuse('Didn’t catch which app', 'Say it again with the app’s name') : null
 }
 
@@ -1055,7 +1055,7 @@ function resolveMove(a: NonNullable<Intent['action']>, world: VoiceWorld): Voice
   const off = app && voiceAvailability(world, app.connectionId, 'move')
   if (off) return off
   if (!app?.can.includes('move'))
-    return refuse('Sōba can’t move money here', 'Hyperliquid and Binance Mainnet can')
+    return refuse('Sōba can’t move money here', 'Hyperliquid and Binance in Real can')
   if (!a.to) return refuse('To spot or to perps?', 'Like "move $50 to spot"')
   const amountUsd = usdOf(a.usd, world.presets.swapUsd)
   if (amountUsd === null) return refuse(`Say $${VOICE.maxUsd.toLocaleString('en-US')} or less`)

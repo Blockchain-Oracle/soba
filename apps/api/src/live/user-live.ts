@@ -1673,7 +1673,7 @@ export class UserLive {
   private pickCards(conn: ConnectionRow, watched: string[], into: Card[]): string[] {
     if (this.readOnly) return []
     const watch = this.watches.get(conn.id)?.watch
-    // Hyperliquid has its own Practice network; the exchanges' Demo Trading follows real prices.
+    // Hyperliquid has its own Testnet; the exchanges' Demo Trading follows real prices.
     const hyperliquid = conn.venue === 'hyperliquid'
     const markets = this.busiestCoins(hyperliquid ? conn.mode : 'live')
     const top = markets.slice(0, LENS_PICKS)
@@ -1692,7 +1692,7 @@ export class UserLive {
       const market = markets.find((m) => m.symbol === symbol)
       // The account's own price: the sandbox's paper mark, its own position's mark, then its network's
       // (Hyperliquid's list on Hyperliquid; the shared real price on an exchange, as its tap re-prices).
-      // Hyperliquid Practice never borrows the real price: a coin it can't price waits for its list.
+      // Hyperliquid Testnet never borrows the real price: a coin it can't price waits for its list.
       const price =
         watch?.mark?.(symbol) ??
         positions.find((p) => p.symbol.toUpperCase() === symbol)?.markPrice ??
@@ -2001,7 +2001,7 @@ export class UserLive {
     const conn = this.connections.find((c) => c.id === connectionId)
     if (!conn) return null
     const app = this.accountName(connectionId)
-    const world = conn.mode === 'live' ? 'Real' : 'Practice'
+    const world = conn.mode === 'live' ? 'Real' : 'Demo'
     const s = this.snapshots.get(connectionId)
     if (!s)
       return {
@@ -2048,7 +2048,7 @@ export class UserLive {
   private spendView(
     conn: ConnectionRow,
     app: string,
-    world: 'Real' | 'Practice',
+    world: 'Real' | 'Demo',
     s: AccountSnapshot,
   ): MoneyView | null {
     const base = {
@@ -2193,7 +2193,7 @@ export class UserLive {
             ? { to: 'action', card: swap, action: move.id }
             : { to: 'say', title: `Move on ${name}`, lines: [ready.copy, `Move it on ${name}`] }
     } else if (ready.fix?.kind === 'fund' && fund?.topUp) {
-      // Practice money comes from the app itself, here.
+      // Demo money comes from the app itself, here.
       go = { to: 'action', card: fund.card.id, action: fund.topUp }
     } else if (ready.fix?.kind === 'at-app') {
       const steps = MOVE_AT_APP[conn.venue as keyof typeof MOVE_AT_APP]?.steps
@@ -4640,7 +4640,7 @@ export class UserLive {
     if (connectionId) {
       const view = this.fundView(connectionId)
       if (!view)
-        return { kind: 'refuse', lines: ['That app isn’t in this view', 'Switch Real / Practice first'] }
+        return { kind: 'refuse', lines: ['That app isn’t in this view', 'Switch Real / Demo first'] }
       const r = view.readiness
       const stop = blocked(connectionId, view.venue as VenueId)
       if (stop && view.free !== null)
@@ -4677,15 +4677,15 @@ export class UserLive {
   }
 
   /**
-   * "Add money to Bybit", "top up practice": the first way Add money
-   * lists for that app, as a review to tap (a practice top-up, a move from
+   * "Add money to Bybit", "top up demo": the first way Add money
+   * lists for that app, as a review to tap (a demo top-up, a move from
    * Funding or spot), or in words when it's the user's own step (a deposit,
    * a faucet), with Add money one tap away on the website and Telegram.
    */
   private async addMoneyOutcome(connectionId: string): Promise<VoiceOutcome> {
     const view = this.fundView(connectionId)
     if (!view)
-      return { kind: 'refuse', lines: ['That app isn’t in this view', 'Switch Real / Practice first'] }
+      return { kind: 'refuse', lines: ['That app isn’t in this view', 'Switch Real / Demo first'] }
     const route = view.routes[0]
     if (!route) return { kind: 'refuse', lines: [`No way to add money to ${view.app} here`] }
     const request: TradeRequest | null =
@@ -5919,7 +5919,7 @@ export class UserLive {
 
   /**
    * Money to where an app trades: the app's own
-   * practice top-up, or a move from Funding to trading. One send, through the
+   * demo top-up, or a move from Funding to trading. One send, through the
    * money flow, from the lens, the website or voice.
    */
   async fund(action: FundAction, extra: Record<string, unknown> = {}): Promise<Executed> {
@@ -5935,7 +5935,7 @@ export class UserLive {
       conn: entry.conn,
       title,
       kind: action.kind === 'topup' ? 'topup' : 'transfer',
-      label: action.kind === 'topup' ? 'Get practice money' : `Move $${action.amountUsd} from Funding`,
+      label: action.kind === 'topup' ? 'Get demo money' : `Move $${action.amountUsd} from Funding`,
       detail: { fund: action, ...extra },
       send: () =>
         action.kind === 'topup'
@@ -5987,7 +5987,7 @@ export class UserLive {
     if (watch?.topUp && conn.mode === 'test' && plan)
       routes.push({
         kind: 'top-up',
-        title: 'Get practice money',
+        title: 'Get demo money',
         detail: `${plan.usd.toLocaleString('en-US')} USDT · ${plan.limit}`,
         usd: plan.usd,
       })
@@ -6006,10 +6006,10 @@ export class UserLive {
               }
             : {
                 kind: 'at-app',
-                title: 'Get 1,000 practice USDC',
+                title: 'Get 1,000 demo USDC',
                 detail: 'From Hyperliquid Testnet',
                 steps: [
-                  'Hyperliquid gives practice money only to wallets with one real deposit',
+                  'Hyperliquid gives demo money only to wallets with one real deposit',
                   'Open the faucet with this wallet and claim',
                   'It shows here a moment later',
                 ],
@@ -6106,7 +6106,7 @@ export class UserLive {
       connectionId,
       app: name,
       venue: conn.venue,
-      world: real ? 'Real' : 'Practice',
+      world: real ? 'Real' : 'Demo',
       totalUsd: s?.accountValueUsd ?? null,
       free: view?.free ?? null,
       elsewhere: view?.elsewhere ?? [],
@@ -6214,7 +6214,7 @@ export class UserLive {
   }
 
   /**
-   * An app's own Add money actions on the lens: its practice top-up, and the
+   * An app's own Add money actions on the lens: its demo top-up, and the
    * move of what sits in Funding. Null when it has neither.
    */
   private fundCard(
@@ -6465,7 +6465,7 @@ export class UserLive {
     }
     if (req.kind === 'topUp' || req.kind === 'fundMove') {
       if (!entry)
-        return { refusal: ['That app isn’t in this view', 'Switch Real / Practice, or reconnect it'] }
+        return { refusal: ['That app isn’t in this view', 'Switch Real / Demo, or reconnect it'] }
       const { conn } = entry
       const name = VENUES[conn.venue].name
       const action: FundAction =
@@ -6476,7 +6476,7 @@ export class UserLive {
         return {
           refusal:
             req.kind === 'topUp'
-              ? [`${name} has no practice top-up here`, 'Practice money comes from its Demo Trading']
+              ? [`${name} has no demo top-up here`, 'Demo money comes from its Demo Trading']
               : [`${name} can’t move from Funding here`, 'It needs a Real key that may transfer'],
         }
       const plan = PRACTICE_TOP_UP[conn.venue as keyof typeof PRACTICE_TOP_UP]

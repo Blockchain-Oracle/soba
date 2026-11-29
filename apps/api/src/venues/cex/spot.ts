@@ -166,7 +166,7 @@ export async function transferCex(input: {
   if (venue !== 'binance')
     return { ok: false, headline: `${name} keeps one balance`, detail: 'Spot and futures share it' }
   if (mode !== 'live')
-    return { ok: false, headline: 'Binance Demo can’t move money by API', detail: 'Mainnet only' }
+    return { ok: false, headline: 'Binance Demo can’t move money by API', detail: 'Real only' }
   const from = order.to === 'spot' ? 'linear' : 'spot'
   const to = order.to === 'spot' ? 'spot' : 'linear'
   try {

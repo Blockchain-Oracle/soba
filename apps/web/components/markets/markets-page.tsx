@@ -210,7 +210,7 @@ function CoinMarkets({ tabs }: { tabs: React.ReactNode }) {
         title="Markets"
         description={
           me.data
-            ? `Hyperliquid perps · ${MODE_NAME[mode]}${mode === 'test' ? ' (Testnet prices)' : ''}`
+            ? `Hyperliquid perps · ${MODE_NAME[mode]}${mode === 'test' ? ' (Hyperliquid Testnet prices)' : ''}`
             : 'Hyperliquid perps'
         }
         actions={

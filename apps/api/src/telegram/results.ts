@@ -42,7 +42,7 @@ export async function sendCallResult(input: {
   })
   const caption = [
     `${pct >= 0 ? '🟢' : '🔴'} <b>${html(call.symbol)} ${call.side} ${leverage}x closed: ${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%</b>${held ? ` in ${held}` : ''}`,
-    `On ${html(VENUES[venue].name)}${mode === 'test' ? ' · Practice' : ''}. Copied from ${html(call.sourceTitle)}.`,
+    `On ${html(VENUES[venue].name)}${mode === 'test' ? ' · Demo' : ''}. Copied from ${html(call.sourceTitle)}.`,
   ].join('\n')
   try {
     await api.sendPhoto(

@@ -36,12 +36,12 @@ export function fundWords(
   if (action.kind === 'topup') {
     const usd = (ctx.topUpUsd ?? 0).toLocaleString('en-US')
     return {
-      label: 'Get practice money',
+      label: 'Get demo money',
       verb: 'add',
       target: 'practice',
       confirm: [
-        { text: `Add ${usd} practice USDT`, tone: 'bright' },
-        { text: `${ctx.app} Demo ${GLYPH.dot} Practice ${GLYPH.dot} not real money`, tone: 'normal' },
+        { text: `Add ${usd} demo USDT`, tone: 'bright' },
+        { text: `${ctx.app} Demo ${GLYPH.dot} Demo ${GLYPH.dot} not real money`, tone: 'normal' },
         ...(ctx.limit ? [{ text: ctx.limit, tone: 'dim' as const }] : []),
       ],
     }

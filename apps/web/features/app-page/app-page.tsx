@@ -41,7 +41,7 @@ function NotConnected({ venue }: { venue: VenueId }) {
         <WorldPill mode={mode} />
         <span className="text-sm text-muted-ink">
           {noPractice
-            ? `${VENUES[venue].name} has no Practice`
+            ? `${VENUES[venue].name} has no Demo`
             : elsewhere
               ? `Connected in ${MODE_NAME[other]}`
               : 'Not connected here yet'}

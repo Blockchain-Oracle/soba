@@ -45,13 +45,13 @@ export function useClaim() {
   async function claim(positions: PredictionPosition[], key: string) {
     const assertViewedReal = () => {
       if (queryClient.getQueryData<{ viewMode: 'live' | 'test' }>(keys.me)?.viewMode === 'test')
-        throw new PlainError('Polymarket has no Practice account')
+        throw new PlainError('Polymarket has no Demo account')
     }
     const assertCurrent = async (position: PredictionPosition) => {
       assertViewedReal()
       const view = await api<{ viewMode: 'live' | 'test' }>('/api/me')
       if (view.viewMode !== 'live' || position.mode !== 'live')
-        throw new PlainError('Polymarket has no Practice account')
+        throw new PlainError('Polymarket has no Demo account')
       const portfolio = await api<Portfolio>('/api/portfolio')
       assertViewedReal()
       const app = portfolio.connections.find((c) => c.connectionId === position.connectionId)

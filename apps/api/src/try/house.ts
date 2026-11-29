@@ -30,7 +30,7 @@ export const TRY = {
   /** How often returned seats are looked for and cleaned. */
   sweepEveryMs: 60_000,
   /** What the visitor's login is called in Sōba. */
-  label: 'Practice account lent by Sōba',
+  label: 'Demo account set up by Sōba',
   emailDomain: 'house.soba.invalid',
 } as const
 
@@ -77,7 +77,7 @@ function wanted(): Wanted[] {
     out.push({
       userId: TRY.houseUser,
       venue: 'binance',
-      accountRef: 'Sōba practice · shared',
+      accountRef: 'Sōba demo · shared',
       secret: JSON.stringify(binance),
       fingerprint: fingerprintOf(binance.apiKey),
       meta: { spot: true, shared: true },
@@ -87,7 +87,7 @@ function wanted(): Wanted[] {
     out.push({
       userId: TRY.seatUser(i + 1),
       venue: 'bybit',
-      accountRef: `Sōba practice · seat ${i + 1}`,
+      accountRef: `Sōba demo · seat ${i + 1}`,
       secret: JSON.stringify(key),
       fingerprint: fingerprintOf(key.apiKey),
       meta: { spot: true },
@@ -97,7 +97,7 @@ function wanted(): Wanted[] {
     out.push({
       userId: TRY.seatUser(i + 1),
       venue: 'okx',
-      accountRef: `Sōba practice · seat ${i + 1}`,
+      accountRef: `Sōba demo · seat ${i + 1}`,
       secret: JSON.stringify(key),
       fingerprint: fingerprintOf(key.apiKey),
       meta: { spot: true, okxRegion: 'global' },
@@ -130,7 +130,7 @@ export async function seedHouse(): Promise<{ seats: number; shared: number }> {
   for (const id of users)
     await db
       .insert(user)
-      .values({ id, name: 'Sōba practice', email: `${id}@${TRY.emailDomain}`, emailVerified: true })
+      .values({ id, name: 'Sōba demo', email: `${id}@${TRY.emailDomain}`, emailVerified: true })
       .onConflictDoNothing()
   for (const id of users) {
     const existing = await liveConnections(id)

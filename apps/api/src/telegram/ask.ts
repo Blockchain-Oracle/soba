@@ -98,11 +98,11 @@ async function sendReply(
     return
   }
   const t = answer.ticket
-  const practice = t.mode === 'test' ? ' · Practice' : ''
+  const world = t.mode === 'test' ? ' · Demo' : ''
   const [head = '', ...more] = t.readBack
   await api.sendMessage(
     chatId,
-    `${said}<b>${html(t.title)}</b>${practice}\n<b>${html(head)}</b>\n${more.map(html).join('\n')}`,
+    `${said}<b>${html(t.title)}</b>${world}\n<b>${html(head)}</b>\n${more.map(html).join('\n')}`,
     {
       ...reply(replyTo),
       reply_markup: new InlineKeyboard().text(`✅ ${t.label}`, `ak!:${t.id}`).text('Cancel', `akx:${t.id}`),

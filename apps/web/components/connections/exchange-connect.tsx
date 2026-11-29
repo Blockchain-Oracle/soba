@@ -413,7 +413,7 @@ function Connected({
         <p className="flex items-start gap-2 rounded-lg bg-raised px-3.5 py-2.5 text-sm text-body">
           <Info className="mt-0.5 size-3.5 shrink-0 text-muted-ink" aria-hidden />
           {mode === 'test'
-            ? `This is a Demo Trading key, so Sōba connected it as Demo Trading. It shows when Practice is on.`
+            ? `This is a Demo Trading key, so Sōba connected it as Demo Trading. It shows when Demo is on.`
             : `This is a real-account key, so Sōba connected your real ${VENUES[venue].name} account.`}
         </p>
       ) : null}

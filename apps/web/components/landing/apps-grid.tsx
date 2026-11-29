@@ -43,7 +43,7 @@ export function AppsGrid() {
                 {ready ? (
                   <>
                     <Chip tone="live">Live</Chip>
-                    {venue.test.available && supportsNetwork(id, 'test') ? <Chip>Practice</Chip> : null}
+                    {venue.test.available && supportsNetwork(id, 'test') ? <Chip>Demo</Chip> : null}
                   </>
                 ) : (
                   <Chip tone="soon">Coming</Chip>

@@ -25,7 +25,7 @@ const SHOW_LENT_MS = 1200
 /** While a seat is found. */
 const FINDING = linesView('Try', [
   { text: 'Finding you a seat…', tone: 'bright' },
-  { text: 'Practice accounts, no real money', tone: 'dim' },
+  { text: 'Demo accounts, no real money', tone: 'dim' },
 ])
 
 /** What was lent, each app with its mark, the way the glasses' Home lists apps (Lens 3.0). */
@@ -42,7 +42,7 @@ function lentView(status: TryStatus): GlassView {
   ].slice(0, 4)
   return {
     ...linesView(
-      'Try · Practice',
+      'Demo',
       rows.map((r) => ({ text: `${r.text} · ${r.value}`, tone: r.tone })),
     ),
     // The glasses' own Home look: app marks beside the rows, the count in dot digits.
@@ -115,7 +115,7 @@ export function StartTry() {
             className="mb-4 max-w-[420px]"
           />
           <h1 className="text-lg font-semibold text-ink" aria-live="polite">
-            {lent ? 'Your practice accounts are ready' : 'Opening Sōba'}
+            {lent ? 'Your demo accounts are ready' : 'Opening Sōba'}
           </h1>
           <p className="text-sm text-muted-ink">Nothing to set up, no real money.</p>
         </>

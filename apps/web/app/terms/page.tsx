@@ -20,8 +20,8 @@ const sections = [
     body: 'Sōba shows information and carries out your instructions. Nothing it shows, including Ask Sōba’s answers, market context and trade calls from Telegram, is financial, investment or tax advice.',
   },
   {
-    title: 'Keys and practice accounts',
-    body: 'Connect exchange keys that can read and trade only: Sōba refuses keys that can withdraw. Practice (Testnet and Demo) uses each app’s own practice money. Try lends you practice accounts Sōba owns, for a limited time, and resets them.',
+    title: 'Keys and demo accounts',
+    body: 'Connect exchange keys that can read and trade only: Sōba refuses keys that can withdraw. Demo uses each app’s own demo or test money. A demo account is set up by Sōba with demo accounts it owns; lent ones are reset when you leave.',
   },
   {
     title: 'Availability',

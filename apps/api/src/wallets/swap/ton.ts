@@ -27,7 +27,7 @@ const SLIPPAGE_PIPS = 10_000
 const SLIPPAGE = SLIPPAGE_PIPS / 1_000_000
 
 /** Why a TON wallet can't swap on Testnet, in the app's words. */
-export const TON_TESTNET_SWAPS = ['TON swaps run on Mainnet only', 'No TON testnet exchange is working']
+export const TON_TESTNET_SWAPS = ['TON swaps run in Real only', 'No TON testnet exchange is working']
 
 /** What TON swaps: TON against USD₮, with each coin's decimals. */
 export const TON_SWAP = {

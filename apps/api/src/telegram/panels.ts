@@ -37,7 +37,7 @@ export interface Panel {
 }
 
 const WEBSITE = () => env.WEB_ORIGIN.replace(/\/$/, '')
-const world = (p: Portfolio) => (p.mode === 'test' ? 'Practice' : 'Real')
+const world = (p: Portfolio) => (p.mode === 'test' ? 'Demo' : 'Real')
 const signed = (n: number) => `${n >= 0 ? '+' : '−'}${formatUsd(Math.abs(n))}`
 const ago = (ms: number) => {
   const m = Math.max(1, Math.round((Date.now() - ms) / 60_000))
@@ -421,7 +421,7 @@ export async function depositFor(
   if (!row || row.status === 'revoked') return { error: 'That app isn’t connected.' }
   const name = VENUES[row.venue].name
   if (net === 'POLY') {
-    if (row.mode !== 'live') return { error: 'Polymarket has no practice money.' }
+    if (row.mode !== 'live') return { error: 'Polymarket has no demo money.' }
     const found = await polymarketDeposit(row.accountRef).catch(() => null)
     const address = found?.addresses.evm
     if (!found || !address) return { error: 'Polymarket’s bridge isn’t answering. Try again shortly.' }

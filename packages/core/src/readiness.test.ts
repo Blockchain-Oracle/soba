@@ -4,7 +4,7 @@ import { type MoneyView, readiness, readinessLines, usesLine } from './readiness
 
 const view = (over: Partial<MoneyView> = {}): MoneyView => ({
   app: 'Binance',
-  world: 'Practice',
+  world: 'Demo',
   readAt: 1,
   totalUsd: 10_000,
   free: { name: 'futures', usd: 0, coin: 'USDT' },
@@ -55,7 +55,7 @@ describe('money readiness', () => {
     )
     assert.equal(readiness(view({ totalUsd: 900, inUseUsd: 900 })).copy, 'All $900 is in open trades')
     assert.deepEqual(readinessLines(readiness(view({ app: 'Bybit', totalUsd: 0 }))), [
-      'No money on Bybit Practice yet',
+      'No money on Bybit Demo yet',
       'Add money',
     ])
     assert.equal(readiness(view({ readAt: null })).state, 'checking')

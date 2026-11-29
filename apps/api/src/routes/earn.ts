@@ -13,7 +13,7 @@ export const earn = new Hono<AuthedEnv>()
  */
 earn.get('/', async (c) => {
   const mode = ModeSchema.optional().safeParse(c.req.query('mode'))
-  if (!mode.success) return c.json({ error: 'Pick Real or Practice.' }, 400)
+  if (!mode.success) return c.json({ error: 'Pick Real or Demo.' }, 400)
   const live = liveFor(c.get('userId'))
   await live.readPortfolio()
   return c.json({ products: await live.earnProducts(mode.data ?? live.viewMode) })

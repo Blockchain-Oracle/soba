@@ -17,8 +17,8 @@ const QUESTIONS = [
     a: 'Hyperliquid, Polymarket, Binance, Bybit, OKX and Coinbase (spot), plus Gram Wallet and Trust Wallet for balances and sends you approve in the wallet.',
   },
   {
-    q: 'What is Practice?',
-    a: 'Each app’s own practice account, with practice money. Polymarket and Coinbase have none. One switch moves the website and your glasses between Real and Practice.',
+    q: 'What is Demo?',
+    a: 'Each app’s own demo account, with demo money. Polymarket and Coinbase have none. One switch moves the website and your glasses between Real and Demo.',
   },
   {
     q: 'Which glasses does it work with?',

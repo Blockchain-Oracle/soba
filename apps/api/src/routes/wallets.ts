@@ -88,7 +88,7 @@ walletConnections.post('/gram/start', async (c) => {
   const name = (await tonWallets().catch(() => [])).find((w) => w.appName === app)?.name ?? 'Your wallet'
   if (mode === 'test' && TON_MAINNET_ONLY.includes(app))
     return c.json(
-      { error: `${name}’s Gram wallet only works on mainnet. Use My Wallet or wallet.ton.org for Practice.` },
+      { error: `${name}’s Gram wallet only works on mainnet. Use My Wallet or wallet.ton.org for Demo.` },
       400,
     )
   await dropStalePending(userId)
@@ -140,8 +140,8 @@ walletConnections.post('/gram/start', async (c) => {
           ? `${name} couldn’t read Sōba’s details, so it stopped. This is a problem on our side; we’ve been told.`
           : kind === 'WalletWrongNetworkError' || /wrong ?network/i.test(message)
             ? mode === 'test'
-              ? `${name} is on mainnet, but this is Practice. Switch ${name} to testnet, or connect it in Real.`
-              : `${name} is on testnet. Switch it to mainnet, or connect it in Practice.`
+              ? `${name} is on mainnet, but this is Demo. Switch ${name} to testnet, or connect it in Real.`
+              : `${name} is on testnet. Switch it to mainnet, or connect it in Demo.`
             : kind === 'UserRejectsError' || /reject|declin/i.test(message)
               ? `You declined in ${name}. Nothing was connected.`
               : /expired/.test(message)
@@ -157,7 +157,7 @@ walletConnections.post('/trust/start', async (c) => {
   if (!walletConnectEnabled())
     return c.json({ error: 'Trust Wallet can’t be connected on this server yet.' }, 503)
   const body = z.object({ mode: ModeSchema }).safeParse(await c.req.json().catch(() => ({})))
-  if (!body.success) return c.json({ error: 'Pick Real or Practice.' }, 400)
+  if (!body.success) return c.json({ error: 'Pick Real or Demo.' }, 400)
   const { mode } = body.data
   await dropStalePending(userId)
   const row = await createConnection({

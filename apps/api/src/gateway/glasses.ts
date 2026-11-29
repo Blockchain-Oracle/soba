@@ -177,12 +177,12 @@ export class GlassesConnection implements GlassesSink {
       return
     }
     this.triedAt = Date.now()
-    this.send({ t: 'session', token: created.token, name: 'Sōba practice' })
+    this.send({ t: 'session', token: created.token, name: 'Sōba demo' })
     await this.setSession(session, created.token)
     this.send({ t: 'try', on: true })
     const busy = lent.busy.map((v) => VENUES[v].name)
     this.finish(requestId, true, 'Try', [
-      'Practice accounts lent to you',
+      'Demo accounts lent to you',
       busy.length ? `${busy.join(', ')} busy, back soon` : 'Every feature works',
     ])
   }
@@ -215,7 +215,7 @@ export class GlassesConnection implements GlassesSink {
     if (token) await (await auth.$context).internalAdapter.deleteSession(token).catch(() => {})
     this.send({ t: 'try', on: false })
     this.send({ t: 'unlinked' })
-    this.finish(requestId, true, 'Try', ['Practice accounts given back', 'Getting your code...'])
+    this.finish(requestId, true, 'Try', ['Demo accounts given back', 'Getting your code...'])
     await this.beginPairing()
   }
 
@@ -231,7 +231,7 @@ export class GlassesConnection implements GlassesSink {
         card: {
           id: `try-real:${Date.now()}`,
           kind: 'notice',
-          title: 'Try · Practice',
+          title: 'Demo',
           mode: 'test',
           body: [
             { text: 'Real money needs your own account', tone: 'bright' },
@@ -378,7 +378,7 @@ export class GlassesConnection implements GlassesSink {
       if (session) {
         const visitor = isGuest(session.user)
         // Every reconnect says who these glasses belong to (the phone page shows it), not only a fresh link.
-        this.send({ t: 'session', token, name: visitor ? 'Sōba practice' : displayName(session.user) })
+        this.send({ t: 'session', token, name: visitor ? 'Sōba demo' : displayName(session.user) })
         await this.setSession(session, token)
         if (visitor) await this.resumeTry()
         return

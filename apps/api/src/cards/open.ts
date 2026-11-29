@@ -160,7 +160,7 @@ export function cancelWords(
   return {
     // The price tells two orders on one coin apart ("Cancel limit sell DOGE 0.0612").
     label: `Cancel ${what} ${order.symbol}${at ? ` ${formatUsdPrice(at)}` : ''}`.slice(0, 40),
-    // The read-back's header names the coin ("Review BTC · Practice"), as every other read-back does.
+    // The read-back's header names the coin ("Review BTC · Demo"), as every other read-back does.
     target: order.symbol,
     confirm: [
       { text: `Cancel ${what} ${order.symbol}${at ? ` at $${formatUsdPrice(at)}` : ''}`, tone: 'bright' },

@@ -127,7 +127,7 @@ export function stage(
                 color: PRACTICE,
                 background: 'rgba(167,139,250,0.14)',
               },
-              'Practice',
+              'Demo',
             )
           : null,
       ),

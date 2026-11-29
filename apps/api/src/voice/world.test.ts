@@ -390,7 +390,7 @@ describe('voice: the app someone names', () => {
     )
     assert.deepEqual(money, {
       kind: 'refuse',
-      lines: ['Bybit isn’t connected here', 'Connect it, or switch Real / Practice'],
+      lines: ['Bybit isn’t connected here', 'Connect it, or switch Real / Demo'],
     })
     const open = resolveIntent(
       act('open', '', { symbol: 'BTC', side: 'long' }),

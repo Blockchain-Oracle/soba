@@ -17,7 +17,7 @@ export function setupCard(input: { displayHost: string; userCode?: string }): Ca
         : 'Link · getting your code...',
       tone: 'bright',
     },
-    { text: 'Try · tap · practice, no sign-up', tone: 'normal' },
+    { text: 'Try · tap · demo, no sign-up', tone: 'normal' },
   ]
   // Codes renew on their own when they expire, so the lens never shows a dead one.
   if (input.userCode) body.push({ text: `A new code every ${CODE_MINUTES} min`, tone: 'dim' })
@@ -34,7 +34,7 @@ export function setupCard(input: { displayHost: string; userCode?: string }): Ca
         verb: 'try',
         confirm: [
           { text: 'Try Sōba?', tone: 'bright' },
-          { text: 'Practice accounts Sōba lends you', tone: 'normal' },
+          { text: 'Demo accounts Sōba lends you', tone: 'normal' },
         ],
       },
     ],

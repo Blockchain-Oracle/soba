@@ -61,7 +61,7 @@ export const VENUES: Record<VenueId, VenueInfo> = {
       available: false,
       label: 'Not offered',
 
-      note: 'Polymarket has no Practice account. Switch to Real to connect.',
+      note: 'Polymarket has no Demo account. Switch to Real to connect.',
     },
   },
   gram: {
@@ -97,7 +97,7 @@ export const VENUES: Record<VenueId, VenueInfo> = {
       available: true,
       label: 'Demo Trading',
 
-      note: 'Binance Demo uses its own prices and practice funds. Wallet transfers aren’t available there.',
+      note: 'Binance Demo uses its own prices and demo funds. Wallet transfers aren’t available there.',
     },
   },
   bybit: {
@@ -112,7 +112,7 @@ export const VENUES: Record<VenueId, VenueInfo> = {
       available: true,
       label: 'Demo Trading',
 
-      note: 'Bybit Demo is a separate practice account (50,000 USDT to start). Transfers aren’t available there.',
+      note: 'Bybit Demo is a separate demo account (50,000 USDT to start). Transfers aren’t available there.',
     },
   },
   okx: {
@@ -143,7 +143,7 @@ export const VENUES: Record<VenueId, VenueInfo> = {
       available: false,
       label: 'Not offered',
 
-      note: 'Coinbase has no usable practice account, so Sōba connects it on Mainnet only.',
+      note: 'Coinbase has no usable demo account, so Sōba connects it in Real only.',
     },
   },
 }
@@ -165,7 +165,7 @@ export const VENUE_ORDER: VenueId[] = [
  * connect. `venue` stays so a caller can't drop which app it means.
  */
 export function modeLabelFor(_venue: VenueId, mode: Mode): string {
-  return mode === 'live' ? 'Real' : 'Practice'
+  return mode === 'live' ? 'Real' : 'Demo'
 }
 
 /** The website's tag for a login's world: Real or Practice. */

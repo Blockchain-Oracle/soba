@@ -67,7 +67,7 @@ export function SignInPage() {
               <span className="min-w-0 flex-1">
                 <span className="block text-md font-semibold text-ink">Try it first</span>
                 <span className="block text-sm text-muted-ink">
-                  Practice accounts Sōba lends you. No sign-up.
+                  Demo accounts Sōba lends you. No sign-up.
                 </span>
               </span>
               <ArrowRight

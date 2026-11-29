@@ -89,7 +89,7 @@ export function SettingsPage() {
             {guest ? (
               <NeedsAccount
                 title="You’re trying Sōba"
-                body="These are practice accounts Sōba lends you for this visit. Sign up free to connect your own."
+                body="These are demo accounts Sōba lends you for this visit. Sign up free to connect your own."
               />
             ) : (
               <>

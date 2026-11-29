@@ -35,12 +35,12 @@ test('one tap starts Try. Other actions still need a review', () => {
   assert.equal(nav.view(ctx), null)
 })
 
-test('Try says so in the header; a member’s Practice says Practice', () => {
+test('Try and a member’s Demo both say Demo in the header', () => {
   const nav = new Navigator({ act: () => false, changed() {}, exit() {} })
   nav.setDeck([{ ...base, kind: 'session', mode: 'test', trying: true }])
-  assert.match(nav.view(ctx)!.headerLeft, /Try · Practice/)
+  assert.match(nav.view(ctx)!.headerLeft, /Demo/)
   nav.setDeck([{ ...base, kind: 'session', mode: 'test' }])
-  assert.match(nav.view(ctx)!.headerLeft, /Practice/)
+  assert.match(nav.view(ctx)!.headerLeft, /Demo/)
 })
 
 test('blocked sole action and a pause or removal during review dispatch nothing', () => {

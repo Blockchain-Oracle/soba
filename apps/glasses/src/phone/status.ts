@@ -328,14 +328,14 @@ function appRows(): string {
     .join('')
 }
 
-/** Real / Practice as a two-way switch; tapping the other one switches the whole account. */
+/** Real / Demo as a two-way switch; tapping the other one switches the whole account. */
 function networkSwitch(): string {
   const mode = state.mode
   if (!mode) return ''
   return `
     <div class="seg" role="radiogroup" aria-label="Network">
       <button type="button" role="radio" data-action="network" ${disabledMember()} aria-checked="${mode === 'live'}"><span class="dot ok"></span>Real</button>
-      <button type="button" role="radio" data-action="network" ${disabledMember()} aria-checked="${mode === 'test'}"><span class="dot practice"></span>Practice</button>
+      <button type="button" role="radio" data-action="network" ${disabledMember()} aria-checked="${mode === 'test'}"><span class="dot practice"></span>Demo</button>
     </div>`
 }
 
@@ -436,8 +436,8 @@ function render(): void {
     body = `
       ${lensMirror()}
       <section class="card">
-        <span class="badge">Trying · Practice</span>
-        <span class="dim">Practice accounts Sōba lends you. Nothing to set up, no real money.</span>
+        <span class="badge">Demo account</span>
+        <span class="dim">Demo accounts Sōba lends you. Nothing to set up, no real money.</span>
         <button type="button" class="button" data-action="pair" ${state.conn !== 'open' || pending ? 'disabled' : ''}>${pending ? 'Getting your code…' : 'Link these glasses'}</button>
         <ul class="apps">${appRows()}</ul>
       </section>
@@ -490,7 +490,7 @@ function render(): void {
       </section>
       <section class="card">
         <strong>Or try it first</strong>
-        <span class="dim">Practice accounts Sōba lends you. Nothing to set up.</span>
+        <span class="dim">Demo accounts Sōba lends you. Nothing to set up.</span>
         <button type="button" class="button quiet" data-action="try" ${pending ? 'disabled' : ''}>${pending === 'try' ? 'Starting…' : 'Try on the glasses'}</button>
       </section>`
   } else {

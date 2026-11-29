@@ -64,7 +64,7 @@ export function SandboxPage() {
     return (
       <Gate
         title="You’re signed in"
-        body="The sandbox is for visitors. Your own accounts have Practice mode for the same thing."
+        body="The sandbox is for visitors. Your own accounts have Demo mode for the same thing."
         action={{ href: ROUTES.app, label: 'Open your app' }}
       />
     )
@@ -191,7 +191,7 @@ function Room({ started }: { started: Started }) {
         className={cn('h-60 rounded-xl', cue === 'chart' && 'cue-ring')}
       />
       <p className="text-2xs text-faint">
-        Live Hyperliquid prices. Drag the green line: your practice account moves with it, and so does
+        Live Hyperliquid prices. Drag the green line: your demo account moves with it, and so does
         everything Sōba watches.
       </p>
     </section>
@@ -284,7 +284,7 @@ function Opening() {
     <div className="grid min-h-dvh place-items-center bg-canvas px-4">
       <div className="flex flex-col items-center gap-3 text-center">
         <span aria-hidden className="size-2 animate-pulse rounded-full bg-lens" />
-        <p className="text-sm text-muted-ink">Setting up your practice account...</p>
+        <p className="text-sm text-muted-ink">Setting up your demo account...</p>
       </div>
     </div>
   )

@@ -238,7 +238,7 @@ function TonWalletList({
               <span className="min-w-0 flex-1">
                 <span className="block text-md font-medium text-ink">{w.name}</span>
                 <span className="block truncate text-sm text-muted-ink">
-                  {off ? 'Mainnet only: no Practice' : (about?.line ?? 'TON wallet')}
+                  {off ? 'Real only: no Demo' : (about?.line ?? 'TON wallet')}
                 </span>
                 {mode === 'test' && about?.steps ? (
                   <span className="mt-0.5 block text-xs text-faint">Testnet: {about.steps}</span>

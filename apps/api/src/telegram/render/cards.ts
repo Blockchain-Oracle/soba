@@ -69,7 +69,7 @@ const glasses = (on: boolean) =>
 
 /** Home: what everything is worth, today's change and its line, the apps, what's open, and the glasses. */
 export function homeCard(d: DayData): El {
-  const world = d.mode === 'test' ? 'Practice' : 'Real'
+  const world = d.mode === 'test' ? 'Demo' : 'Real'
   return stage(
     { glow: (d.todayUsd ?? 0) >= 0 ? 'up' : 'down', right: [glasses(d.glassesOn)], mode: d.mode },
     d.apps.length === 0

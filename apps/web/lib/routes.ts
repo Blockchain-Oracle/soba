@@ -50,5 +50,5 @@ export const LANDING_SECTIONS = [
   { href: '/#apps', label: 'Apps', hint: 'The eight apps Sōba connects' },
   { href: '/#glasses', label: 'Glasses', hint: 'Even G2, and how you act on it' },
   { href: '/#get', label: 'Get it', hint: 'On your G2 in three steps' },
-  { href: '/#questions', label: 'Questions', hint: 'Keys, money, practice' },
+  { href: '/#questions', label: 'Questions', hint: 'Keys, money, demo' },
 ] as const

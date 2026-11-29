@@ -38,8 +38,8 @@ function sessionCard(_user: DeckUser, connectedApps: number): Card {
 /** Every app the user connected is in the other mode: say so instead of "no apps". */
 export function otherModeCard(_user: DeckUser, mode: Mode, otherApps: number): Card {
   // Real and Practice, the one pair of words everywhere.
-  const here = mode === 'live' ? 'Real' : 'Practice'
-  const there = mode === 'live' ? 'Practice' : 'Real'
+  const here = mode === 'live' ? 'Real' : 'Demo'
+  const there = mode === 'live' ? 'Demo' : 'Real'
   return {
     id: 'session',
     kind: 'session',

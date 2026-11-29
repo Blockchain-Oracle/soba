@@ -40,12 +40,12 @@ Built for **Heads Up** by Even Realities on DoraHacks · **Track 02 Crypto & DeF
 | **What it is** | A G2 plugin, a website, a phone page and a Telegram bot, all on one engine, that puts your riskiest position, a call to copy or a waiting shortcut on the lens, and sends a trade only after a read-back you confirm |
 | **Who it's for** | People who trade perps, prediction markets and wallets across more than one app, and want to stay on top of them away from a screen |
 | **Apps** | Hyperliquid, Polymarket, Gram Wallet, Trust Wallet (Track 02) · Binance, Bybit, OKX, Coinbase (Track 03) · Telegram for alerts, receipts, trade calls and Ask |
-| **Real and Practice** | Every app in its real account, and six in a practice world: Hyperliquid Testnet, Binance, Bybit and OKX Demo Trading, TON testnet and EVM testnets |
+| **Real and Demo** | Every app in its real account, and six in a demo world: Hyperliquid Testnet, Binance, Bybit and OKX Demo Trading, TON testnet and EVM testnets |
 | **How you act** | Tap, double-tap, swipe and hold on the temple pad or the R1 ring; a spoken sentence; a button in Telegram; a ticket on the website |
 | **Safety** | No custody and no withdrawals: keys that can withdraw are refused, Hyperliquid trades through an agent that can't withdraw, wallets sign every send themselves; every send carries terms sealed by the server; a per-order cap; Unknown instead of a guess |
 | **Proof** | [7 Hyperliquid Testnet fills](#proof) sent through Sōba's own trade path, a Bybit Demo walk on the lens, 389 automated tests, CI on every push |
 | **Size** | About 94,000 lines of TypeScript, tests included, in one pnpm monorepo; the first commit is from 24 November 2026 |
-| **Try it** | [usesoba.xyz/try](https://usesoba.xyz/try) lends you practice accounts with nothing to set up; **Try** on the lens's setup screen does the same on the glasses |
+| **Try it** | [usesoba.xyz/try](https://usesoba.xyz/try) lends you demo accounts with nothing to set up; **Try** on the lens's setup screen does the same on the glasses |
 
 **Reviewing with an AI assistant?** Give it this README and **[docs.usesoba.xyz/llms-full.txt](https://docs.usesoba.xyz/llms-full.txt)**, the whole documentation site as one text file ([llms.txt](https://docs.usesoba.xyz/llms.txt) is the index). Every claim below links to the code that does it; [Everything Sōba does](#everything-sōba-does) and [Under the hood](#under-the-hood) are the full reference, and the [code map](#code-map) says where each piece lives.
 
@@ -72,17 +72,17 @@ Sōba reads every app you connect, works out what needs you across all of them, 
 - **Confirm:** every money action is a read-back: what changes (size before → after), the price it fills near, the stop and target, and which app. The terms are sealed, so what you read is exactly what is sent. Tap sends; double-tap cancels.
 - **Hear back:** the result lands on the lens, in Activity on the website, and in Telegram when the glasses are off.
 
-### One journey, on Bybit Practice
+### One journey, on Bybit Demo
 
-These are frames from the Even Hub simulator, driven on a Bybit Demo account (practice money) on 27 November 2026.
+These are frames from the Even Hub simulator, driven on a Bybit Demo account (demo money) on 27 November 2026.
 
 | 1. New trade, BTC | 2. The read-back | 3. Sent |
 |---|---|---|
-| <img src=".github/assets/journey/1-new-trade.png" width="280" alt="New trade · Bybit: BTC $59,872, ETH $1,670, HYPE $64.13, ZEC $742.1. Tap: long or short." /> | <img src=".github/assets/journey/2-read-back.png" width="280" alt="Review BTC · Try · Practice: $10 ▶$25 $50 $100. Long BTC 5x · $25 of $139,864 free. ~0.00209 BTC · $125 at ~59,872. stop 58,674 (−2%) · target 62,266 (+4%). Bybit · cross. Swipe: size · Tap: send." /> | <img src=".github/assets/journey/3-filled.png" width="280" alt="Result BTC · Practice · Done: Opened 0.002 BTC long at ~59,861 · 5x cross. Saved in Activity." /> |
+| <img src=".github/assets/journey/1-new-trade.png" width="280" alt="New trade · Bybit: BTC $59,872, ETH $1,670, HYPE $64.13, ZEC $742.1. Tap: long or short." /> | <img src=".github/assets/journey/2-read-back.png" width="280" alt="Review BTC · Try · Demo: $10 ▶$25 $50 $100. Long BTC 5x · $25 of $139,864 free. ~0.00209 BTC · $125 at ~59,872. stop 58,674 (−2%) · target 62,266 (+4%). Bybit · cross. Swipe: size · Tap: send." /> | <img src=".github/assets/journey/3-filled.png" width="280" alt="Result BTC · Demo · Done: Opened 0.002 BTC long at ~59,861 · 5x cross. Saved in Activity." /> |
 | 4. A limit, read back | 5. Resting on the book | 6. Its receipt opens the order |
-| <img src=".github/assets/journey/4-limit-read-back.png" width="280" alt="Review BTC: −1% ▶−2% −3% −5%. Limit long BTC 5x at 58,402. 0.00214 BTC · $125. stop 57,234 (−2%) · target 60,738 (+4%). Bybit · cross." /> | <img src=".github/assets/journey/5-limit-waiting.png" width="280" alt="Result BTC · Practice · Waiting: Limit buy 0.002 BTC at 58,402 · 5x cross · waiting. Saved in Activity." /> | <img src=".github/assets/journey/6-view-order.png" width="280" alt="Trade · Practice, 2 m ago: Limit buy 0.002 BTC at 58,402 · 5x cross, waiting, Bybit. ▶ View order. Tap: order." /> |
+| <img src=".github/assets/journey/4-limit-read-back.png" width="280" alt="Review BTC: −1% ▶−2% −3% −5%. Limit long BTC 5x at 58,402. 0.00214 BTC · $125. stop 57,234 (−2%) · target 60,738 (+4%). Bybit · cross." /> | <img src=".github/assets/journey/5-limit-waiting.png" width="280" alt="Result BTC · Demo · Waiting: Limit buy 0.002 BTC at 58,402 · 5x cross · waiting. Saved in Activity." /> | <img src=".github/assets/journey/6-view-order.png" width="280" alt="Trade · Demo, 2 m ago: Limit buy 0.002 BTC at 58,402 · 5x cross, waiting, Bybit. ▶ View order. Tap: order." /> |
 | 7. Cancel, read back | 8. Cancelled | 9. Leverage, one swipe |
-| <img src=".github/assets/journey/7-cancel-read-back.png" width="280" alt="Review BTC · Try · Practice: Cancel limit buy BTC at $58,402. 0.002 BTC · ~$117. Bybit. Tap: cancel order." /> | <img src=".github/assets/journey/8-cancelled.png" width="280" alt="Result Bybit · Practice · Done: Order cancelled. Limit buy 0.002 BTC at 58,402. Saved in Activity." /> | <img src=".github/assets/journey/9-leverage.png" width="280" alt="Review BTC: 2x ▶3x 10x 20x. BTC long: 5x to 3x. More margin held; liq moves away. Bybit. Tap: apply." /> |
+| <img src=".github/assets/journey/7-cancel-read-back.png" width="280" alt="Review BTC · Try · Demo: Cancel limit buy BTC at $58,402. 0.002 BTC · ~$117. Bybit. Tap: cancel order." /> | <img src=".github/assets/journey/8-cancelled.png" width="280" alt="Result Bybit · Demo · Done: Order cancelled. Limit buy 0.002 BTC at 58,402. Saved in Activity." /> | <img src=".github/assets/journey/9-leverage.png" width="280" alt="Review BTC: 2x ▶3x 10x 20x. BTC long: 5x to 3x. More margin held; liq moves away. Bybit. Tap: apply." /> |
 
 The same lens templates filled with the plugin's preview data for a busier account: Home across every app, a liquidation warning, and closing half a position with its size before and after.
 
@@ -99,7 +99,7 @@ The same lens templates filled with the plugin's preview data for a busier accou
 | **Your keys can't move money out** | Exchange keys that can withdraw are refused at connect. Hyperliquid trades through an approved agent wallet, which cannot withdraw by design. Wallet sends and swaps are approved in your own wallet, every time. |
 | **What you read is what is sent** | Every action's terms are sealed into its read-back; a changed price or position means a new read-back, never a silent resend. |
 | **Checked before it goes** | One gate for every surface: is it allowed on this app, within your per-order limit, and is the money where this trade spends from? If not, it says why and where the fix is. |
-| **Real and Practice never mix** | One switch moves the lens, the website and Telegram together, and every Practice frame says so. |
+| **Real and Demo never mix** | One switch moves the lens, the website and Telegram together, and every Demo frame says so. |
 | **Nothing unknown is called failed** | No answer in 10 seconds is shown as Unknown and checked against the app until it settles. |
 
 How each of these is built is in [Under the hood](#under-the-hood).
@@ -114,7 +114,7 @@ How each of these is built is in [Under the hood](#under-the-hood).
 
 The walkthrough film plays at **[usesoba.xyz/demo](https://usesoba.xyz/demo)**, with every Hyperliquid Testnet transaction under it. You can also follow the proof yourself:
 
-1. Open **[usesoba.xyz/try](https://usesoba.xyz/try)**. Sōba lends you practice accounts (Binance Demo and a Bybit Demo seat) with nothing to set up. Open Markets, pick BTC, and send a practice trade through the same read-back the lens uses.
+1. Open **[usesoba.xyz/try](https://usesoba.xyz/try)**. Sōba lends you demo accounts (Binance Demo and a Bybit Demo seat) with nothing to set up. Open Markets, pick BTC, and send a demo trade through the same read-back the lens uses.
 2. Open the **[Hyperliquid Testnet account](https://app.hyperliquid-testnet.xyz/explorer/address/0x18fb4f6679dcb927ef70b3b9be8b0440e7836b78)** that Sōba traded on, and the [transactions listed below](#proof).
 3. Read the **[judges' guide](https://docs.usesoba.xyz/docs/build/judges)**, and [docs.usesoba.xyz](https://docs.usesoba.xyz) for every lens screen, gesture and voice command.
 4. Message **[@soba1_bot](https://t.me/soba1_bot)**: `/start`, then ask "how much can I trade on Bybit?".
@@ -122,7 +122,7 @@ The walkthrough film plays at **[usesoba.xyz/demo](https://usesoba.xyz/demo)**, 
 ## How it works
 
 1. **Connect** an app on the website the way that app expects: approve a Hyperliquid agent from your wallet, paste an exchange's trade-only key, sign in to Polymarket, or connect Gram or Trust through TON Connect or WalletConnect.
-2. **Link the glasses** with a code shown on the lens, or tap **Try** and use the lent practice accounts.
+2. **Link the glasses** with a code shown on the lens, or tap **Try** and use the lent demo accounts.
 3. **One live engine per person** reads every connected app (balances, positions, orders, prices), ranks what needs you, and pushes the deck to the lens over a WebSocket.
 4. **The availability graph** answers, for every action on every surface, whether it can run now and, if not, why and where the fix is. The lens, website, voice and Telegram all render from it, so they say the same words.
 5. **One money flow** runs every send: write the Activity row first with Sōba's own order id, send, give the app 10 seconds, and report Done, Waiting, Rejected or Unknown.
@@ -158,7 +158,7 @@ The read-and-write loop judges score first, end to end:
 | **Even Hub SDK 0.0.16** (`@evenrealities/even_hub_sdk`) | Draws every lens page (text boxes and 4-bit greyscale picture tiles), reads taps, swipes and holds from the temple pad and the R1 ring, streams the G2 microphone, reads the wearing sensor, fills the Even menu | [`apps/glasses/src`](apps/glasses/src) |
 | **Even Hub simulator and CLI** | Every lens frame in this README, the walks behind them, and the `.ehpk` package | `pnpm --filter @soba/glasses simulate` · `run pack` |
 | **Hyperliquid** (`@nktkas/hyperliquid`) | Perps and spot on Mainnet and Testnet through an approved agent: market, limit, stop and TWAP orders, stops and targets, leverage, margin, spot ⇄ perps moves, HLP, HYPE staking | [`apps/api/src/venues/hyperliquid`](apps/api/src/venues/hyperliquid) |
-| **Binance · Bybit · OKX** (`ccxt`) | Futures and spot, Real and Demo Trading: positions, orders, stops and targets, transfers, deposit addresses, practice top-ups, flexible Earn | [`apps/api/src/venues/cex`](apps/api/src/venues/cex) |
+| **Binance · Bybit · OKX** (`ccxt`) | Futures and spot, Real and Demo Trading: positions, orders, stops and targets, transfers, deposit addresses, demo top-ups, flexible Earn | [`apps/api/src/venues/cex`](apps/api/src/venues/cex) |
 | **Coinbase Advanced Trade** (`ccxt`) | Spot buy and sell with a trade-only key | [`apps/api/src/venues/coinbase`](apps/api/src/venues/coinbase) |
 | **Polymarket** (`@polymarket/client`, Relayer session keys, Bridge) | Bets at market or limit, sell, buy more, cancel, live odds, deposits through Polymarket's bridge | [`apps/api/src/venues/polymarket`](apps/api/src/venues/polymarket) |
 | **Gram Wallet** (TON Connect, STON.fi Omniston, Tonstakers) | Balances, sends to saved contacts, TON ⇄ USD₮ swaps and staking, each approved in the wallet | [`apps/api/src/wallets`](apps/api/src/wallets) |
@@ -184,7 +184,7 @@ The plugin ([`apps/glasses`](apps/glasses)) is a thin client: it holds one WebSo
 | Double-tap | Back; on a read-back, cancel; on Home, leave the plugin |
 | Swipe up / down | Move the pointer; on a read-back, step the size, distance or leverage through its presets |
 | Hold the temple | Talk: the microphone streams while you hold, and a live caption shows what was heard |
-| Even menu | Home, New trade, Activity, Ask Sōba, Pause alerts, Switch to Practice or Real, How to use |
+| Even menu | Home, New trade, Activity, Ask Sōba, Pause alerts, Switch to Demo or Real, How to use |
 
 Scroll noise from the pad is filtered: a swipe within 110 ms of a tap, within 80 ms of a redraw, or repeating the same direction within 350 ms is dropped ([`packages/core/src/constants.ts`](packages/core/src/constants.ts)).
 
@@ -194,7 +194,7 @@ Scroll noise from the pad is filtered: a swipe within 110 ms of a tap, within 80
 |---|---|
 | **Home** | `Real · $4.73M · today +$212K`, then Needs you, each app with its value, Watchlist, Activity and More |
 | **Needs you** | Only what needs you, in order: positions near liquidation with no stop, shortcut proposals, logins to fix, Protect, won bets to claim, calls ([`cards/needs.ts`](apps/api/src/cards/needs.ts)) |
-| **App home** | One app: Claim or money row, New trade / New bet / Send or swap / Buy or sell, Get practice money, Protect N without a stop, holdings, Swap or move, Orders, History |
+| **App home** | One app: Claim or money row, New trade / New bet / Send or swap / Buy or sell, Get demo money, Protect N without a stop, holdings, Swap or move, Orders, History |
 | **Holding detail** | A position, bet or coin: risk in words, a price band or a liquidation ring, then its actions |
 | **New trade** | Up to six coins, then long or short at market, or a limit 1–5% from the market |
 | **Read-back** | The exact terms, `Not sent`, and a hint naming the verb; swipe changes the preset, tap sends, double-tap cancels |
@@ -204,7 +204,7 @@ Scroll noise from the pad is filtered: a swipe within 110 ms of a tap, within 80
 | **More** | Apps, Today, Accounts (Total / Ready / Open / Risk per app), Trade calls, Earn, Shortcuts, Glasses, How to use (Watchlist is its own row on Home) |
 | **While away** | When the glasses go back on: what happened while they were off |
 | **Voice** | `Listening...` with the live caption, then `Working it out...` |
-| **Setup** | `Link · usesoba.xyz/link · ABCD 1234` and `Try · tap · practice, no sign-up`, a new code every 10 minutes |
+| **Setup** | `Link · usesoba.xyz/link · ABCD 1234` and `Try · tap · demo, no sign-up`, a new code every 10 minutes |
 
 **Pictures** ([`templates.ts`](packages/glass-format/src/templates.ts)). 18 Lens 3.0 layouts: home (a dot-matrix day P/L beside app rows with logos), bars (a 16-cell bar per position), odds (a YES meter per bet), strip (app marks), frame (danger, countdown, call), ring (under 20% from liquidation), detail (a chart band over four facts), review (size chips, before → after), ladder (stop and target between LIQ, ENTRY and mark), swap, voice, away, arc (today's P/L), checklist (shortcuts), code (the link code), panels (accounts), legend (gestures) and pulse (the watchlist ticker). Each fits the SDK's limits (8 text boxes, 4 images of at most 288 × 144) and has a **text twin**: if the glasses refuse a picture, the same screen is drawn as text for 60 seconds ([`renderer.ts`](apps/glasses/src/glasses/renderer.ts)).
 
@@ -214,21 +214,21 @@ Scroll noise from the pad is filtered: a swipe within 110 ms of a tap, within 80
 - Text is fitted with the firmware font's own measured widths ([`metrics.ts`](packages/glass-format/src/metrics.ts)); a read-back whose terms can't be shown whole says "Review this trade on the website" and cannot be sent.
 - An alert never interrupts a read-back, a send or a result: a blinking `▲N` waits in the corner instead. Taps in the first second of a new frame are ignored; the pointer returns to the safe choice after 8 seconds.
 - Fills are batched (2 seconds idle, 60 seconds between batches); a fill of Sōba's own order doesn't alert twice.
-- Switching Real ⇄ Practice mid-review drops the review: "Switched to Practice / Nothing was sent".
+- Switching Real ⇄ Demo mid-review drops the review: "Switched to Demo / Nothing was sent".
 - A send with no answer in 15 seconds reads "Status unknown"; the late answer arrives as a notice. Offline, a send says "Not sent / You are offline".
 - Same-screen updates change only the boxes that changed (`textContainerUpgrade`); pictures are throttled to one every 2 seconds except on a read-back ([`renderer.ts`](apps/glasses/src/glasses/renderer.ts)).
 - Taken off or in the case, the lens draws nothing, the server stops reading apps for it, and alerts go to Telegram.
 
-**Linking, Try and offline** ([`gateway/glasses.ts`](apps/api/src/gateway/glasses.ts), [`gateway/pairing.ts`](apps/api/src/gateway/pairing.ts)): the setup card shows an 8-character code (no look-alike letters) for the RFC 8628 device flow; type it at usesoba.xyz/link and the glasses get their own session token. **Try** on the setup card makes a guest and lends practice accounts on the spot. The plugin keeps only its session token and the last deck in the Even app's storage; it never holds a key. The package allows network access to `api.usesoba.xyz` only, plus the G2 microphone ([`app.json`](apps/glasses/app.json)).
+**Linking, Try and offline** ([`gateway/glasses.ts`](apps/api/src/gateway/glasses.ts), [`gateway/pairing.ts`](apps/api/src/gateway/pairing.ts)): the setup card shows an 8-character code (no look-alike letters) for the RFC 8628 device flow; type it at usesoba.xyz/link and the glasses get their own session token. **Try** on the setup card makes a guest and lends demo accounts on the spot. The plugin keeps only its session token and the last deck in the Even app's storage; it never holds a key. The package allows network access to `api.usesoba.xyz` only, plus the G2 microphone ([`app.json`](apps/glasses/app.json)).
 
 </details>
 
 <details>
-<summary><b>Every action, per app</b>: what you can do on each of the eight apps, Real and Practice</summary>
+<summary><b>Every action, per app</b>: what you can do on each of the eight apps, Real and Demo</summary>
 
-One table decides it: `PROVIDER` in [`packages/core/src/graph.ts`](packages/core/src/graph.ts) lists each app's actions, which are off in Practice, and which order types it takes.
+One table decides it: `PROVIDER` in [`packages/core/src/graph.ts`](packages/core/src/graph.ts) lists each app's actions, which are off in Demo, and which order types it takes.
 
-| App | Connect | Practice | Trade | Manage a position | Money and Earn |
+| App | Connect | Demo | Trade | Manage a position | Money and Earn |
 |---|---|---|---|---|---|
 | **Hyperliquid** | Approve a Sōba agent from your wallet (180 days, can't withdraw), or paste an API wallet; or watch an address read-only | Testnet | Market, limit, stop, **TWAP**; cross or isolated; stop and target ride with the entry; up to the coin's max leverage | Close a part or all, set / move / remove stop and target, leverage, add or remove margin, cancel orders and TWAPs | Spot swaps against USDC, spot ⇄ perps moves, HLP deposit and withdraw, HYPE staking (signed by your wallet on the website), deposit steps and the Testnet faucet |
 | **Binance** | Trade-only USDT-M futures key, IP-locked to Sōba | Demo Trading | Market, limit, stop; isolated allowed; stop and target with market entries | Close, stop, target, leverage, isolated margin, cancel | Spot swaps, spot ⇄ futures moves (Real), Simple Earn (Real), USDT deposit address on five networks (Real) |
@@ -262,7 +262,7 @@ The lens reaches every row above except connecting (on the website) and claiming
 |---|---|---|
 | answer | "how's my PnL", "which position is losing the most" | Two short lines |
 | price | "what's Solana at" | The price |
-| action | "close half my ETH", "long BTC 10x with 50 dollars", "move my stop to entry", "cancel my BTC limit", "bet $10 on yes for the Fed cut", "swap half my ETH to USDC", "move $50 to spot", "top up practice" | A read-back (17 verbs: close, margin in and out, stop and target set and clear, leverage, open, cancel, sell, buy more, bet, swap, move, add money, run a shortcut) |
+| action | "close half my ETH", "long BTC 10x with 50 dollars", "move my stop to entry", "cancel my BTC limit", "bet $10 on yes for the Fed cut", "swap half my ETH to USDC", "move $50 to spot", "top up demo" | A read-back (17 verbs: close, margin in and out, stop and target set and clear, leverage, open, cancel, sell, buy more, bet, swap, move, add money, run a shortcut) |
 | alert | "alert me if BTC hits 70k" | A price alert |
 | rule | "when ETH liq is under 5%, close half", "when I say lock it in, lock profits" | A shortcut, made or switched on or off |
 | today | "how am I doing" | Today's P/L across apps |
@@ -287,7 +287,7 @@ Telegram is Sōba's delivery layer when the glasses are off, and where trade ide
 - **Commands:** `/start`, `/calls`, `/open`, `/today`, `/money`, `/settings`, `/help`, `/privacy`.
 - **Alerts and receipts:** 🔔 alerts with Pause 15 min, 🧾 receipts with a link to Activity, a daily summary picture at the hour you choose, and a result card when a copied trade closes (with a Share link that shows percent and prices, never amounts).
 - **Shortcut proposals with the glasses off:** ⚡ with Do it / Skip and an "Answer by" time; the message is edited to say how it ended.
-- **Add money:** pick an app, then a practice top-up, a move from Funding, or a deposit card with a QR code, the network and the minimum; arrival is watched for 30 minutes and edited in.
+- **Add money:** pick an app, then a demo top-up, a move from Funding, or a deposit card with a QR code, the network and the minimum; arrival is watched for 30 minutes and edited in.
 - **Trade calls, three ways in:** forward one to the bot, tag the bot under a call in any group (Bot API 10 guest messages), or make the bot an admin of a channel so every post is read. Calls are read only after you allow it.
 - **Reading a call** ([`calls/parse.ts`](apps/api/src/calls/parse.ts)): text, captions and photos go to a model with structured output, then plain checks: a real symbol, the entry range in order, the stop and targets on the right side for the direction, leverage at most 200. Only the parsed ticket is stored, never the message.
 - **Copying a call:** Copy $N on an app → a read-back → ✅ Copy it, on the lens or right in Telegram. Margin comes from your preset, leverage is the lower of the call's and your own cap, and the call's stop and first target ride with the entry. A call past its stop or first target, or older than 24 hours, can't be copied, and a call leaves the glasses 4 hours after it arrives.
@@ -311,18 +311,18 @@ Next.js 16 ([`apps/web`](apps/web)). Every signed-in place lives under `/app`; a
 | **Activity** | Everything Sōba did, filtered by kind, app and date, plus on-chain wallet history; each row opens its receipt |
 | **Automate** | Shortcuts (a When → Do editor with a lens preview and Test on your glasses), price alerts, callers with hit rate, Follow and Mute |
 | **Settings** | Sign-in methods and browsers, linked glasses with a 3D live lens, Telegram switches, the per-order cap and what one tap does |
-| **Add money** | One dialog for every app: move, practice top-up, deposit address with a QR, or the app's own steps; the balance is watched while it is open |
+| **Add money** | One dialog for every app: move, demo top-up, deposit address with a QR, or the app's own steps; the balance is watched while it is open |
 | **Connect** | One dialog for all eight apps, each in its own way (see the table above); exchanges show Sōba's server IPs to lock the key to |
-| **Shell** | ⌘K command menu (pages, apps, coins and bets, actions), ⌘J Ask, a bell with Pause 15 min, hide balances, the Real / Practice switch |
+| **Shell** | ⌘K command menu (pages, apps, coins and bets, actions), ⌘J Ask, a bell with Pause 15 min, hide balances, the Real / Demo switch |
 
-Public pages: the landing page with a scroll film of the G2 and a **playable lens** (start it and it runs the real lens on lent practice accounts, driven with the keyboard), [/try](https://usesoba.xyz/try), [/demo](https://usesoba.xyz/demo), /link, shared P/L cards (`/share/pnl`, with their own image). Sign-in: wallet (SIWE), Google, Telegram or an email code.
+Public pages: the landing page with a scroll film of the G2 and a **playable lens** (start it and it runs the real lens on lent demo accounts, driven with the keyboard), [/try](https://usesoba.xyz/try), [/demo](https://usesoba.xyz/demo), /link, shared P/L cards (`/share/pnl`, with their own image). Sign-in: wallet (SIWE), Google, Telegram or an email code.
 
 </details>
 
 <details>
 <summary><b>The phone page</b>: Sōba inside the Even app</summary>
 
-[`apps/glasses/src/phone/status.ts`](apps/glasses/src/phone/status.ts). Before linking: the link code with a countdown, Open link page, Copy link, and Try on the glasses. Linked: whether Sōba and the glasses are online, worn or in the case; a mirror of the lens text; the Real / Practice switch; each app's state with a copyable fix link; an Alerts and requests switch; a switch per shortcut; Unlink. Links are copied rather than opened, so the page that drives the glasses stays open.
+[`apps/glasses/src/phone/status.ts`](apps/glasses/src/phone/status.ts). Before linking: the link code with a countdown, Open link page, Copy link, and Try on the glasses. Linked: whether Sōba and the glasses are online, worn or in the case; a mirror of the lens text; the Real / Demo switch; each app's state with a copyable fix link; an Alerts and requests switch; a switch per shortcut; Unlink. Links are copied rather than opened, so the page that drives the glasses stays open.
 
 </details>
 
@@ -356,14 +356,14 @@ When a rule fires with a trade, it becomes a **proposal**: the exact orders and 
 
 Before anything is sent, [`packages/core/src/readiness.ts`](packages/core/src/readiness.ts) answers one of nine states for the wallet a trade spends from: checking, ready, over, elsewhere ("$10,000 is on Binance spot, not futures"), in use, below the minimum, empty, no fees, unreadable. Each state has one line and one fix: a move inside Sōba, the app's own steps, Add money, or "use the most that fits". The same answer appears on the lens app home, in the read-back ("Uses $10 of $48 free"), on the website ticket, in a copied call (sized to what is free) and in a shortcut proposal.
 
-**Add money** offers only the routes that exist for that app in that world: a move (Bybit and OKX Funding → trading, Binance spot ⇄ futures, Hyperliquid spot ⇄ perps), a practice top-up (Bybit and OKX Demo), a deposit address with a QR (exchanges, Polymarket's bridge, wallets), or the app's own steps (Hyperliquid's deposit page and Testnet faucet, Binance Demo) ([`apps/api/src/money/fund.ts`](apps/api/src/money/fund.ts)).
+**Add money** offers only the routes that exist for that app in that world: a move (Bybit and OKX Funding → trading, Binance spot ⇄ futures, Hyperliquid spot ⇄ perps), a demo top-up (Bybit and OKX Demo), a deposit address with a QR (exchanges, Polymarket's bridge, wallets), or the app's own steps (Hyperliquid's deposit page and Testnet faucet, Binance Demo) ([`apps/api/src/money/fund.ts`](apps/api/src/money/fund.ts)).
 
 </details>
 
 <details>
-<summary><b>Try</b>: the whole product on practice accounts Sōba lends you</summary>
+<summary><b>Try</b>: the whole product on demo accounts Sōba lends you</summary>
 
-[`apps/api/src/try`](apps/api/src/try). A visitor becomes a guest and is lent practice logins held by "house" accounts that can never sign in: a shared Binance Demo login, and a seat (up to six) with its own Bybit Demo login today (a seat can also hold OKX Demo and Hyperliquid Testnet logins). A seat is leased under a Postgres advisory lock, kept alive every 5 minutes while the visitor's tab or lens is open, and returned after 12 idle minutes: its orders cancelled, its positions closed, topped up where the app allows, ready for the next visitor ([`try/flatten.ts`](apps/api/src/try/flatten.ts)). When every seat is taken, that app says it's busy and the rest still work; the next seat that comes back is lent to a waiting visitor within 5 minutes. Try starts from the website, from the landing page's playable lens, or from the lens's setup screen.
+[`apps/api/src/try`](apps/api/src/try). A visitor becomes a guest and is lent demo logins held by "house" accounts that can never sign in: a shared Binance Demo login, and a seat (up to six) with its own Bybit Demo login today (a seat can also hold OKX Demo and Hyperliquid Testnet logins). A seat is leased under a Postgres advisory lock, kept alive every 5 minutes while the visitor's tab or lens is open, and returned after 12 idle minutes: its orders cancelled, its positions closed, topped up where the app allows, ready for the next visitor ([`try/flatten.ts`](apps/api/src/try/flatten.ts)). When every seat is taken, that app says it's busy and the rest still work; the next seat that comes back is lent to a waiting visitor within 5 minutes. Try starts from the website, from the landing page's playable lens, or from the lens's setup screen.
 
 </details>
 
@@ -383,7 +383,7 @@ The deck is ranked: positions without a full stop before liquidation first, then
 <details>
 <summary><b>The availability graph: one answer to "can this run here, now?"</b></summary>
 
-[`packages/core/src/graph.ts`](packages/core/src/graph.ts). `availability()` takes an app, Real or Practice, one of 18 actions, the login's state and the surface (lens, voice, website, Telegram, phone page), and returns either allowed or a condition with its words, its fix and the line the lens shows. The first failing check wins, in a fixed order: Practice offered, the app has the action, the action exists in Practice, region, login state (9 states, such as approval expired or trading paused), a one-balance account, a missing permission, and gaps a surface doesn't have (connecting is website-only, claiming needs a wallet). Every surface renders from it, so a paused Bybit reads the same reason and fix on all five ([`graph.test.ts`](packages/core/src/graph.test.ts)).
+[`packages/core/src/graph.ts`](packages/core/src/graph.ts). `availability()` takes an app, Real or Demo, one of 18 actions, the login's state and the surface (lens, voice, website, Telegram, phone page), and returns either allowed or a condition with its words, its fix and the line the lens shows. The first failing check wins, in a fixed order: Demo offered, the app has the action, the action exists in Demo, region, login state (9 states, such as approval expired or trading paused), a one-balance account, a missing permission, and gaps a surface doesn't have (connecting is website-only, claiming needs a wallet). Every surface renders from it, so a paused Bybit reads the same reason and fix on all five ([`graph.test.ts`](packages/core/src/graph.test.ts)).
 
 </details>
 
@@ -406,11 +406,11 @@ The deck is ranked: positions without a full stop before liquidation first, then
 </details>
 
 <details>
-<summary><b>Keys, the vault and Real / Practice isolation</b></summary>
+<summary><b>Keys, the vault and Real / Demo isolation</b></summary>
 
 - **Vault** ([`apps/api/src/vault.ts`](apps/api/src/vault.ts)): every secret has its own random 256-bit data key and is encrypted with AES-256-GCM; the data key is wrapped by a master key that lives only in the server's environment. Both layers bind the row to its owner (`userId:secretId` as additional data), so a row copied to another user doesn't decrypt. Disconnecting deletes the secret in the same transaction. Wallet protocol sessions are sealed the same way; wallet keys are never held.
 - **Key checks** ([`venues/cex/keys.ts`](apps/api/src/venues/cex/keys.ts)): Sōba asks each exchange what a key can do before storing it. Binance refuses keys with withdrawals enabled, Bybit with Withdraw, P2P, Pay or Card, OKX with withdraw, Coinbase with transfer. A refused key is never stored. Hyperliquid's agent is re-checked daily ([`live/agent-check.ts`](apps/api/src/live/agent-check.ts)).
-- **Real and Practice**: one connection slot per app per world (a unique database index), separate clients per network, one world in view at a time, the world on every ticket, Activity row and receipt, and a review dropped if the world changes under it.
+- **Real and Demo**: one connection slot per app per world (a unique database index), separate clients per network, one world in view at a time, the world on every ticket, Activity row and receipt, and a review dropped if the world changes under it.
 - **Production refuses to start** with the development vault key or auth secret ([`env.ts`](apps/api/src/env.ts)); the glasses package carries no keys.
 
 </details>
@@ -445,10 +445,10 @@ The organisers ask: *"Take the services people already use every day, starting w
 | Criterion or requirement | How Sōba meets it | Where to check |
 |---|---|---|
 | **Usefulness on G2 · 30%** | The everyday moment is a trader away from the desk. Home ranks every app at a glance; Needs you surfaces only what's urgent; alerts arrive as frames with the safe choice first; While away sums up what happened when the glasses go back on. | [Home and Needs you](https://docs.usesoba.xyz/docs/glasses), [`cards/needs.ts`](apps/api/src/cards/needs.ts), frames above |
-| **Read and write · 25%** | Every position, coin, bet, call and shortcut is actionable from the lens in two or three taps, with smart defaults (preset sizes you swipe through), or one sentence by voice; a spoken "yes" sends the read-back in front of you after a 5-second bar. | [Journey](#one-journey-on-bybit-practice), [`navigator.ts`](packages/glass-format/src/navigator.ts), [`voice/`](apps/api/src/voice) |
-| **Technical execution · 20%** | Eight real integrations on Real and Practice, one availability graph, one money flow with sealed terms and Unknown reconciliation, a measured draw engine for the lens; 389 automated tests and CI on every push. | [Proof](#proof), [Under the hood](#under-the-hood), [`graph.ts`](packages/core/src/graph.ts), [`money/`](apps/api/src/money) |
+| **Read and write · 25%** | Every position, coin, bet, call and shortcut is actionable from the lens in two or three taps, with smart defaults (preset sizes you swipe through), or one sentence by voice; a spoken "yes" sends the read-back in front of you after a 5-second bar. | [Journey](#one-journey-on-bybit-demo), [`navigator.ts`](packages/glass-format/src/navigator.ts), [`voice/`](apps/api/src/voice) |
+| **Technical execution · 20%** | Eight real integrations on Real and Demo, one availability graph, one money flow with sealed terms and Unknown reconciliation, a measured draw engine for the lens; 389 automated tests and CI on every push. | [Proof](#proof), [Under the hood](#under-the-hood), [`graph.ts`](packages/core/src/graph.ts), [`money/`](apps/api/src/money) |
 | **UX for display and voice · 15%** | Every frame designed for 576 × 288 green on black: one thing per screen, a hint line naming what Tap does, 18 picture layouts each with a text twin, read-backs that fit or refuse to send, a live caption while you speak. | [Lens templates](packages/glass-format/src/templates.ts), [On the lens](#everything-sōba-does), [docs](https://docs.usesoba.xyz/docs/glasses) |
-| **Business potential and safety · 10%** | No custody, no withdrawals, sealed read-backs, a per-order cap, Practice clearly marked; Try gives anyone the full product on lent practice accounts. | [Safe by construction](#safe-by-construction), [vault and keys](#under-the-hood), [usesoba.xyz/try](https://usesoba.xyz/try) |
+| **Business potential and safety · 10%** | No custody, no withdrawals, sealed read-backs, a per-order cap, Demo clearly marked; Try gives anyone the full product on lent demo accounts. | [Safe by construction](#safe-by-construction), [vault and keys](#under-the-hood), [usesoba.xyz/try](https://usesoba.xyz/try) |
 | *"Use only the apps listed in the tracks you enter"* | Track 02 (Hyperliquid, Polymarket, Gram Wallet, Trust Wallet) and Track 03 (Binance, OKX, Bybit, Coinbase), with Telegram as the delivery and calls layer. | [`packages/core/src/venues.ts`](packages/core/src/venues.ts) |
 | *"Demos use testnet, paper trading or read-only data. Do not hold user funds."* | Demos run on Hyperliquid Testnet and exchange Demo accounts; Sōba never holds or withdraws funds. | [Proof](#proof) |
 | *"Never commit API keys or secrets."* | Keys live in an encrypted vault on the server; the repository has only `.env.example` files, and a secrets scan of all history is clean. | [`apps/api/.env.example`](apps/api/.env.example), [`.gitleaksignore`](.gitleaksignore) |
@@ -481,7 +481,7 @@ The tracks' own examples, and where each one is in Sōba:
 
 The orders that did not fill (the resting limits, the stop and target placements and their cancels) are on the same account page.
 
-**Bybit Demo, on the lens.** The [journey above](#one-journey-on-bybit-practice): a market long, a limit read back, resting, opened from its receipt and cancelled, and leverage changed, all through the simulator.
+**Bybit Demo, on the lens.** The [journey above](#one-journey-on-bybit-demo): a market long, a limit read back, resting, opened from its receipt and cancelled, and leverage changed, all through the simulator.
 
 **Tests and CI.** 389 automated tests (`node:test`): 339 for the server (venues, money flow, reconciliation, sealed terms, cards, voice, shortcuts, calls, Try), 24 for the lens navigator and layouts, 26 for the core graph, readiness and money states. Every push to `main` runs Biome, TypeScript, the tests, a design-token check and the website and plugin builds ([workflow](.github/workflows/ci.yml)).
 
@@ -501,7 +501,7 @@ apps/
     src/telegram/   the bot, its pictures (render/), Ask, alerts, summaries
     src/calls/      reading, tracking and scoring trade calls
     src/shortcuts/  proposals and the watcher
-    src/try/        lending practice seats and returning them clean
+    src/try/        lending demo seats and returning them clean
     src/vault.ts    envelope encryption for every key
     src/routes/     the HTTP API
     src/db/schema/  22 tables (Drizzle)
@@ -548,7 +548,7 @@ Then open the glasses in the Even Hub simulator, from a second terminal:
 pnpm --filter @soba/glasses simulate
 ```
 
-The lens shows a link code: sign in at http://localhost:3210, open **Link glasses**, and type it. Or tap **Try** on the lens for practice accounts, if you set the `TRY_*` settings.
+The lens shows a link code: sign in at http://localhost:3210, open **Link glasses**, and type it. Or tap **Try** on the lens for demo accounts, if you set the `TRY_*` settings.
 
 What the optional settings turn on (names only; values go in `apps/api/.env`):
 
@@ -562,7 +562,7 @@ What the optional settings turn on (names only; values go in `apps/api/.env`):
 | `POLYMARKET_BUILDER_*` | Polymarket trading |
 | `NANSEN_API_KEY`, `NANSEN_WEBHOOK_SECRET` | Market context, wallet P/L and wallet-move alerts |
 | `GOOGLE_CLIENT_*`, `TELEGRAM_OIDC_*`, `RESEND_API_KEY` | Google and Telegram sign-in, emailed sign-in codes (codes show on the page in development) |
-| `TRY_BINANCE_DEMO`, `TRY_BYBIT_DEMO`, `TRY_OKX_DEMO`, `TRY_HL_WALLETS` | Try's lent practice accounts |
+| `TRY_BINANCE_DEMO`, `TRY_BYBIT_DEMO`, `TRY_OKX_DEMO`, `TRY_HL_WALLETS` | Try's lent demo accounts |
 
 ### Getting Sōba onto a G2
 
@@ -583,7 +583,7 @@ Everything in this repository was written during the build week: the first commi
 ## Scope notes
 
 - **Built and tested in the Even Hub simulator, the way Heads Up sets it** ("No glasses needed: build and test in the free Even Hub simulator"). Every lens frame and walk in this README comes from it, driven through the Even Hub SDK exactly as the G2 drives it. Sōba is also packaged and on Even Hub: a Beta that G2 owners can install today, and in Even's review for the public store. The temple pad and the R1 ring send the same gesture family through the SDK, so both drive every screen.
-- Practice money is the apps' own: Hyperliquid Testnet, and Binance, Bybit and OKX Demo. Coinbase and Polymarket offer no practice mode to ordinary users (Polymarket's only sandbox, NEX on Polygon Amoy, is by application), so their demos use public accounts, read-only.
+- Demo money is the apps' own: Hyperliquid Testnet, and Binance, Bybit and OKX Demo. Coinbase and Polymarket offer no demo mode to ordinary users (Polymarket's only sandbox, NEX on Polygon Amoy, is by application), so their demos use public accounts, read-only.
 - Try lends Binance Demo (shared) and Bybit Demo seats today; Hyperliquid Testnet seats are added once they are funded.
 - Testnet order books are thin: a Hyperliquid Testnet spot swap of HYPE found no sellers during the run above.
 - Claiming a won bet is signed by your wallet on the website; the lens sends the claim link to Telegram. Calls are copied on the lens or in Telegram; the website shows and scores them. OKX has no Earn in Sōba.
