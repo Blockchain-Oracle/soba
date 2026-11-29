@@ -27,7 +27,8 @@ function sourceOf(item: ActivityDto): { label: string; icon: ReactNode } {
   if (item.kind.startsWith('shortcut')) return { label: 'Shortcut', icon: <Zap className="size-3.5" /> }
   if (item.detail.from === 'telegram')
     return { label: 'Telegram', icon: <MessageCircle className="size-3.5" /> }
-  if (via === 'voice' || via === 'ask') return { label: 'Voice', icon: <Mic className="size-3.5" /> }
+  // Asked out loud or typed to the glasses: the same reader, so one word for both.
+  if (via === 'voice' || via === 'ask') return { label: 'Asked', icon: <Mic className="size-3.5" /> }
   if (via === 'telegram') return { label: 'Telegram', icon: <MessageCircle className="size-3.5" /> }
   if (via === 'lens' || via === 'glasses') return { label: 'Glasses', icon: <Glasses className="size-3.5" /> }
   if (via === 'web') return { label: 'Website', icon: <MousePointer2 className="size-3.5" /> }
