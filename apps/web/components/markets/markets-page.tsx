@@ -208,7 +208,11 @@ function CoinMarkets({ tabs }: { tabs: React.ReactNode }) {
     <>
       <PageHeader
         title="Markets"
-        description={`Hyperliquid perps · ${MODE_NAME[mode]}${mode === 'test' ? ' (Testnet prices)' : ''}`}
+        description={
+          me.data
+            ? `Hyperliquid perps · ${MODE_NAME[mode]}${mode === 'test' ? ' (Testnet prices)' : ''}`
+            : 'Hyperliquid perps'
+        }
         actions={
           <div className="flex w-full items-center gap-2 sm:w-auto">
             <button

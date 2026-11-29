@@ -23,7 +23,8 @@ function tradable(connections: PortfolioConnection[]): PortfolioConnection[] {
 export function useTradeVenue(symbol: string, initial: string | null = null) {
   const me = useMe()
   const portfolio = usePortfolio('me')
-  const viewMode: Mode = portfolio.data?.mode ?? me.data?.viewMode ?? 'live'
+  const knownMode = portfolio.data?.mode ?? me.data?.viewMode
+  const viewMode: Mode = knownMode ?? 'live'
   const connections = portfolio.data?.connections ?? []
   const canOpen = useMemo(() => tradable(connections), [connections])
   const [picked, setPicked] = useState<string | null>(initial)
@@ -37,6 +38,8 @@ export function useTradeVenue(symbol: string, initial: string | null = null) {
   const blocked = useCan('open', selected?.connectionId)?.condition ?? null
   return {
     viewMode,
+    /** Real or Practice is known (until then, nothing should name it). */
+    modeKnown: knownMode !== undefined,
     connections,
     canOpen,
     selected,

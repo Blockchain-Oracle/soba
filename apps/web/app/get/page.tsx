@@ -137,10 +137,10 @@ export default async function GetPage() {
           </ol>
 
           <Link
-            href={ROUTES.try}
+            href="/#try"
             className="mt-8 inline-flex items-center gap-1.5 text-sm text-on-stage-dim transition-colors hover:text-on-stage"
           >
-            No glasses yet? Try Sōba in your browser <ArrowRight className="size-4" aria-hidden />
+            No glasses yet? Run the lens in your browser <ArrowRight className="size-4" aria-hidden />
           </Link>
         </section>
       </main>

@@ -13,7 +13,7 @@ import { houseSecret, isHouseUser, TRY } from './house'
  * logins lent to them (their own Bybit, OKX and Hyperliquid), plus the shared
  * ones (Binance Demo). The visitor gets their own login rows that point at the
  * house logins; nobody else holds that seat until it comes back. Unused for
- * 30 minutes, it comes back: its orders cancelled, positions closed, topped up.
+ * 12 minutes, it comes back: its orders cancelled, positions closed, topped up.
  */
 
 /** A visitor's lent login points at the house login behind it. */
@@ -75,12 +75,17 @@ export async function startTry(guestId: string): Promise<TryStatus> {
             lent.map((c) => c.id),
           ),
         )
-      return { apps: lent.map((c) => ({ venue: c.venue, connectionId: c.id })), busy: [], fresh: false }
     }
+    const kept = lent.map((c) => ({ venue: c.venue, connectionId: c.id }))
     const house = await tx
       .select()
       .from(connection)
       .where(and(eq(connection.status, 'active'), sql`${connection.meta}->>'houseLogin' = 'true'`))
+    const pooled = [...new Set(house.filter((h) => h.userId !== TRY.houseUser).map((h) => h.venue))]
+    // Already holding a seat, or there are no seats at all: nothing more to lend.
+    const hasSeat = lent.some((c) => lentOf(c.meta)?.user !== TRY.houseUser)
+    if (lent.length && (hasSeat || pooled.length === 0))
+      return { apps: kept, busy: [], fresh: false, added: false }
     const taken = new Set(
       (
         await tx
@@ -97,10 +102,13 @@ export async function startTry(guestId: string): Promise<TryStatus> {
       (a, b) => Number(a.split('-').pop()) - Number(b.split('-').pop()),
     )
     const seat = seats.find((s) => !taken.has(s))
-    const pooled = [...new Set(house.filter((h) => h.userId !== TRY.houseUser).map((h) => h.venue))]
-    // A venue the visitor already holds in Practice (the sandbox's paper account) is left as it is.
+    // A venue the visitor already holds in Practice (the sandbox's paper account, or a login lent
+    // earlier) is left as it is. A visitor who came while every seat was taken holds only the
+    // shared logins: a seat that has come back since is lent to them now.
     const held = new Set(own.filter((c) => c.mode === 'test').map((c) => c.venue))
-    const give = house.filter((h) => (h.userId === TRY.houseUser || h.userId === seat) && !held.has(h.venue))
+    const give = house.filter(
+      (h) => (h.userId === seat || (!lent.length && h.userId === TRY.houseUser)) && !held.has(h.venue),
+    )
     const rows = give.map((h) => ({
       id: randomUUID(),
       userId: guestId,
@@ -129,15 +137,16 @@ export async function startTry(guestId: string): Promise<TryStatus> {
         )
     }
     return {
-      apps: rows.map((r) => ({ venue: r.venue, connectionId: r.id })),
+      apps: [...kept, ...rows.map((r) => ({ venue: r.venue, connectionId: r.id }))],
       busy: seat ? [] : pooled.filter((v) => !held.has(v)),
-      fresh: true,
+      fresh: !lent.length,
+      added: lent.length > 0 && rows.length > 0,
     }
   })
   if (status.fresh) {
     await setViewMode(guestId, 'test')
     await peekLive(guestId)?.modeChanged()
-  }
+  } else if (status.added) await peekLive(guestId)?.connectionsChanged()
   return { apps: status.apps, busy: status.busy, until: now + TRY.idleMs }
 }
 
@@ -165,7 +174,7 @@ export async function inTry(guestId: string): Promise<boolean> {
 }
 
 /**
- * Seats unused for half an hour come back, and every returned login is
+ * Seats unused for 12 minutes come back, and every returned login is
  * cleaned for the next visitor (a shared one once nobody holds it).
  */
 async function sweepTry(): Promise<{ ended: number; cleaned: number }> {

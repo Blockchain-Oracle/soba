@@ -25,8 +25,8 @@ export const TRY = {
   seatUser: (n: number) => `soba-house-${n}`,
   /** Bybit allows 5 subaccounts plus the main account: at most 6 seats. */
   maxSeats: 6,
-  /** A visitor's seat goes back after this long without use. */
-  idleMs: 30 * 60_000,
+  /** A visitor's seat goes back after this long without use (an open tab or lens keeps it every 5 min). */
+  idleMs: 12 * 60_000,
   /** How often returned seats are looked for and cleaned. */
   sweepEveryMs: 60_000,
   /** What the visitor's login is called in Sōba. */

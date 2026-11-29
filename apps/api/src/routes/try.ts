@@ -28,7 +28,7 @@ tryRoutes.post('/start', async (c) => {
   return c.json(await startTry(c.get('userId')))
 })
 
-/** Still here: the seat stays theirs another half hour. */
+/** Still here: the seat stays theirs another 12 minutes. */
 tryRoutes.post('/touch', async (c) => c.json({ held: await touchTry(c.get('userId')) }))
 
 /** Done trying: the seat goes back now. */

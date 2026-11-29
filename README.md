@@ -84,7 +84,7 @@ These are frames from the Even Hub simulator, driven on a Bybit Demo account (pr
 | 7. Cancel, read back | 8. Cancelled | 9. Leverage, one swipe |
 | <img src=".github/assets/journey/7-cancel-read-back.png" width="280" alt="Review BTC · Try · Practice: Cancel limit buy BTC at $58,402. 0.002 BTC · ~$117. Bybit. Tap: cancel order." /> | <img src=".github/assets/journey/8-cancelled.png" width="280" alt="Result Bybit · Practice · Done: Order cancelled. Limit buy 0.002 BTC at 58,402. Saved in Activity." /> | <img src=".github/assets/journey/9-leverage.png" width="280" alt="Review BTC: 2x ▶3x 10x 20x. BTC long: 5x to 3x. More margin held; liq moves away. Bybit. Tap: apply." /> |
 
-The same lens on a busier account: Home across every app, a liquidation warning with the safe choice selected first, and closing half a position with its size before and after.
+The same lens templates filled with the plugin's preview data for a busier account: Home across every app, a liquidation warning, and closing half a position with its size before and after.
 
 <p align="center">
   <img src="docs/public/lens/overview.png" width="300" alt="Home: Real · $5.28M; Hyperliquid $2.67M, Polymarket $2.62M, Bybit $41.2K, Binance no stop; +12.4K today across all apps." />
@@ -201,7 +201,7 @@ Scroll noise from the pad is filtered: a swipe within 110 ms of a tap, within 80
 | **Sending → Result** | `Sending order...`, then Done, Waiting, Partial, Rejected or Unknown with up to three lines and `Saved in Activity` |
 | **Frames** | Alerts, shortcut proposals with a draining countdown, Telegram calls and fill batches: two lines and two choices, the safe one first |
 | **Activity and records** | Pending requests first, then events newest first; a record opens its order (to cancel) or its position |
-| **More** | Apps, Today, Accounts (Total / Ready / Open / Risk per app), Watchlist, Trade calls, Earn, Shortcuts, Glasses, How to use |
+| **More** | Apps, Today, Accounts (Total / Ready / Open / Risk per app), Trade calls, Earn, Shortcuts, Glasses, How to use (Watchlist is its own row on Home) |
 | **While away** | When the glasses go back on: what happened while they were off |
 | **Voice** | `Listening...` with the live caption, then `Working it out...` |
 | **Setup** | `Link · usesoba.xyz/link · ABCD 1234` and `Try · tap · practice, no sign-up`, a new code every 10 minutes |
@@ -290,7 +290,7 @@ Telegram is Sōba's delivery layer when the glasses are off, and where trade ide
 - **Add money:** pick an app, then a practice top-up, a move from Funding, or a deposit card with a QR code, the network and the minimum; arrival is watched for 30 minutes and edited in.
 - **Trade calls, three ways in:** forward one to the bot, tag the bot under a call in any group (Bot API 10 guest messages), or make the bot an admin of a channel so every post is read. Calls are read only after you allow it.
 - **Reading a call** ([`calls/parse.ts`](apps/api/src/calls/parse.ts)): text, captions and photos go to a model with structured output, then plain checks: a real symbol, the entry range in order, the stop and targets on the right side for the direction, leverage at most 200. Only the parsed ticket is stored, never the message.
-- **Copying a call:** Copy $N on an app → a read-back → ✅ Copy it, on the lens or right in Telegram. Margin comes from your preset, leverage is the lower of the call's and your own cap, and the call's stop and first target ride with the entry. A call past its stop or first target, or older than 24 hours, can't be copied.
+- **Copying a call:** Copy $N on an app → a read-back → ✅ Copy it, on the lens or right in Telegram. Margin comes from your preset, leverage is the lower of the call's and your own cap, and the call's stop and first target ride with the entry. A call past its stop or first target, or older than 24 hours, can't be copied, and a call leaves the glasses 4 hours after it arrives.
 - **Caller scores** ([`calls/tracker.ts`](apps/api/src/calls/tracker.ts)): every scorable call is tracked for 7 days until it hits its first target or its stop. Each caller gets a hit rate and an average result; follow or mute callers on the website.
 - **Ask:** typed questions and voice notes (up to 20 seconds) get the same answers as the lens; "how am I doing" answers with the Today picture; a trade comes back with ✅ and Cancel.
 
@@ -343,7 +343,7 @@ A shortcut is one rule, **When** → **Do** ([`packages/core/src/shortcuts.ts`](
 | An app's value or free money crosses a line | Tell me, move money |
 | You say a phrase ("lock it in") | Protect all, lock profits, close all, close, stop to entry, stop, target, cancel |
 
-Each rule repeats or runs once, has a cooldown (5 minutes to a day), and asks on the glasses first, in Telegram, or both. 16 templates in 7 groups start new rules, and three notify-only starters come with every account. Rules are watched on the server even with nothing open ([`shortcuts/watcher.ts`](apps/api/src/shortcuts/watcher.ts)).
+Each rule repeats or runs once, has a cooldown (5 minutes to a day), and asks where you choose: the glasses, else Telegram; the glasses and Telegram; Telegram only; or the glasses only. 16 templates in 7 groups start new rules, and three notify-only starters come with every account. Rules are watched on the server even with nothing open ([`shortcuts/watcher.ts`](apps/api/src/shortcuts/watcher.ts)).
 
 When a rule fires with a trade, it becomes a **proposal**: the exact orders and their read-back, with a countdown (30 seconds for market actions, 60 for stops, targets, margin and moves). On the lens it is a frame with Skip and Review; with the glasses off it is a Telegram message with Do it and Skip. Yes re-plans and re-checks everything before sending ([`shortcuts/propose.ts`](apps/api/src/shortcuts/propose.ts)); a step already sent is never replayed.
 
@@ -363,7 +363,7 @@ Before anything is sent, [`packages/core/src/readiness.ts`](packages/core/src/re
 <details>
 <summary><b>Try</b>: the whole product on practice accounts Sōba lends you</summary>
 
-[`apps/api/src/try`](apps/api/src/try). A visitor becomes a guest and is lent practice logins held by "house" accounts that can never sign in: a shared Binance Demo login, and a seat (up to six) each with its own Bybit Demo, OKX Demo and Hyperliquid Testnet login. A seat is leased under a Postgres advisory lock, kept alive while the visitor is active, and returned after 30 idle minutes: its orders cancelled, its positions closed, topped up where the app allows, ready for the next visitor ([`try/flatten.ts`](apps/api/src/try/flatten.ts)). When every seat is taken, that app says "Try is busy" and the rest still work. Try starts from the website, from the landing page's playable lens, or from the lens's setup screen.
+[`apps/api/src/try`](apps/api/src/try). A visitor becomes a guest and is lent practice logins held by "house" accounts that can never sign in: a shared Binance Demo login, and a seat (up to six) with its own Bybit Demo login today (a seat can also hold OKX Demo and Hyperliquid Testnet logins). A seat is leased under a Postgres advisory lock, kept alive every 5 minutes while the visitor's tab or lens is open, and returned after 12 idle minutes: its orders cancelled, its positions closed, topped up where the app allows, ready for the next visitor ([`try/flatten.ts`](apps/api/src/try/flatten.ts)). When every seat is taken, that app says it's busy and the rest still work; the next seat that comes back is lent to a waiting visitor within 5 minutes. Try starts from the website, from the landing page's playable lens, or from the lens's setup screen.
 
 </details>
 
@@ -578,7 +578,7 @@ Checks: `pnpm lint`, `pnpm typecheck`, and `pnpm -r --if-present test`.
 
 ## Built during Heads Up
 
-Everything in this repository was written during the build week: the first commit is from 24 November 2026. It uses open-source libraries and the public APIs of the apps above.
+Everything in this repository was written during the build week: the first commit is from 24 November 2026. It uses open-source libraries and the public APIs of the apps above, and it was written with AI-assisted coding.
 
 ## Scope notes
 

@@ -34,7 +34,7 @@ import { guestsFull, isGuest } from '../sandbox/limits'
 import { getViewMode, setViewMode } from '../settings'
 import { shortcutEvents } from '../shortcuts/events'
 import { updateShortcut } from '../shortcuts/repo'
-import { createGuest, endTry, inTry, startTry, touchTry } from '../try/lease'
+import { createGuest, endTry, inTry, startTry } from '../try/lease'
 import { displayName } from '../users'
 import { VoiceSession } from '../voice/session'
 import { hub } from './hub'
@@ -195,11 +195,14 @@ export class GlassesConnection implements GlassesSink {
     this.send({ t: 'try', on: true })
   }
 
-  /** Still trying: the seat stays theirs (kept at most every few minutes). */
+  /**
+   * Still trying: the logins stay theirs (kept at most every few minutes), and
+   * a seat that came back since they started is lent to them now.
+   */
   private keepTry(): void {
     if (!this.trying() || Date.now() - this.triedAt < TRY_TOUCH_MS) return
     this.triedAt = Date.now()
-    void touchTry(this.session!.user.id).catch(() => false)
+    void startTry(this.session!.user.id).catch(() => null)
   }
 
   /** Menu → Link my glasses: the seat goes back, the session ends, and a code to link your own. */

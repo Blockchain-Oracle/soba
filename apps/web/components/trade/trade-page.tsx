@@ -73,7 +73,8 @@ export function TradePage({ symbol, connectionId = null }: { symbol: string; con
   return (
     <>
       <h1 className="sr-only">
-        Trade {symbol} · {MODE_NAME[venue.viewMode]}
+        Trade {symbol}
+        {venue.modeKnown ? ` · ${MODE_NAME[venue.viewMode]}` : ''}
       </h1>
       <div className="flex flex-col gap-5">
         <MarketHeader symbol={symbol} mode={network} stats={stats} />

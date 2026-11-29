@@ -1,5 +1,7 @@
 'use client'
 
+import type { VenueId } from '@soba/core'
+import { useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { buttonClasses } from '@/components/ui/button'
@@ -7,7 +9,7 @@ import { api } from '@/lib/api'
 import { ROUTES } from '@/lib/routes'
 import { TRY_BUSY_KEY } from './start-try'
 
-/** How often an open tab keeps the visitor's seat (it goes back after half an hour unused). */
+/** How often an open tab keeps the visitor's seat (it goes back after 12 minutes unused). */
 const KEEP_MS = 5 * 60_000
 
 /**
@@ -18,18 +20,36 @@ const KEEP_MS = 5 * 60_000
  */
 export function TryStrip() {
   const [busy, setBusy] = useState('')
+  const client = useQueryClient()
   useEffect(() => {
+    let waiting = ''
     try {
-      setBusy(sessionStorage.getItem(TRY_BUSY_KEY) ?? '')
+      waiting = sessionStorage.getItem(TRY_BUSY_KEY) ?? ''
     } catch {}
+    setBusy(waiting)
+    // Asking again lends a seat that has come back since; it also keeps the logins already lent.
+    const lend = () =>
+      api<{ busy: VenueId[] }>('/api/try/start', { method: 'POST' }).then(({ busy: still }) => {
+        if (still.length) return
+        waiting = ''
+        setBusy('')
+        try {
+          sessionStorage.removeItem(TRY_BUSY_KEY)
+        } catch {}
+        void client.invalidateQueries()
+      })
     const keep = () =>
-      void api<{ held: boolean }>('/api/try/touch', { method: 'POST' })
-        .then(({ held }) => (held ? null : api('/api/try/start', { method: 'POST' })))
-        .catch(() => {})
+      void (
+        waiting
+          ? lend()
+          : api<{ held: boolean }>('/api/try/touch', { method: 'POST' }).then(({ held }) =>
+              held ? null : lend(),
+            )
+      ).catch(() => {})
     keep()
     const timer = setInterval(keep, KEEP_MS)
     return () => clearInterval(timer)
-  }, [])
+  }, [client])
   return (
     <div className="try-glow relative overflow-hidden border-b border-practice/20">
       <span aria-hidden className="try-scan pointer-events-none absolute bottom-0 left-0 h-px" />

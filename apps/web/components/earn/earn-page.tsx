@@ -130,7 +130,8 @@ export function EarnPage({
   embedded?: boolean
 } = {}) {
   const earn = useEarn()
-  const mode = useMe().data?.viewMode ?? 'live'
+  const viewMode = useMe().data?.viewMode
+  const mode = viewMode ?? 'live'
   const connections = useConnections()
   const [open, setOpen] = useState<{ product: EarnProduct; action: EarnAction } | null>(null)
   // On an app's page: only that app's products.
@@ -160,7 +161,7 @@ export function EarnPage({
       <PageHeader
         className={embedded ? 'sr-only' : undefined}
         title="Earn"
-        description={`What your money earns where it already sits · ${MODE_NAME[mode]}`}
+        description={`What your money earns where it already sits${viewMode ? ` · ${MODE_NAME[viewMode]}` : ''}`}
         actions={
           earning.length > 0 ? (
             <span className="flex flex-col items-end">

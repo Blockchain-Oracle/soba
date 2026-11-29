@@ -4513,7 +4513,7 @@ export class UserLive {
       const phrase = this.phraseOutcome(text)
       const read = phrase
         ? null
-        : (await Promise.all([readIntent(text, world.snapshot), coins.ready().catch(() => {})]))[0]
+        : (await Promise.all([readIntent(text, world.snapshot, 'ask'), coins.ready().catch(() => {})]))[0]
       if (read && !read.ok) return { kind: 'refuse', lines: [read.reason] }
       const outcome =
         phrase ??

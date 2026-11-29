@@ -206,7 +206,13 @@ export function intentAvailable(): boolean {
 
 export type IntentResult = { ok: true; intent: Intent } | { ok: false; reason: string }
 
-export async function readIntent(heard: string, snapshot: Record<string, unknown>): Promise<IntentResult> {
+/** `via`: spoken (the lens, the website mic, a voice note) or typed into Ask, so a refusal names the right thing. */
+export async function readIntent(
+  heard: string,
+  snapshot: Record<string, unknown>,
+  via: 'voice' | 'ask' = 'voice',
+): Promise<IntentResult> {
+  const what = via === 'voice' ? 'Voice' : 'Ask'
   const read = await readStructured({
     name: 'intent',
     schema: IntentSchema,
@@ -220,11 +226,11 @@ export async function readIntent(heard: string, snapshot: Record<string, unknown
   switch (read.failure) {
     case 'unset':
     case 'auth':
-      return { ok: false, reason: 'Voice isn’t set up on this server' }
+      return { ok: false, reason: `${what} isn’t set up on this server` }
     case 'quota':
-      return { ok: false, reason: 'Voice is paused on this server' }
+      return { ok: false, reason: `${what} is paused on this server` }
     case 'refused':
-      return { ok: false, reason: 'Can’t do that by voice' }
+      return { ok: false, reason: via === 'voice' ? 'Can’t do that by voice' : 'Can’t do that from Ask' }
     case 'busy':
     case 'network':
       return { ok: false, reason: 'Busy right now, try again' }
