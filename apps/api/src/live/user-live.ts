@@ -7213,8 +7213,25 @@ export class UserLive {
   }
 
   /** Fills from anywhere (the venue's app, a bot, Sōba): Sōba's own already have a receipt. */
+  /** Whether a fill is one of this person's own orders (waiting for one still in flight, whose id isn't known yet). */
+  private async ownFill(conn: ConnectionRow, fill: Fill): Promise<boolean> {
+    if (!fill.orderId) return false
+    const key = `${conn.id}:${fill.orderId}`
+    if (this.ownOrders.includes(key)) return true
+    const pending = [...(this.inFlight.get(conn.id) ?? [])]
+    if (pending.length)
+      await Promise.race([
+        Promise.allSettled(pending),
+        new Promise((resolve) => setTimeout(resolve, IN_FLIGHT_WAIT_MS)),
+      ])
+    return this.ownOrders.includes(key)
+  }
+
   private async onFill(conn: ConnectionRow, fill: Fill): Promise<void> {
     if (fill.connectionId !== conn.id) return
+    // A shared login (the house's Binance Demo: one exchange account lent to every visitor at
+    // once) reports everyone's fills. Only this person's own orders are theirs to hear about.
+    if (sharedHouseLogin(conn.meta) && !(await this.ownFill(conn, fill))) return
     // Closing a trade copied from a Telegram call: its result card there.
     if (!fill.outcome && !this.readOnly) void this.callResult(conn, fill)
     this.recentFills.push(fill)
