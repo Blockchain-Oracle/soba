@@ -1,5 +1,6 @@
 import type { TradeReceipt } from '@soba/core'
 import { InlineKeyboard } from 'grammy'
+import { explorerLinkFor } from '../connections/explorer'
 import { env } from '../env'
 import { type AskReply, liveFor } from '../live/user-live'
 import { rateLimiter } from '../net/client-ip'
@@ -115,7 +116,7 @@ export async function confirmInChat(input: {
   userId: string
   ticketId: string
   go: boolean
-  edit: (text: string) => Promise<unknown>
+  edit: (text: string, keyboard?: InlineKeyboard) => Promise<unknown>
 }): Promise<{ toast: string }> {
   if (!input.go) {
     await input.edit('Cancelled. Nothing was sent.')
@@ -127,8 +128,11 @@ export async function confirmInChat(input: {
     'telegram',
   )
   const mark = receipt.ok ? '✅' : receipt.state === 'unknown' ? '⏳' : '❌'
+  // On-chain, the receipt links its proof, as Activity does (exchanges have no explorer).
+  const proof = receipt.record ? await explorerLinkFor(input.userId, receipt.record).catch(() => null) : null
   await input.edit(
     `${mark} <b>${html(receipt.headline)}</b>${receipt.detail ? `\n${html(receipt.detail)}` : ''}\n<i>${html(receipt.title)}</i>`,
+    proof ? new InlineKeyboard().url('On the explorer', proof) : undefined,
   )
   return { toast: receipt.ok ? 'Done' : receipt.headline }
 }

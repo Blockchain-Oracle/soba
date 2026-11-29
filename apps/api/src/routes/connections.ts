@@ -1,11 +1,11 @@
 import { SessionKeyKnownScope } from '@polymarket/client'
-import { hyperliquidExplorer, type Mode, ModeSchema, supportsNetwork, VENUES } from '@soba/core'
-import { eq } from 'drizzle-orm'
+import { type Mode, ModeSchema, supportsNetwork, VENUES } from '@soba/core'
 import { Hono } from 'hono'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { z } from 'zod'
 import { armedCalls } from '../calls/repo'
 import { refreshStatus } from '../calls/status'
+import { withExplorer } from '../connections/explorer'
 import {
   activatePendingHyperliquid,
   createConnection,
@@ -22,8 +22,6 @@ import {
   setConnectionSecret,
   vacateSlot,
 } from '../connections/repo'
-import { db } from '../db/client'
-import { connection } from '../db/schema'
 import { liveFor } from '../live/user-live'
 import { rateLimiter } from '../net/client-ip'
 import { egressIps } from '../net/egress'
@@ -791,44 +789,6 @@ activityRoutes.get('/wallets', async (c) => {
   )
   return c.json({ txs: lists.flat().sort((a, b) => b.at - a.at) })
 })
-
-/**
- * Hyperliquid rows point at its explorer: a fill at its transaction (its id is "hash:tid"),
- * anything else Sōba sent at the account's page, which lists every transaction. Exchanges
- * have no explorer, so their rows carry no link. Computed, never stored.
- */
-async function withExplorer<
-  T extends {
-    venue: string | null
-    mode: Mode | null
-    connectionId: string | null
-    detail: Record<string, unknown>
-  },
->(userId: string, rows: T[]): Promise<T[]> {
-  if (!rows.some((r) => r.venue === 'hyperliquid')) return rows
-  const refs = new Map(
-    (
-      await db
-        .select({ id: connection.id, ref: connection.accountRef })
-        .from(connection)
-        .where(eq(connection.userId, userId))
-    ).map((r) => [r.id, r.ref]),
-  )
-  return rows.map((row) => {
-    if (row.venue !== 'hyperliquid' || !row.mode || typeof row.detail.url === 'string') return row
-    const base = hyperliquidExplorer(row.mode)
-    const fill = row.detail.fill as { fillId?: unknown } | undefined
-    const hash = typeof fill?.fillId === 'string' ? fill.fillId.split(':')[0] : null
-    const account = row.connectionId ? refs.get(row.connectionId) : undefined
-    const url =
-      hash && /^0x[0-9a-f]{64}$/i.test(hash)
-        ? `${base}/tx/${hash}`
-        : account && /^0x[0-9a-f]{40}$/i.test(account)
-          ? `${base}/address/${account}`
-          : null
-    return url ? { ...row, detail: { ...row.detail, url } } : row
-  })
-}
 
 activityRoutes.get('/', async (c) => {
   const query = z

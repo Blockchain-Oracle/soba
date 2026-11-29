@@ -494,7 +494,10 @@ function build(b: Bot): Bot {
       userId: link.userId,
       ticketId,
       go: go === '!',
-      edit: (text) => ctx.editMessageText(text, { parse_mode: 'HTML' }).catch(notModified),
+      edit: (text, keyboard) =>
+        ctx
+          .editMessageText(text, { parse_mode: 'HTML', ...(keyboard ? { reply_markup: keyboard } : {}) })
+          .catch(notModified),
     })
     if (go !== '!') await ctx.answerCallbackQuery({ text: toast }).catch(() => {})
   })
