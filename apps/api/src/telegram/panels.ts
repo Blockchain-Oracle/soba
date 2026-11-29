@@ -5,6 +5,7 @@ import { getConnection } from '../connections/repo'
 import { env } from '../env'
 import { liveFor } from '../live/user-live'
 import { polymarketDeposit } from '../venues/polymarket/bridge'
+import { testReceiveNetwork } from '../demo/wallet'
 import { html } from './api'
 import { telegramClient } from './client'
 import {
@@ -442,13 +443,13 @@ export async function depositFor(
   if (net === 'WALLET') {
     const address = (row.meta as { address?: string }).address ?? row.accountRef
     const ton = row.venue === 'gram'
-    const chain = ton ? 'TON' : 'Base'
+    const chain = ton ? 'TON' : row.mode === 'test' ? testReceiveNetwork(row) : 'Base'
     return {
       mode: row.mode,
       data: {
         venue: row.venue,
         coin: ton ? 'TON' : 'ETH or USDC',
-        network: row.mode === 'test' ? (ton ? 'TON testnet' : 'Base Sepolia') : chain,
+        network: row.mode === 'test' ? (ton ? 'TON testnet' : testReceiveNetwork(row)) : chain,
         address,
         note: `This ${name} wallet’s own address. Only send on ${chain}.`,
       },

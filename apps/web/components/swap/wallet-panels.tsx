@@ -9,6 +9,7 @@ import { WalletAddress } from '@/features/money/deposit-addresses'
 import { ApiError } from '@/lib/api'
 import { usePrepareTrade } from '@/lib/queries'
 import { cn } from '@/lib/utils'
+import { appName } from '@/lib/venues'
 import { iconOf, qty, type SwapVenue } from './coins'
 import {
   AmountInput,
@@ -112,7 +113,7 @@ export function SendForm({
         onError: (err) =>
           setRefusal({
             ok: false,
-            title: VENUES[conn.venue].name,
+            title: appName(conn),
             headline: err instanceof ApiError ? err.message : 'Couldn’t check that send',
           }),
       },
@@ -218,7 +219,9 @@ export function SendForm({
 
       <p className="flex items-center gap-2 px-1 text-sm text-muted-ink">
         <ShieldCheck className="size-4 shrink-0 text-up" aria-hidden />
-        You approve it in {VENUES[conn.venue].name}
+        {conn.custody === 'server'
+          ? 'Sōba signs it from the demo wallet, on the testnet'
+          : `You approve it in ${VENUES[conn.venue].name}`}
       </p>
 
       {refusal && <Refusal receipt={refusal} />}

@@ -50,7 +50,19 @@ export function AppHeader({ connection }: { connection: PortfolioConnection }) {
       />
       <div className="relative flex flex-wrap items-start justify-between gap-5">
         <div className="flex min-w-0 flex-col gap-3">
-          <AppMark venue={c.venue} size="lg" sub={c.accountRef ? shortAddress(c.accountRef) : undefined} />
+          <AppMark
+            venue={c.venue}
+            name={c.name}
+            custody={c.custody}
+            size="lg"
+            sub={
+              c.custody === 'server'
+                ? `Sōba holds its keys and signs its sends · ${shortAddress(c.accountRef)}`
+                : c.accountRef
+                  ? shortAddress(c.accountRef)
+                  : undefined
+            }
+          />
           <div className="flex flex-wrap items-center gap-2">
             <WorldPill mode={c.mode} />
             <LoginPill condition={blocked} />

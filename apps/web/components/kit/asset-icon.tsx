@@ -1,8 +1,9 @@
 'use client'
 
-import { VENUES, type VenueId } from '@soba/core'
+import { DEMO_WALLET_NAME, VENUES, type VenueId } from '@soba/core'
 import Image from 'next/image'
 import { useState } from 'react'
+import { LogoMark } from '@/components/brand/logo'
 import { cn } from '@/lib/utils'
 import { VENUE_LOGOS } from '@/lib/venues'
 
@@ -68,12 +69,26 @@ export function VenueLogo({
   venue,
   size = 'md',
   className,
+  custody,
 }: {
   venue: VenueId
   size?: IconSize
   className?: string
+  /** `server`: the Sōba demo wallet, shown with Sōba's mark rather than the app whose slot it fills. */
+  custody?: 'server'
 }) {
   const px = SIZE[size]
+  if (custody === 'server')
+    return (
+      <span
+        role="img"
+        aria-label={DEMO_WALLET_NAME}
+        style={{ width: px, height: px }}
+        className={cn('inline-flex shrink-0', className)}
+      >
+        <LogoMark className="size-full" />
+      </span>
+    )
   return (
     <Image
       src={VENUE_LOGOS[venue]}

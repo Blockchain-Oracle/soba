@@ -180,6 +180,9 @@ export interface PortfolioConnection {
   mode: Mode
   /** Public account reference (wallet address or exchange account label). */
   accountRef: string
+  /** The Sōba demo wallet (`DEMO_WALLET_NAME`): Sōba holds its keys and signs; shown by this name, not the app's. */
+  name?: string
+  custody?: 'server'
   health: ConnectionHealth
   lastError: string | null
   /** Total value (equity) in USD, if the venue reports it. */

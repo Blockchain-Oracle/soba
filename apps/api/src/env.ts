@@ -120,6 +120,20 @@ const EnvSchema = z.object({
     .string()
     .regex(/^(0x)?[a-fA-F0-9]{64}$/)
     .optional(),
+  /**
+   * The house wallet that gives each demo account's Sōba demo wallet its test
+   * ETH (Arbitrum Sepolia, and Sepolia when it holds some): a hex private key.
+   * Coolify secret only, never logged or returned.
+   */
+  TRY_EVM_FUNDER: z
+    .string()
+    .regex(/^(0x)?[a-fA-F0-9]{64}$/)
+    .optional(),
+  /** The house TON testnet wallet (v4) that gives each demo wallet its test TON: 24 words. */
+  TRY_TON_FUNDER: z
+    .string()
+    .refine((words) => words.trim().split(/\s+/).length === 24, 'TRY_TON_FUNDER is 24 words')
+    .optional(),
   /** 32 random bytes, base64. Wraps every user secret. Production: Coolify secret, never in the repo. */
   VAULT_MASTER_KEY: z.string().default('ZGV2LW9ubHktdmF1bHQta2V5LWRvLW5vdC11c2UtISE='),
 })

@@ -863,6 +863,8 @@ function publicMeta(meta: Record<string, unknown>): Record<string, unknown> {
     'chains',
     'walletApp',
     'walletName',
+    // The Sōba demo wallet: Sōba holds its keys and signs its sends ('server').
+    'custody',
   ]
   return Object.fromEntries(Object.entries(meta).filter(([key]) => allowed.includes(key)))
 }

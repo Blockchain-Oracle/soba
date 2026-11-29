@@ -14,15 +14,20 @@ export function AppMark({
   sub,
   size = 'md',
   className,
+  name,
+  custody,
 }: {
   venue: VenueId
   sub?: ReactNode
   size?: 'sm' | 'md' | 'lg'
   className?: string
+  /** The Sōba demo wallet's own name and mark, in place of the app whose slot it fills. */
+  name?: string
+  custody?: 'server'
 }) {
   return (
     <span className={cn('flex min-w-0 items-center gap-3', className)}>
-      <VenueLogo venue={venue} size={size === 'lg' ? 'xl' : size === 'sm' ? 'sm' : 'lg'} />
+      <VenueLogo venue={venue} custody={custody} size={size === 'lg' ? 'xl' : size === 'sm' ? 'sm' : 'lg'} />
       <span className="min-w-0">
         <span
           className={cn(
@@ -30,7 +35,7 @@ export function AppMark({
             size === 'lg' ? 'text-xl' : size === 'sm' ? 'text-sm' : 'text-md',
           )}
         >
-          {VENUES[venue].name}
+          {name ?? VENUES[venue].name}
         </span>
         {sub ? <span className="block truncate text-sm text-muted-ink">{sub}</span> : null}
       </span>

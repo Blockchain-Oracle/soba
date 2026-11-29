@@ -4,6 +4,7 @@ import { createConnection } from '../connections/repo'
 import { db } from '../db/client'
 import { connection, telegramLink, user } from '../db/schema'
 import { retireDemoHyperliquid } from '../demo/hyperliquid'
+import { retireDemoWallet } from '../demo/wallet'
 import { dropLive, liveFor } from '../live/user-live'
 import { setGlassesSettings, setViewMode } from '../settings'
 import { listShortcuts, updateShortcut } from '../shortcuts/repo'
@@ -74,6 +75,9 @@ async function sweepGuests(): Promise<number> {
   for (const { id } of await db.select({ id: user.id }).from(user).where(expired)) {
     await retireDemoHyperliquid(id).catch((error) =>
       console.warn(`[sandbox] returning demo money failed: ${String(error).slice(0, 120)}`),
+    )
+    await retireDemoWallet(id).catch((error) =>
+      console.warn(`[sandbox] returning demo wallet coins failed: ${String(error).slice(0, 120)}`),
     )
     // A linked chat hears it from Sōba, not from silence.
     const [chat] = await db.select().from(telegramLink).where(eq(telegramLink.userId, id)).limit(1)

@@ -1,7 +1,13 @@
-import { type CardAction, GLYPH, type Mode, PRESET_CHOICES, type VenueId } from '@soba/core'
+import { type CardAction, DEMO_WALLET_NAME, GLYPH, type Mode, PRESET_CHOICES, type VenueId } from '@soba/core'
 import type { SwapOrder, TransferOrder } from '../venues/types'
 import { formatQty, formatUsdPrice } from './numbers'
 import { where } from './open'
+
+/** Who approves: the person in their wallet app, or Sōba for its own demo wallet (no app to open). */
+function approveLine(wallet: string, prompts: number): string {
+  if (wallet === DEMO_WALLET_NAME) return 'Sōba signs it from the demo wallet'
+  return prompts > 1 ? `Approve twice in ${wallet}` : `Approve in ${wallet}`
+}
 
 /**
  * The words for a swap and for a spot ↔ perps move: the same on the website's
@@ -89,7 +95,7 @@ export function walletSwapWords(
         tone: 'normal',
       },
       { text: `${ctx.wallet} ${GLYPH.dot} ${q.network}`, tone: 'dim' },
-      { text: q.prompts > 1 ? `Approve twice in ${ctx.wallet}` : `Approve in ${ctx.wallet}`, tone: 'normal' },
+      { text: approveLine(ctx.wallet, q.prompts), tone: 'normal' },
     ],
   }
 }
@@ -108,7 +114,7 @@ export function walletSendWords(input: {
     confirm: [
       { text: `Send ${sold(input.amount, input.asset)} on ${input.network}`, tone: 'bright' },
       { text: `To ${short}`, tone: 'normal' },
-      { text: `Approve in ${input.wallet}`, tone: 'normal' },
+      { text: approveLine(input.wallet, 1), tone: 'normal' },
     ],
   }
 }
@@ -169,7 +175,7 @@ export function walletLensSwapWords(
       },
       { text: `${ctx.wallet} ${GLYPH.dot} ${ctx.network}`, tone: 'dim' },
       {
-        text: ctx.prompts > 1 ? `Approve twice in ${ctx.wallet}` : `Approve in ${ctx.wallet}`,
+        text: approveLine(ctx.wallet, ctx.prompts),
         tone: 'normal',
       },
     ],

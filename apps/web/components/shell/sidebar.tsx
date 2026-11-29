@@ -1,6 +1,5 @@
 'use client'
 
-import { VENUES } from '@soba/core'
 import { Plus } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -31,6 +30,7 @@ import { loginStatus } from '@/lib/graph'
 import { usePortfolio } from '@/lib/queries'
 import { appRoute, ROUTES } from '@/lib/routes'
 import { cn } from '@/lib/utils'
+import { appName } from '@/lib/venues'
 import { isActive, NAV_GROUPS, type NavItem, SETTINGS_ITEM } from './nav'
 import { useShell } from './shell-state'
 
@@ -141,7 +141,7 @@ function YourApps() {
           {apps.map((app) => {
             const href = appRoute(app.venue)
             const blocked = loginStatus(app)
-            const name = VENUES[app.venue].name
+            const name = appName(app)
             return (
               <SidebarMenuItem key={app.connectionId}>
                 <SidebarMenuButton
@@ -152,7 +152,7 @@ function YourApps() {
                 >
                   <Link href={href} onClick={close}>
                     <span className="relative shrink-0">
-                      <VenueLogo venue={app.venue} size="xs" />
+                      <VenueLogo venue={app.venue} custody={app.custody} size="xs" />
                       {blocked ? (
                         <span
                           aria-hidden

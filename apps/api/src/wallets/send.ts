@@ -1,12 +1,13 @@
 import { VENUES } from '@soba/core'
 import { erc20Abi } from 'viem'
 import type { ConnectionRow } from '../connections/repo'
+import { isServerWallet, serverEvmSend, serverTonSend, walletName } from '../demo/wallet'
 import type { ContactRow } from './contacts'
 import { publicClientFor } from './evm/balances'
 import { caip, chainForMode, explorerTxUrl, type WalletChain } from './evm/chains'
 import { wcSend, wcSessionAlive } from './evm/walletconnect'
 import { waitForTonTx } from './ton/chain'
-import { restoreTon, tonSend } from './ton/connect'
+import { commentPayload, restoreTon, tonSend } from './ton/connect'
 
 /**
  * A send from the glasses: always to a saved contact, always the contact's
@@ -65,13 +66,15 @@ export function sendWords(
     readBack: [
       `Send ${amount}${chain ? ` on ${chain.name}` : ''}?`,
       `To ${contact.name} ${shortAddress(contact.address)}`,
-      `Approve in ${VENUES[conn.venue].name}`,
+      // The demo wallet has no app to approve in: Sōba signs it once you tap.
+      isServerWallet(conn) ? 'Sōba signs it from the demo wallet' : `Approve in ${VENUES[conn.venue].name}`,
     ],
   }
 }
 
 /** Whether the wallet session is still there to ask (the person may have ended it in the app). */
 export async function walletSessionReady(conn: ConnectionRow): Promise<boolean> {
+  if (isServerWallet(conn)) return true
   if (conn.venue === 'gram') return restoreTon(conn.id)
   if (conn.venue === 'trust' && typeof conn.meta.topic === 'string') {
     return wcSessionAlive(conn.meta.topic).catch(() => false)
@@ -115,22 +118,31 @@ export async function runSend(
   contact: Pick<ContactRow, 'name' | 'address' | 'amount' | 'asset'>,
   chain: WalletChain | null,
 ): Promise<SendOutcome> {
-  const wallet = VENUES[conn.venue].name
+  const wallet = walletName(conn)
   const amount = amountText(contact.amount, contact.asset)
   const headline = `Sent ${amount} to ${contact.name}`
+  const server = isServerWallet(conn)
   try {
     if (conn.venue === 'gram') {
-      const boc = await tonSend({
-        connectionId: conn.id,
-        mode: conn.mode,
-        to: contact.address,
-        amount: contact.amount,
-        comment: TON_COMMENT,
-      })
+      const boc = server
+        ? await serverTonSend(conn, [
+            {
+              address: contact.address,
+              amount: String(BigInt(Math.round(contact.amount * 1e9))),
+              payload: commentPayload(TON_COMMENT),
+            },
+          ])
+        : await tonSend({
+            connectionId: conn.id,
+            mode: conn.mode,
+            to: contact.address,
+            amount: contact.amount,
+            comment: TON_COMMENT,
+          })
       const landed = await waitForTonTx(boc, conn.mode)
       return landed
         ? { ok: true, headline, detail: 'Confirmed on TON', url: landed.url, ref: landed.hash }
-        : { ok: true, headline, detail: 'Approved; landing on TON shortly' }
+        : { ok: true, headline, detail: server ? 'Sent; landing on TON shortly' : 'Approved; landing on TON shortly' }
     }
     if (!chain) throw new Error('Unknown network')
     const topic = String(conn.meta.topic ?? '')
@@ -144,15 +156,23 @@ export async function runSend(
               functionName: 'decimals',
             }),
           )
-    const hash = await wcSend({
-      topic,
-      from: conn.accountRef as `0x${string}`,
-      to: contact.address as `0x${string}`,
-      chainKey: chain.key,
-      asset: contact.asset,
-      amount: contact.amount,
-      decimals,
-    })
+    const hash = server
+      ? await serverEvmSend(conn, {
+          chainKey: chain.key,
+          to: contact.address as `0x${string}`,
+          asset: contact.asset,
+          amount: contact.amount,
+          decimals,
+        })
+      : await wcSend({
+          topic,
+          from: conn.accountRef as `0x${string}`,
+          to: contact.address as `0x${string}`,
+          chainKey: chain.key,
+          asset: contact.asset,
+          amount: contact.amount,
+          decimals,
+        })
     const url = explorerTxUrl(chain, hash) ?? undefined
     const receipt = await publicClientFor(chain)
       .waitForTransactionReceipt({ hash, timeout: EVM_RECEIPT_MS })
@@ -169,11 +189,21 @@ export async function runSend(
     return {
       ok: true,
       headline,
-      detail: receipt ? `Confirmed on ${chain.name}` : `Approved; landing on ${chain.name} shortly`,
+      detail: receipt
+        ? `Confirmed on ${chain.name}`
+        : `${server ? 'Sent' : 'Approved'}; landing on ${chain.name} shortly`,
       url,
       ref: hash,
     }
   } catch (error) {
-    return explain(error, wallet)
+    return server ? explainServer(error) : explain(error, wallet)
   }
+}
+
+/** The demo wallet's failures: no app, no one to decline; short of test coins, or the network said no. */
+function explainServer(error: unknown): SendOutcome {
+  const message = error instanceof Error ? error.message : String(error)
+  if (/insufficient|balance|funds|not enough/i.test(message))
+    return { ok: false, headline: 'Not enough test coins', detail: 'Nothing was sent' }
+  return { ok: false, headline: 'The demo wallet couldn’t send it', detail: 'Nothing was sent' }
 }

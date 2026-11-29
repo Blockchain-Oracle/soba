@@ -6,11 +6,12 @@ import { dropLive, peekLive } from '../live/user-live'
 import { setViewMode } from '../settings'
 import { moveGuestShortcuts } from '../shortcuts/repo'
 import { claimDemoHyperliquid } from './hyperliquid'
+import { claimDemoWallet } from './wallet'
 
 /**
  * Signing up keeps the demo account. Everything the visitor had moves to the
  * new account before the guest is deleted: their own Hyperliquid Testnet
- * (keys re-sealed for the new owner), the lent exchange seats, shortcuts and
+ * and the Sōba demo wallet (keys re-sealed for the new owner), the lent exchange seats, shortcuts and
  * the watchlist, and they land in Demo where it all is. Where the member
  * already has their own Demo login for an app, theirs wins and the lent one
  * goes back. Each step stands alone, so one failure never loses the rest.
@@ -26,6 +27,7 @@ export async function claimDemo(guestId: string, userId: string): Promise<void> 
   }
   await step('shortcuts', () => moveGuestShortcuts(guestId, userId))
   await step('hyperliquid', () => claimDemoHyperliquid(guestId, userId))
+  await step('wallet', () => claimDemoWallet(guestId, userId))
   await step('seats', async () => {
     const mine = new Set(
       (await liveConnections(userId)).filter((row) => row.mode === 'test').map((row) => row.venue),

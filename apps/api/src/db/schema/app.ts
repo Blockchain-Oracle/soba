@@ -408,6 +408,35 @@ export const tradeCall = pgTable(
  * grant lands and the trading agent is approved, then `ready`; `returning`
  * while its money goes back to the house when the demo ends.
  */
+/**
+ * The Sōba demo wallet: an EVM address (Arbitrum Sepolia, Sepolia) and a TON
+ * testnet address Sōba made for a demo account. Their keys stay in the vault
+ * here, never on the connection rows, so reconnecting or removing the wallet
+ * can't destroy a funded key; Sōba signs its sends. Returned to the house when
+ * the demo account ends.
+ */
+export const demoWallet = pgTable('demo_wallet', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  state: text('state').$type<'funding' | 'ready' | 'returning' | 'returned'>().notNull(),
+  evmAddress: text('evm_address').notNull(),
+  evmSecretId: text('evm_secret_id').references(() => vaultSecret.id, { onDelete: 'set null' }),
+  evmConnectionId: text('evm_connection_id'),
+  tonAddress: text('ton_address').notNull(),
+  tonSecretId: text('ton_secret_id').references(() => vaultSecret.id, { onDelete: 'set null' }),
+  tonConnectionId: text('ton_connection_id'),
+  /** What the house sent, as decimal strings in wei and nanotons. */
+  grantedWei: text('granted_wei').notNull().default('0'),
+  grantedNano: text('granted_nano').notNull().default('0'),
+  lastError: text('last_error'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at')
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+})
+
 export const demoAccount = pgTable('demo_account', {
   userId: text('user_id')
     .primaryKey()

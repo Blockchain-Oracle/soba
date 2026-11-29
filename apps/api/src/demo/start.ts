@@ -3,6 +3,7 @@ import { liveConnections } from '../connections/repo'
 import { peekLive } from '../live/user-live'
 import { startTry, type TryStatus } from '../try/lease'
 import { demoHyperliquidReady, provisionDemoHyperliquid } from './hyperliquid'
+import { demoWalletReady, provisionDemoWallet } from './wallet'
 
 export interface DemoStatus extends TryStatus {
   /** Their own Hyperliquid Testnet: ready, or why not (a busy house, a slow chain). */
@@ -11,8 +12,8 @@ export interface DemoStatus extends TryStatus {
 
 /**
  * Fill this user's Demo world, guest or member: the exchange demo seats Sōba
- * lends (Bybit, shared Binance) and a Hyperliquid Testnet account of their own,
- * funded by Sōba. Safe to call again; it never touches Real, and only a guest's
+ * lends (Bybit, shared Binance), a Hyperliquid Testnet account of their own,
+ * funded by Sōba, and the Sōba demo wallet (test ETH, test TON). Safe to call again; it never touches Real, and only a guest's
  * view is switched to Demo (a member chose where they are).
  */
 export async function startDemo(userId: string, opts: { guest: boolean }): Promise<DemoStatus> {
@@ -24,6 +25,12 @@ export async function startDemo(userId: string, opts: { guest: boolean }): Promi
   if (hl?.ok && !apps.some((a) => a.connectionId === hl.connectionId))
     apps.unshift({ venue: 'hyperliquid', connectionId: hl.connectionId })
   if (hl?.ok) await peekLive(userId)?.connectionsChanged()
+  // The demo wallet takes a chain confirmation or two: it joins in the background and the
+  // engine picks it up when it lands, so Try never waits on it.
+  if (demoWalletReady())
+    void provisionDemoWallet(userId, opts)
+      .then((result) => (result.ok ? peekLive(userId)?.connectionsChanged() : undefined))
+      .catch((error) => console.warn(`[demo] demo wallet failed: ${String(error).slice(0, 160)}`))
   return {
     ...lent,
     apps,

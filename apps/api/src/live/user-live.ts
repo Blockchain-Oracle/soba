@@ -177,6 +177,7 @@ import {
   updateActivity,
 } from '../connections/repo'
 import { isDemoUser } from '../demo/constants'
+import { isServerWallet, testReceiveNetwork, walletName } from '../demo/wallet'
 import { hub } from '../gateway/hub'
 import type { ActivityLookups } from '../glasses/activity'
 import { recordValue } from '../history/store'
@@ -993,6 +994,7 @@ export class UserLive {
           venue: conn.venue,
           mode: conn.mode,
           accountRef: conn.accountRef,
+          ...(isServerWallet(conn) ? { name: walletName(conn), custody: 'server' as const } : {}),
           health: state,
           lastError: state === 'error' ? (this.health.get(conn.id)?.lastError ?? conn.lastError) : null,
           valueUsd: s?.accountValueUsd ?? null,
@@ -1441,7 +1443,7 @@ export class UserLive {
   private receiveCard(conn: ConnectionRow, name: string): Card {
     const address = (conn.meta as { address?: string } | null)?.address ?? conn.accountRef
     const ton = conn.venue === 'gram'
-    const chain = conn.mode === 'test' ? (ton ? 'TON testnet' : 'Base Sepolia') : ton ? 'TON' : 'Base'
+    const chain = conn.mode === 'test' ? (ton ? 'TON testnet' : testReceiveNetwork(conn)) : ton ? 'TON' : 'Base'
     const half = Math.ceil(address.length / 2)
     const linked = this.telegramLinked()
     return {
@@ -1820,7 +1822,7 @@ export class UserLive {
     const conn = connectionId ? this.connections.find((c) => c.id === connectionId) : undefined
     const id = conn?.venue ?? venue
     if (!id) return APP.name
-    const name = VENUES[id].name
+    const name = conn ? walletName(conn) : VENUES[id].name
     const tag = conn ? this.accountTag(conn.id) : undefined
     return tag ? `${name} ${GLYPH.dot} ${tag}` : name
   }
@@ -1883,7 +1885,7 @@ export class UserLive {
             {
               id: `login:${conn.id}`,
               kind: 'notice',
-              title: VENUES[conn.venue].name,
+              title: walletName(conn),
               mode: conn.mode,
               app: conn.id,
               body: lines.slice(0, 4).map((text) => ({ text, tone: 'normal' as const })),
@@ -2183,7 +2185,7 @@ export class UserLive {
     const ready = readiness(view, 0)
     if (ready.state === 'ready' || ready.state === 'checking' || ready.state === 'unreadable')
       return undefined
-    const name = VENUES[conn.venue].name
+    const name = walletName(conn)
     let go: EntryGo
     if (ready.fix?.kind === 'move') {
       const move = spot.find((a) => decodeMove(a.id)?.order.to === 'perps')
@@ -2516,7 +2518,7 @@ export class UserLive {
         const valueUsd = this.snapshots.get(c.id)?.accountValueUsd
         return valueUsd === null || valueUsd === undefined
           ? []
-          : [{ connectionId: c.id, name: VENUES[c.venue].name, valueUsd, freeUsd: this.freeFor(c.id) }]
+          : [{ connectionId: c.id, name: walletName(c), valueUsd, freeUsd: this.freeFor(c.id) }]
       }),
     })
     if (fired.length) void this.fireShortcuts(fired)
@@ -3148,7 +3150,7 @@ export class UserLive {
         const conn = this.connections.find((c) => !when.connectionId || c.id === when.connectionId)
         const valueUsd = conn ? this.snapshots.get(conn.id)?.accountValueUsd : null
         return conn && valueUsd !== null && valueUsd !== undefined
-          ? { k: 'app', connectionId: conn.id, name: VENUES[conn.venue].name, valueUsd }
+          ? { k: 'app', connectionId: conn.id, name: walletName(conn), valueUsd }
           : null
       }
     }
@@ -3354,7 +3356,7 @@ export class UserLive {
   private async executeCopy(callId: string, connectionId: string): Promise<Executed> {
     const call = this.calls.find((c) => c.id === callId)
     const entry = this.watches.get(connectionId)
-    const title = entry ? VENUES[entry.conn.venue].name : 'Telegram call'
+    const title = entry ? walletName(entry.conn) : 'Telegram call'
     if (!call)
       return {
         title,
@@ -3470,7 +3472,7 @@ export class UserLive {
   private async executeSend(connectionId: string, contactId: string): Promise<Executed> {
     const conn = this.connections.find((c) => c.id === connectionId)
     const contact = this.contacts.find((c) => c.id === contactId)
-    const title = conn ? VENUES[conn.venue].name : 'Sōba'
+    const title = conn ? walletName(conn) : 'Sōba'
     if (!conn || !contact)
       return { title, result: { ok: false, headline: 'That send is no longer available' } }
     const route = sendRoute(conn, contact)
@@ -3680,7 +3682,7 @@ export class UserLive {
       }
     }
     const { conn, watch } = entry
-    const title = VENUES[conn.venue].name
+    const title = walletName(conn)
     const target = position.symbol
     // A tap from a card carries its terms; a held review (voice, a shortcut, a bulk set) carries
     // its exact size: either way, the position must still be the one reviewed.
@@ -4282,14 +4284,14 @@ export class UserLive {
     const blocked = this.refusal(conn.id, 'bet', riskUsd({ kind: 'prediction', connectionId, action }))
     if (blocked) {
       return {
-        title: VENUES[conn.venue].name,
+        title: walletName(conn),
         result: { ok: false, headline: blocked[0] ?? '', detail: blocked[1] },
       }
     }
     const trade = watch.executePrediction
     if (!trade)
       return {
-        title: VENUES[conn.venue].name,
+        title: walletName(conn),
         target: 'bet',
         mode: conn.mode,
         result: {
@@ -4300,7 +4302,7 @@ export class UserLive {
       }
     return this.sendMoney({
       conn,
-      title: VENUES[conn.venue].name,
+      title: walletName(conn),
       target: 'bet',
       kind: action.kind,
       label: `${action.kind === 'sell' ? 'Sell' : 'Buy'} ${holding.outcome}`,
@@ -4345,7 +4347,7 @@ export class UserLive {
       const entry = this.watches.get(req.connectionId)
       if (!entry)
         return refused('Sōba', ['That app isn’t in this view', 'Switch Mainnet / Testnet, or reconnect it'])
-      const title = VENUES[entry.conn.venue].name
+      const title = walletName(entry.conn)
       const worded = await this.wordRequest(req)
       if ('refusal' in worded) return refused(title, worded.refusal)
       const blocked =
@@ -4783,7 +4785,7 @@ export class UserLive {
     const busy = this.money.busy(order.connectionId, this.coinOf(order))
     if (busy)
       return Promise.resolve({
-        title: conn ? VENUES[conn.venue].name : 'Sōba',
+        title: conn ? walletName(conn) : 'Sōba',
         result: { ok: false, headline: busy[0] ?? '', detail: busy[1] },
       })
     const surface: Surface =
@@ -4804,7 +4806,7 @@ export class UserLive {
     )
     if (!decision.allowed)
       return Promise.resolve({
-        title: conn ? VENUES[conn.venue].name : 'Sōba',
+        title: conn ? walletName(conn) : 'Sōba',
         result: {
           ok: false,
           headline: decision.condition.copy,
@@ -4863,7 +4865,9 @@ export class UserLive {
     },
   ): Promise<Executed> {
     const conn = this.watches.get(connectionId)?.conn
-    const title = conn ? VENUES[conn.venue].name : 'Sōba'
+    const title = conn ? walletName(conn) : 'Sōba'
+    // The Sōba demo wallet has no app to approve in: Sōba signs it now, and it's "Sending".
+    const server = conn ? isServerWallet(conn) : false
     if (!conn)
       return { title, result: { ok: false, headline: 'Not sent', detail: 'That wallet isn’t here any more' } }
     if (this.pendingSends.has(conn.id))
@@ -4885,7 +4889,7 @@ export class UserLive {
       mode: conn.mode,
       kind: job.kind,
       status: 'pending',
-      summary: `Waiting for wallet approval: ${job.what}`,
+      summary: server ? `Sending: ${job.what}` : `Waiting for wallet approval: ${job.what}`,
       detail: job.detail,
     }).catch(() => undefined)
     hub.publishActivity(this.userId)
@@ -4940,11 +4944,10 @@ export class UserLive {
       result: {
         ok: true,
         pending: true,
-        headline: 'Waiting for wallet approval',
-        lines: [
-          job.prompts > 1 ? `Open ${title}: approve twice` : `Open ${title} to approve`,
-          'Status in Activity',
-        ],
+        headline: server ? 'Sending from the demo wallet' : 'Waiting for wallet approval',
+        lines: server
+          ? ['Sōba signs it on the testnet', 'Status in Activity']
+          : [job.prompts > 1 ? `Open ${title}: approve twice` : `Open ${title} to approve`, 'Status in Activity'],
       },
       ...(record ? { record } : { unsaved: true }),
     }
@@ -4957,7 +4960,7 @@ export class UserLive {
   ): Promise<Executed> {
     const conn = this.watches.get(connectionId)?.conn
     const network = order.network ?? (conn ? walletSwapNetworks(conn)[0]?.key : undefined)
-    const title = conn ? VENUES[conn.venue].name : 'Sōba'
+    const title = conn ? walletName(conn) : 'Sōba'
     if (!conn || !network)
       return Promise.resolve({ title, result: { ok: false, headline: 'This wallet can’t swap here' } })
     const off = walletSwapsOff(conn)
@@ -5257,7 +5260,7 @@ export class UserLive {
     if (!net || !native) return []
     const price = this.cachedWalletPrice(native)
     if (!price) return []
-    const wallet = VENUES[conn.venue].name
+    const wallet = walletName(conn)
     const on = (asset: string) =>
       (s.holdings ?? []).find((h) => h.asset === asset && h.network === net.name)?.valueUsd ?? 0
     const sizes = nearChoices(PRESET_CHOICES.swapUsd, this.prefs.settings.presets.swapUsd)
@@ -5455,7 +5458,7 @@ export class UserLive {
     }
     const { conn } = entry
     const open = entry.watch.open
-    const title = VENUES[conn.venue].name
+    const title = walletName(conn)
     const blocked = this.refusal(conn.id, 'open', riskUsd({ kind: 'open', connectionId, order }))
     if (blocked) return { title, result: { ok: false, headline: blocked[0] ?? '', detail: blocked[1] } }
     // The reviewed stop and target are sent as shown, never moved; if the price has already
@@ -5579,7 +5582,7 @@ export class UserLive {
     extra: Record<string, unknown> = {},
   ): Promise<Executed> {
     const entry = this.watches.get(connectionId)
-    const title = entry ? VENUES[entry.conn.venue].name : 'Polymarket'
+    const title = entry ? walletName(entry.conn) : 'Polymarket'
     if (!entry?.watch?.placeBet) {
       return {
         title,
@@ -5788,7 +5791,7 @@ export class UserLive {
     extra: Record<string, unknown> = {},
   ): Promise<Executed> {
     const entry = this.watches.get(connectionId)
-    const title = entry ? VENUES[entry.conn.venue].name : 'Sōba'
+    const title = entry ? walletName(entry.conn) : 'Sōba'
     if (!entry)
       return { title, result: { ok: false, headline: 'Not sent', detail: 'That app isn’t here any more' } }
     const blocked = this.refusal(connectionId, 'earn', order.action === 'deposit' ? earnUsd(order) : 0)
@@ -5834,7 +5837,7 @@ export class UserLive {
     extra: Record<string, unknown> = {},
   ): Promise<Executed> {
     const entry = this.watches.get(connectionId)
-    const title = entry ? VENUES[entry.conn.venue].name : 'Sōba'
+    const title = entry ? walletName(entry.conn) : 'Sōba'
     if (!entry?.watch?.cancel) {
       return {
         title,
@@ -5877,7 +5880,7 @@ export class UserLive {
     extra: Record<string, unknown> = {},
   ): Promise<Executed> {
     const entry = this.watches.get(connectionId)
-    const title = entry ? VENUES[entry.conn.venue].name : 'Sōba'
+    const title = entry ? walletName(entry.conn) : 'Sōba'
     const watch = entry?.watch
     const can = move.kind === 'swap' ? watch?.swap : watch?.transfer
     if (!entry || !watch || !can) {
@@ -5925,7 +5928,7 @@ export class UserLive {
    */
   async fund(action: FundAction, extra: Record<string, unknown> = {}): Promise<Executed> {
     const entry = this.watches.get(action.connectionId)
-    const title = entry ? VENUES[entry.conn.venue].name : 'Sōba'
+    const title = entry ? walletName(entry.conn) : 'Sōba'
     const watch = entry?.watch
     const can = action.kind === 'topup' ? watch?.topUp : watch?.moveFromFunding
     if (!entry || !watch || !can)
@@ -5961,7 +5964,7 @@ export class UserLive {
     const conn = entry?.conn ?? this.connections.find((c) => c.id === connectionId)
     if (!conn) return null
     const watch = entry?.watch
-    const name = VENUES[conn.venue].name
+    const name = walletName(conn)
     const s = this.snapshots.get(connectionId)
     const view = this.moneyView(connectionId)
     const ready = view ? readiness(view, 0) : null
@@ -6093,13 +6096,21 @@ export class UserLive {
                 title: 'Receive coins',
                 detail: 'This wallet’s address, per network',
               }
-            : {
-                kind: 'at-app',
-                title: 'Get test coins',
-                detail: 'Base Sepolia’s faucet',
-                steps: ['Open the faucet', 'Ask for test ETH or USDC to this address'],
-                url: FUND_LINKS.baseSepoliaFaucet,
-              },
+            : isServerWallet(conn)
+              ? {
+                  kind: 'at-app',
+                  title: 'Get test ETH',
+                  detail: 'Arbitrum Sepolia’s faucet',
+                  steps: ['Open the faucet', 'Ask for test ETH on Arbitrum Sepolia to this address'],
+                  url: FUND_LINKS.arbitrumSepoliaFaucet,
+                }
+              : {
+                  kind: 'at-app',
+                  title: 'Get test coins',
+                  detail: 'Base Sepolia’s faucet',
+                  steps: ['Open the faucet', 'Ask for test ETH or USDC to this address'],
+                  url: FUND_LINKS.baseSepoliaFaucet,
+                },
         )
         break
     }
@@ -6177,7 +6188,7 @@ export class UserLive {
   private sayArrived(connectionId: string, added: number): void {
     const conn = this.watches.get(connectionId)?.conn
     if (!conn) return
-    const name = VENUES[conn.venue].name
+    const name = walletName(conn)
     const inFunding = (this.snapshots.get(connectionId)?.wallets?.elsewhere ?? []).some(
       (w) => w.name === 'Funding' && w.usd >= added * 0.9,
     )
@@ -6281,7 +6292,7 @@ export class UserLive {
       if (watch.lists?.(req.symbol) === false)
         return {
           refusal: [
-            `${req.symbol} isn’t on ${VENUES[conn.venue].name}`,
+            `${req.symbol} isn’t on ${walletName(conn)}`,
             conn.mode === 'test' ? 'Testnet lists fewer coins' : 'Pick another coin',
           ],
         }
@@ -6363,7 +6374,7 @@ export class UserLive {
         const q = await quoteWalletSwap(conn, { ...order, network: network.key })
         return {
           order: { kind: 'swap', connectionId: conn.id, order, quote: network.quote },
-          ...walletSwapWords(order, q, { quote: network.quote, wallet: VENUES[conn.venue].name }),
+          ...walletSwapWords(order, q, { quote: network.quote, wallet: walletName(conn) }),
         }
       } catch (error) {
         return {
@@ -6375,7 +6386,7 @@ export class UserLive {
       if (!entry || VENUES[entry.conn.venue].kind !== 'wallet')
         return { refusal: ['Only wallets send from Sōba', 'Connect Trust Wallet or Gram'] }
       const { conn } = entry
-      const wallet = VENUES[conn.venue].name
+      const wallet = walletName(conn)
       const ton = conn.venue === 'gram'
       const chain = ton ? null : chainByKey(req.network)
       const approved = Array.isArray(conn.meta.chains) ? (conn.meta.chains as string[]) : []
@@ -6467,7 +6478,7 @@ export class UserLive {
     if (req.kind === 'topUp' || req.kind === 'fundMove') {
       if (!entry) return { refusal: ['That app isn’t in this view', 'Switch Real / Demo, or reconnect it'] }
       const { conn } = entry
-      const name = VENUES[conn.venue].name
+      const name = walletName(conn)
       const action: FundAction =
         req.kind === 'topUp'
           ? { connectionId: conn.id, kind: 'topup' }
@@ -7090,7 +7101,7 @@ export class UserLive {
         { priority: this.priority() },
       )
       if (!watch) {
-        const name = VENUES[conn.venue].name
+        const name = walletName(conn)
         this.onError(conn, secret ? `Sōba can’t read ${name} yet` : `The key is missing. Reconnect ${name}`)
       }
       return watch
@@ -7152,7 +7163,7 @@ export class UserLive {
       void mergeConnectionMeta(conn.id, { regionBlocked: true }).catch(() => {})
     }
     h.lastErrorAt = Date.now()
-    h.lastError = plainReason(VENUES[conn.venue].name, message)
+    h.lastError = plainReason(walletName(conn), message)
     if (h.lastDataAt === null) this.schedulePortfolio()
     if (h.confirm) return
     // Venues blip; only an error that lasts (no good data since) becomes the app's status.
@@ -7280,7 +7291,7 @@ export class UserLive {
     }
     if (!this.readOnly) {
       void telegramNotice(this.userId, 'receipt', {
-        title: `${VENUES[conn.venue].name}: filled`,
+        title: `${walletName(conn)}: filled`,
         text: [summary],
       })
     }

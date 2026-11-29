@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger, useTabParam } from '@/components/ui/tabs'
 import { useConnectDialog } from '@/features/connect/connect-dialog'
 import { useConnections, useMe, usePortfolio, useSetMode } from '@/lib/queries'
+import { appName } from '@/lib/venues'
 import { AppHeader } from './app-header'
 import { type AppTab, countFor, TAB_LABEL, tabsFor } from './app-tabs'
 import { ClaimTab, EarnTab } from './earn-claim-tabs'
@@ -112,10 +113,10 @@ export function AppPage({ venue }: { venue: VenueId }) {
 
   return (
     <PageLayout>
-      <h1 className="sr-only">{VENUES[venue].name}</h1>
+      <h1 className="sr-only">{appName(connection)}</h1>
       <AppHeader connection={connection} />
       <Tabs value={tab} onValueChange={setTab} className="flex flex-col gap-5">
-        <TabsList aria-label={`${VENUES[venue].name} sections`}>
+        <TabsList aria-label={`${appName(connection)} sections`}>
           {tabs.map((t) => (
             <TabsTrigger key={t} value={t} count={countFor(t, connection)}>
               {TAB_LABEL[t]}

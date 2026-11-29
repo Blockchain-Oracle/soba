@@ -1,4 +1,4 @@
-import type { VenueId } from '@soba/core'
+import { VENUES, type VenueId } from '@soba/core'
 
 /** Official marks: svgl.app library or each company's GitHub organisation avatar. */
 export const VENUE_LOGOS: Record<VenueId, string> = {
@@ -43,4 +43,9 @@ export const CONNECTABLE: VenueId[] = [
 /** "0x12ab…9f3c" for an address; a name with spaces ("Sōba practice · seat 1") stays whole. */
 export function shortAddress(address: string): string {
   return address.length > 12 && !/\s/.test(address) ? `${address.slice(0, 6)}…${address.slice(-4)}` : address
+}
+
+/** What to call a connection: the Sōba demo wallet by its own name, any other by its app's. */
+export function appName(conn: { venue: string; name?: string }): string {
+  return conn.name ?? VENUES[conn.venue as VenueId]?.name ?? conn.venue
 }

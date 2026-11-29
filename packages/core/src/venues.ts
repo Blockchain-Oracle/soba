@@ -148,6 +148,13 @@ export const VENUES: Record<VenueId, VenueInfo> = {
   },
 }
 
+/**
+ * The wallet Sōba makes and holds for a demo account (test coins, signed by
+ * Sōba). It fills the Demo Trust Wallet (EVM) and Gram Wallet (TON) slots,
+ * marked `custody: 'server'`, and is always shown under this name.
+ */
+export const DEMO_WALLET_NAME = 'Sōba demo wallet'
+
 export const VENUE_ORDER: VenueId[] = [
   'hyperliquid',
   'polymarket',

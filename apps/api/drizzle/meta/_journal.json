@@ -92,6 +92,13 @@
       "when": 1795973974105,
       "tag": "0012_demo_account",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795977651816,
+      "tag": "0013_demo_wallet",
+      "breakpoints": true
     }
   ]
 }

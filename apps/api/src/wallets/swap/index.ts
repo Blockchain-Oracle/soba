@@ -1,6 +1,7 @@
 import { VENUES } from '@soba/core'
 import { formatQty } from '../../cards/numbers'
 import type { ConnectionRow } from '../../connections/repo'
+import { isServerWallet, serverEvmSendTx, serverTonSend, walletName } from '../../demo/wallet'
 import { publicClientFor } from '../evm/balances'
 import { caip, chainByKey, explorerTxUrl, type WalletChain, walletChains } from '../evm/chains'
 import { type EvmTx, wcSendTx } from '../evm/walletconnect'
@@ -201,7 +202,9 @@ async function sendAndWait(
   chain: WalletChain,
   tx: EvmTx,
 ): Promise<{ hash: `0x${string}`; status: 'success' | 'reverted' | 'pending' }> {
-  const hash = await wcSendTx({ topic: String(conn.meta.topic ?? ''), chain, tx })
+  const hash = isServerWallet(conn)
+    ? await serverEvmSendTx(conn, chain.key, tx)
+    : await wcSendTx({ topic: String(conn.meta.topic ?? ''), chain, tx })
   const receipt = await publicClientFor(chain)
     .waitForTransactionReceipt({ hash, timeout: RECEIPT_MS })
     .catch(() => null)
@@ -215,7 +218,7 @@ async function sendAndWait(
  * happened, in a line, with the explorer link.
  */
 export async function runWalletSwap(conn: ConnectionRow, order: WalletSwapOrder): Promise<SendOutcome> {
-  const wallet = VENUES[conn.venue].name
+  const wallet = walletName(conn)
   try {
     const network = networkOf(conn, order.network)
     checkPair(network, order)
@@ -223,7 +226,9 @@ export async function runWalletSwap(conn: ConnectionRow, order: WalletSwapOrder)
       const { amount } = await sellAmount(order.sell, order.amountUsd)
       const plan = await planTonSwap({ sell: order.sell, buy: order.buy, amount })
       const messages = await plan.build(conn.accountRef)
-      const boc = await tonSendMessages({ connectionId: conn.id, mode: conn.mode, messages })
+      const boc = isServerWallet(conn)
+        ? await serverTonSend(conn, messages)
+        : await tonSendMessages({ connectionId: conn.id, mode: conn.mode, messages })
       const landed = await waitForTonTx(boc, conn.mode)
       const headline = `Swapped ${formatQty(plan.sell.amount)} ${plan.sell.symbol} for about ${formatQty(plan.buy.amount)} ${plan.buy.symbol}`
       return landed

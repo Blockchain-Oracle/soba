@@ -23,7 +23,7 @@ import { ROUTES } from '@/lib/routes'
 import { useMediaQuery } from '@/lib/use-media-query'
 import { CommandMenu } from './command-menu'
 import { MobileNav } from './mobile-nav'
-import { ShellStateProvider, useShell } from './shell-state'
+import { ShellStateProvider } from './shell-state'
 import { AppSidebar } from './sidebar'
 import { Topbar } from './topbar'
 

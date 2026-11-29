@@ -194,6 +194,7 @@ export const FUND_LINKS = {
   coinbase: 'https://www.coinbase.com/',
   tonTestGiver: 'https://t.me/testgiver_ton_bot',
   baseSepoliaFaucet: 'https://portal.cdp.coinbase.com/products/faucet',
+  arbitrumSepoliaFaucet: 'https://faucet.quicknode.com/arbitrum/sepolia',
 } as const
 
 /**

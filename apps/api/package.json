@@ -23,6 +23,7 @@
     "@ston-fi/omniston-sdk": "0.8.13",
     "@ton/core": "0.63.1",
     "@ton/crypto": "3.3.0",
+    "@ton/ton": "16.3.0",
     "@tonconnect/sdk": "5.0.0",
     "@walletconnect/sign-client": "2.26.0",
     "@walletconnect/types": "2.26.0",
