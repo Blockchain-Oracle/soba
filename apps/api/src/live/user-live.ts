@@ -256,6 +256,7 @@ import {
 } from '../trade/terms'
 import { TicketBook } from '../trade/tickets'
 import { houseSecret } from '../try/house'
+import { claimSharedCoin, sharedHouseLogin } from '../try/shared-holds'
 import { readSecret } from '../vault'
 import { PRACTICE_TOP_UP } from '../venues/cex/fund'
 import { info, midPrice } from '../venues/hyperliquid/clients'
@@ -6853,6 +6854,18 @@ export class UserLive {
     /** A second line for the Telegram receipt (the market's name); `false` sends none. */
     receipt?: string | false
   }): Promise<Executed> {
+    // Shared Binance Demo: one account for every visitor, so a coin someone else is trading there
+    // is theirs until they've been away a while (`try/shared-holds.ts`).
+    const shared = sharedHouseLogin(this.watches.get(input.conn.id)?.conn.meta ?? {})
+    if (shared && input.instrument && claimSharedCoin(shared, input.instrument, this.userId))
+      return {
+        title: input.title,
+        result: {
+          ok: false,
+          headline: `Someone's trading ${input.instrument} on shared Binance`,
+          detail: 'Pick another coin, or use Hyperliquid',
+        },
+      }
     const done = await this.money.run({
       conn: input.conn,
       app: input.title,

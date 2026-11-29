@@ -210,3 +210,7 @@ export const PREDICTION = {
   /** A market ending sooner than this (hours) is flagged on its card. */
   endingSoonHours: 24,
 } as const
+
+/** Hyperliquid's own explorer for each world: a transaction, or every transaction of an account. */
+export const hyperliquidExplorer = (mode: Mode) =>
+  mode === 'test' ? 'https://app.hyperliquid-testnet.xyz/explorer' : 'https://app.hyperliquid.xyz/explorer'

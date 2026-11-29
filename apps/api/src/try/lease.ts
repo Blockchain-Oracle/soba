@@ -7,6 +7,7 @@ import { dropLive, peekLive } from '../live/user-live'
 import { setViewMode } from '../settings'
 import { flattenLogin } from './flatten'
 import { houseSecret, isHouseUser, TRY } from './house'
+import { releaseSharedCoins } from './shared-holds'
 
 /**
  * A visitor's Try: one seat of Sōba's practice
@@ -164,6 +165,7 @@ export async function touchTry(guestId: string): Promise<boolean> {
 
 /** The visitor's Try ends (they left, linked their own, or signed up): the seat goes back. */
 export async function endTry(guestId: string): Promise<void> {
+  releaseSharedCoins(guestId)
   await db
     .delete(connection)
     .where(and(eq(connection.userId, guestId), sql`jsonb_typeof(${connection.meta}->'house') = 'object'`))
