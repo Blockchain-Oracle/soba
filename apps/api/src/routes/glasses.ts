@@ -1,6 +1,8 @@
 import { Hono } from 'hono'
 import { auth } from '../auth'
+import { env } from '../env'
 import { isGlassesOnline, kickGlasses } from '../gateway/glasses'
+import { JOIN, mintJoinCode } from '../gateway/join'
 import { findGlasses, listGlasses } from '../glasses/repo'
 import type { AuthedEnv } from './middleware'
 
@@ -22,4 +24,20 @@ glasses.delete('/:id', async (c) => {
   const ctx = await auth.$context
   await ctx.internalAdapter.deleteSession(row.token)
   return c.json({ ok: true })
+})
+
+/**
+ * One-click simulator: a join code for this account, and the command that opens
+ * the Even Hub simulator on Sōba's hosted plugin already signed in.
+ */
+glasses.post('/join', async (c) => {
+  const { code, expiresAt } = mintJoinCode(c.get('userId'))
+  const url = `${env.WEB_ORIGIN}/plugin/index.html?join=${code}`
+  return c.json({
+    code,
+    expiresAt,
+    url,
+    command: `npx @evenrealities/evenhub-simulator "${url}"`,
+    minutes: JOIN.ttlMs / 60_000,
+  })
 })

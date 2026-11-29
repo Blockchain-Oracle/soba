@@ -26,6 +26,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { useMediaQuery, usePrefersReducedMotion } from '@/lib/use-media-query'
 import { useWebGL } from '@/lib/use-webgl'
 import { cn } from '@/lib/utils'
+import { SimulatorJoin } from './simulator-join'
 
 const DayCanvas = dynamic(() => import('@/components/landing/day/day-canvas'), { ssr: false })
 
@@ -155,6 +156,7 @@ export function GlassesHome({
       </div>
 
       <Temple glasses={glasses} member={member} />
+      <SimulatorJoin />
     </section>
   )
 }

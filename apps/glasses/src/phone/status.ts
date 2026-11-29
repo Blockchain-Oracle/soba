@@ -305,7 +305,9 @@ function appRows(): string {
     .map((app) => {
       const venue = app.venue as VenueId
       const name = VENUES[venue]?.name ?? app.venue
-      const logo = LOGO[venue] ? `<img src="${import.meta.env.BASE_URL}logos/${LOGO[venue]}" alt="" width="28" height="28">` : ''
+      const logo = LOGO[venue]
+        ? `<img src="${import.meta.env.BASE_URL}logos/${LOGO[venue]}" alt="" width="28" height="28">`
+        : ''
       const right =
         state.conn === 'open' && (memberReady || state.trying) && app.health === 'live'
           ? `<span class="num">${escapeHtml(money(app.valueUsd))}</span>`

@@ -28,6 +28,8 @@ export const ClientMessageSchema = z.discriminatedUnion('t', [
      * visitor's guest cookie on the socket itself, never by a token.
      */
     web: z.boolean().optional(),
+    /** A one-click join code from the website (`?join=` on the hosted plugin): sign in as that account. */
+    join: z.string().max(32).optional(),
     /** On the wearer's face now (false: off, or in the case). Missing means worn. */
     worn: z.boolean().optional(),
     appVersion: z.string(),

@@ -20,7 +20,7 @@ import {
   StepperTitle,
 } from '@/components/ui/stepper'
 import { accountLabel } from '@/lib/account'
-import { authClient, isGuest } from '@/lib/auth-client'
+import { authClient } from '@/lib/auth-client'
 import { KNOWN_DEVICE_CLIENTS } from '@/lib/config'
 import { ROUTES } from '@/lib/routes'
 import { useFocusOnMount } from '@/lib/use-focus-on-mount'
@@ -64,9 +64,8 @@ const approvedView: GlassView = {
 export function LinkFlow() {
   const params = useSearchParams()
   const { data: session, isPending } = authClient.useSession()
-  // Real glasses link to a real account: someone trying Sōba signs up first.
-  const trying = isGuest(session?.user)
-  const member = session && !trying ? session : null
+  // Glasses link to whoever is signed in here: a member, or a demo account (signing up later keeps them).
+  const member = session ?? null
   const [code, setCode] = useState((params.get('user_code') ?? '').toUpperCase())
   const [stage, setStage] = useState<Stage>('code')
   const [clientName, setClientName] = useState<string | null>(null)
@@ -221,14 +220,7 @@ export function LinkFlow() {
             <Skeleton className="h-48 rounded-xl" />
           </Loading>
         ) : !member ? (
-          <Section
-            title={trying ? 'Sign up' : 'Sign in'}
-            note={
-              trying
-                ? 'You’re trying Sōba. Real glasses link to your own account: what you made while trying comes with you.'
-                : 'So your glasses know whose accounts to show.'
-            }
-          >
+          <Section title="Sign in" note="So your glasses know whose accounts to show, or try Sōba first.">
             <WalletProvider>
               <SignInCard returnTo={callbackPath} onSignedIn={() => {}} />
             </WalletProvider>

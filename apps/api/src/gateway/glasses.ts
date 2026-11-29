@@ -39,6 +39,7 @@ import { createGuest, endTry, inTry, startTry } from '../try/lease'
 import { displayName } from '../users'
 import { VoiceSession } from '../voice/session'
 import { hub } from './hub'
+import { consumeJoinCode } from './join'
 import { type PairingCode, pollPairing, sessionFromToken, startPairing } from './pairing'
 
 /**
@@ -301,6 +302,7 @@ export class GlassesConnection implements GlassesSink {
         this.timeZone = message.timeZone
         this.worn = message.worn !== false
         if (message.web) await this.onWebHello()
+        else if (message.join && (await this.onJoin(message.join))) return
         else await this.onHello(message.token)
         return
       case 'ping':
@@ -374,6 +376,26 @@ export class GlassesConnection implements GlassesSink {
     }
   }
 
+  /**
+   * The simulator opened with a website join code: these glasses sign in as
+   * that account (a demo account or a member's) without typing a code. A used,
+   * unknown or expired code falls through to the usual hello.
+   */
+  private async onJoin(code: string): Promise<boolean> {
+    const userId = consumeJoinCode(code)
+    if (!userId) return false
+    this.stopPolling()
+    const ctx = await auth.$context
+    const created = await ctx.internalAdapter.createSession(userId)
+    const session = await sessionFromToken(created.token)
+    if (!session) return false
+    const visitor = isGuest(session.user)
+    this.send({ t: 'session', token: created.token, name: visitor ? 'Sōba demo' : displayName(session.user) })
+    await this.setSession(session, created.token)
+    if (visitor) await this.resumeTry()
+    return true
+  }
+
   private async onHello(token: string | undefined): Promise<void> {
     if (token) {
       const session = await sessionFromToken(token)
@@ -426,7 +448,10 @@ export class GlassesConnection implements GlassesSink {
       case 'device.unlink':
         // The sandbox's glasses are the guest itself: nothing to unlink, the hour ends on its own.
         if (this.web)
-          this.finish(requestId, false, 'glasses', ['These are the website’s glasses', 'Unlink a G2 in Settings'])
+          this.finish(requestId, false, 'glasses', [
+            'These are the website’s glasses',
+            'Unlink a G2 in Settings',
+          ])
         else await this.unlink(requestId)
         return
       default: {

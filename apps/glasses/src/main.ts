@@ -287,6 +287,8 @@ function reportView(view: GlassView): void {
 
 // Wait for the API to validate the stored session before displaying cached balances.
 let sessionToken = (await bridge.getLocalStorage(STORAGE_KEYS.sessionToken)) || undefined
+/** A one-click join from the website (`?join=CODE`, the Even Hub simulator): sign in as that account. */
+const joinCode = new URLSearchParams(globalThis.location?.search ?? '').get('join')?.slice(0, 32) || undefined
 let cached = sessionToken ? await readCachedDeck() : []
 render()
 
@@ -299,6 +301,7 @@ socket = connectSocket({
     socket?.send({
       t: 'hello',
       token: sessionToken,
+      ...(joinCode ? { join: joinCode } : {}),
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       worn,
       appVersion: config.appVersion,
