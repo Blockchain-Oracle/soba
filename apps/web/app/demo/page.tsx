@@ -122,7 +122,7 @@ export default async function DemoPage({
                       href={filmHref(film, c.at)}
                       scroll={false}
                       replace
-                      className="flex items-baseline gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-white/6"
+                      className="flex items-baseline gap-3 rounded-xl px-2 py-2 text-on-stage transition-colors hover:bg-white/6"
                     >
                       <span className="w-11 shrink-0 font-mono text-xs text-lens tabular-nums">
                         {clock(c.at)}
