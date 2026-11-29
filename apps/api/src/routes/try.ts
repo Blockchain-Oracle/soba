@@ -1,5 +1,8 @@
+import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { auth } from '../auth'
+import { db } from '../db/client'
+import { demoAccount, demoWallet } from '../db/schema'
 import { startDemo } from '../demo/start'
 import { rateLimiter } from '../net/client-ip'
 import { isGuest } from '../sandbox/limits'
@@ -36,4 +39,23 @@ tryRoutes.post('/touch', async (c) => c.json({ held: await touchTry(c.get('userI
 tryRoutes.post('/end', async (c) => {
   await endTry(c.get('userId'))
   return c.json({ ok: true })
+})
+
+/** How this account's demo is set up: its own Hyperliquid Testnet and its Sōba demo wallet, and why not yet. */
+tryRoutes.get('/status', async (c) => {
+  const userId = c.get('userId')
+  const [hl] = await db.select().from(demoAccount).where(eq(demoAccount.userId, userId))
+  const [wallet] = await db.select().from(demoWallet).where(eq(demoWallet.userId, userId))
+  const reason = (error: string | null) => (error ? error.slice(0, 200) : null)
+  return c.json({
+    hyperliquid: hl ? { state: hl.state, granted: hl.grantedUsd, lastError: reason(hl.lastError) } : null,
+    wallet: wallet
+      ? {
+          state: wallet.state,
+          evm: Boolean(wallet.evmConnectionId),
+          ton: Boolean(wallet.tonConnectionId),
+          lastError: reason(wallet.lastError),
+        }
+      : null,
+  })
 })

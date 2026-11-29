@@ -116,6 +116,9 @@ export async function provisionDemoWallet(
         .returning()
     }
     if (!row) return { ok: false, reason: 'Couldn’t make the demo wallet' }
+    // A fresh attempt: only what goes wrong this time is kept.
+    if (row.lastError)
+      await db.update(demoWallet).set({ lastError: null }).where(eq(demoWallet.userId, userId))
     const live = await liveConnections(userId)
     const holds = (venue: 'trust' | 'gram', id: string | null) =>
       live.find((c) => c.venue === venue && c.mode === 'test' && c.id !== id)
@@ -215,11 +218,12 @@ export async function provisionDemoWallet(
           await db.update(demoWallet).set({ tonConnectionId: gram.id }).where(eq(demoWallet.userId, userId))
         }
       } catch (error) {
+        console.warn(`[demo] demo wallet TON failed: ${String(error).slice(0, 200)}`)
         await saveError(userId, `ton: ${String(error)}`)
       }
     }
 
-    await db.update(demoWallet).set({ state: 'ready', lastError: null }).where(eq(demoWallet.userId, userId))
+    await db.update(demoWallet).set({ state: 'ready' }).where(eq(demoWallet.userId, userId))
     return { ok: true }
   })
 }
