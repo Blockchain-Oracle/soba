@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowUpRight, ChevronDown, Menu, X } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, Menu, Play, X } from 'lucide-react'
 import { motion, useMotionValueEvent, useScroll } from 'motion/react'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -23,12 +23,6 @@ const HIDE_AFTER_PX = 160
 
 /** Everything that isn't a landing section, each with what it is in a line. */
 const RESOURCES: { href: string; label: string; hint: string; icon: ReactNode; external?: boolean }[] = [
-  {
-    href: ROUTES.demo,
-    label: 'Demo',
-    hint: 'The walkthrough and every Hyperliquid Testnet trade',
-    icon: <span className="size-2 rounded-full bg-lens" />,
-  },
   {
     href: DOCS_URL,
     label: 'Docs',
@@ -60,8 +54,9 @@ const panel =
 
 /**
  * The site bar: the live price banner, then one dark glass capsule floating over
- * the picture. Two menus (Product: the landing's chapters; Resources: demo,
- * docs, bot, code), each item with a line saying what it is,
+ * the picture. Two menus (Product: the landing's chapters; Resources: docs,
+ * bot, code), each item with a line saying what it is; the demo sits on its own
+ * beside Get on G2,
  * then "Get on G2" with Even's mark, Sign in and Try free. While you
  * scroll down into the film it steps out of the way; any scroll up brings it back.
  */
@@ -136,9 +131,23 @@ export function SiteHeader() {
           </div>
 
           <div className="flex items-center gap-1.5">
+            {/* The demo: the film and every trade it made, one click from anywhere. A quiet pill with
+                the lens's green play mark, so it reads "watch" and never competes with Try free. */}
+            <Link
+              href={ROUTES.demo}
+              className="group inline-flex h-10 items-center gap-2 rounded-full bg-control px-3.5 text-sm font-medium whitespace-nowrap text-on-stage transition-colors hover:bg-control-hover max-md:hidden"
+            >
+              <span
+                aria-hidden
+                className="flex size-5 items-center justify-center rounded-full bg-lens/15 text-lens ring-1 ring-lens/30 transition-transform group-hover:scale-110"
+              >
+                <Play className="size-2.5 translate-x-px fill-current" strokeWidth={0} />
+              </span>
+              Demo
+            </Link>
             <Link
               href={ROUTES.get}
-              className="group relative isolate inline-flex h-10 items-center gap-2 overflow-hidden rounded-full border border-rule bg-surface px-3.5 text-sm font-medium text-ink shadow-[var(--soba-shadow-xs)] transition-colors hover:border-outline dark:border-white/12 dark:bg-black dark:text-white dark:hover:border-white/25 max-md:hidden"
+              className="group relative isolate inline-flex h-10 items-center gap-2 overflow-hidden rounded-full border border-rule bg-surface px-3.5 text-sm font-medium whitespace-nowrap text-ink shadow-[var(--soba-shadow-xs)] transition-colors hover:border-outline dark:border-white/12 dark:bg-black dark:text-white dark:hover:border-white/25 max-md:hidden"
             >
               <span aria-hidden className="even-badge-sheen" />
               <EvenMark lit className="h-3 w-3.5" />
@@ -148,11 +157,11 @@ export function SiteHeader() {
               href={GITHUB_URL}
               aria-label="Sōba on GitHub"
               title="Sōba on GitHub"
-              className="inline-flex size-10 items-center justify-center rounded-full text-on-stage-dim transition-colors hover:bg-control hover:text-on-stage max-md:hidden"
+              className="inline-flex size-10 items-center justify-center rounded-full text-on-stage-dim transition-colors hover:bg-control hover:text-on-stage max-lg:hidden"
             >
               <GithubMark className="size-[18px]" />
             </a>
-            <ThemeToggle className="max-md:hidden" />
+            <ThemeToggle className="max-lg:hidden" />
             {member ? (
               <Link href={ROUTES.app} className={buttonClasses('primary', 'sm', 'rounded-full px-4')}>
                 Open app
@@ -161,7 +170,7 @@ export function SiteHeader() {
               <>
                 <Link
                   href={ROUTES.signIn}
-                  className="inline-flex h-10 items-center rounded-full px-4 text-sm font-medium text-on-stage-dim transition-colors hover:text-on-stage max-md:hidden"
+                  className="inline-flex h-10 items-center rounded-full px-4 text-sm font-medium whitespace-nowrap text-on-stage-dim transition-colors hover:text-on-stage max-md:hidden"
                 >
                   Sign in
                 </Link>
@@ -200,6 +209,20 @@ export function SiteHeader() {
                   <EvenMark lit className="h-4 w-5" />
                   <span className="font-medium">Get Sōba on your G2</span>
                   <ArrowUpRight className="ml-auto size-4 text-white/60" aria-hidden />
+                </Link>
+                <Link
+                  href={ROUTES.demo}
+                  onClick={() => setOpen(false)}
+                  className="mt-2 flex h-14 items-center gap-3 rounded-2xl bg-control px-4 text-ink"
+                >
+                  <span
+                    aria-hidden
+                    className="flex size-7 items-center justify-center rounded-full bg-lens/15 text-lens ring-1 ring-lens/30"
+                  >
+                    <Play className="size-3 translate-x-px fill-current" strokeWidth={0} />
+                  </span>
+                  <span className="font-medium">Watch the demo</span>
+                  <ArrowUpRight className="ml-auto size-4 text-muted-ink" aria-hidden />
                 </Link>
                 <DrawerGroup title="Product">
                   {LANDING_SECTIONS.map((s) => (
