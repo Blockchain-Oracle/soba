@@ -215,7 +215,7 @@ async function sweepTry(): Promise<{ ended: number; cleaned: number }> {
   const dirty = await db
     .select()
     .from(connection)
-    .where(and(eq(connection.status, 'active'), sql`${connection.meta}->>'dirty' = 'true'`))
+    .where(and(inArray(connection.status, ['active', 'error']), sql`${connection.meta}->>'dirty' = 'true'`))
   const held = new Set((await lentRows()).map((r) => lentOf(r.meta)?.connection))
   let cleaned = 0
   for (const login of dirty) {

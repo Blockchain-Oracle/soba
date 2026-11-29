@@ -5,8 +5,9 @@ import { topUpPractice } from '../venues/cex/fund'
 
 /**
  * A returned Try login made ready for the next visitor: every
- * order cancelled, every position closed at market, and practice money topped
- * up where the app allows it (Bybit Demo; Binance tops up only by hand).
+ * order cancelled, every position closed at market (checked by reading them
+ * again; it throws if any is left, or if a read fails), and practice money
+ * topped up where the app allows it (Bybit Demo; Binance tops up only by hand).
  * Practice money only: these are Demo and Testnet accounts.
  */
 export async function flattenLogin(
@@ -18,17 +19,16 @@ export async function flattenLogin(
   let cancelled = 0
   let closed = 0
   ;(exchange.options as Record<string, unknown>).warnOnFetchOpenOrdersWithoutSymbol = false
-  const orders = await exchange.fetchOpenOrders().catch(() => [])
+  // Reads throw: "couldn't read" must never pass for "nothing there", or a seat goes out dirty.
+  const orders = await exchange.fetchOpenOrders()
   const triggers =
     login.venue === 'bybit' || login.venue === 'okx'
-      ? await exchange
-          .fetchOpenOrders(
-            undefined,
-            undefined,
-            undefined,
-            login.venue === 'okx' ? { ordType: 'conditional' } : { trigger: true },
-          )
-          .catch(() => [])
+      ? await exchange.fetchOpenOrders(
+          undefined,
+          undefined,
+          undefined,
+          login.venue === 'okx' ? { ordType: 'conditional' } : { trigger: true },
+        )
       : []
   for (const order of [...orders, ...triggers]) {
     if (!order.id || !order.symbol) continue
@@ -41,7 +41,7 @@ export async function flattenLogin(
     )
       cancelled++
   }
-  const positions = await exchange.fetchPositions().catch(() => [])
+  const positions = await exchange.fetchPositions()
   for (const p of positions) {
     const amount = Math.abs(Number(p.contracts ?? 0))
     if (!p.symbol || !(amount > 0)) continue
@@ -66,6 +66,10 @@ export async function flattenLogin(
     )
       closed++
   }
+  // Proof, not hope: read the positions again; anything still open keeps the seat dirty.
+  if (closed > 0) await new Promise((r) => setTimeout(r, 1_500))
+  const left = (await exchange.fetchPositions()).filter((p) => Math.abs(Number(p.contracts ?? 0)) > 0)
+  if (left.length > 0) throw new Error(`${left.length} position${left.length === 1 ? '' : 's'} still open`)
   if (login.venue === 'bybit') await topUpPractice(exchange, 'bybit').catch(() => null)
   return { closed, cancelled }
 }
