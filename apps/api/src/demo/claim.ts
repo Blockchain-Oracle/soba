@@ -1,7 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { liveConnections } from '../connections/repo'
 import { db } from '../db/client'
-import { connection, telegramLink, user, watchItem } from '../db/schema'
+import { connection, contact, telegramLink, user, watchItem } from '../db/schema'
 import { dropLive, peekLive } from '../live/user-live'
 import { setViewMode } from '../settings'
 import { moveGuestShortcuts } from '../shortcuts/repo'
@@ -43,6 +43,16 @@ export async function claimDemo(guestId: string, userId: string): Promise<void> 
       .where(and(eq(connection.userId, guestId), sql`jsonb_typeof(${connection.meta}->'house') = 'object'`))
     for (const row of lent)
       if (!mine.has(row.venue)) await db.update(connection).set({ userId }).where(eq(connection.id, row.id))
+  })
+  await step('contacts', async () => {
+    // The demo wallet's contacts (Sōba house) come along, so the glasses still offer a send;
+    // a member who already keeps contacts keeps only theirs.
+    const [mine] = await db
+      .select({ id: contact.id })
+      .from(contact)
+      .where(eq(contact.userId, userId))
+      .limit(1)
+    if (!mine) await db.update(contact).set({ userId }).where(eq(contact.userId, guestId))
   })
   await step('watchlist', async () => {
     const items = await db.select().from(watchItem).where(eq(watchItem.userId, guestId))
