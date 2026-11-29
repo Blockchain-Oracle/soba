@@ -47,14 +47,14 @@ Your trading day on Even G2: eight trading apps and Telegram, riskiest first, in
 
 ## Packaged build (optional)
 
-Attached to the GitHub release: https://github.com/Blockchain-Oracle/soba/releases/tag/v0.1.2 (`soba.ehpk`, SHA-256 `9511945adf338f2535f91c9747a57158af9873b9c2e5621f524d12fbc6ced4b8`). Also in the repo as `apps/glasses/soba.ehpk` once built with `pnpm --filter @soba/glasses run pack` (Even Hub CLI 0.2, SDK 0.0.16, network allowed to api.usesoba.xyz only, G2 microphone). Attach it to the submission or a GitHub release.
+Attached to the GitHub release: https://github.com/Blockchain-Oracle/soba/releases/tag/v0.1.3 (`soba.ehpk`, SHA-256 `44871d1cf62d192e486f713cd2cece06ccec6f2b66a302525b2975f24f249315`). The same build is on Even Hub as `trade.soba.glasses` 0.1.3: a Beta G2 owners can install, and in Even's store review. Rebuild it with `pnpm --filter @soba/glasses run pack` (Even Hub CLI 0.2, SDK 0.0.16, network allowed to api.usesoba.xyz only, G2 or phone microphone).
 
 ## Deliverables
 
 | Item | Status |
 |---|---|
-| Public GitHub repository with a README that explains setup | README ready; the repository is **private** until the owner makes it public |
+| Public GitHub repository with a README that explains setup | Public: https://github.com/Blockchain-Oracle/soba |
 | Demo video, 3 minutes or less | **To record** in the Even Hub simulator; the cover and `/demo` page are ready for its YouTube id |
 | Short description (problem, who, how, track) | Above |
 | Feature requests (optional) | Above |
-| `.ehpk` (optional) | On the v0.1.2 release; download it and attach it to the DoraHacks form |
+| `.ehpk` (optional) | On the v0.1.3 release and on Even Hub (Beta, in store review) |

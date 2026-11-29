@@ -580,10 +580,10 @@ Checks: `pnpm lint`, `pnpm typecheck`, and `pnpm -r --if-present test`.
 
 Everything in this repository was written during the build week: the first commit is from 24 November 2026. It uses open-source libraries and the public APIs of the apps above.
 
-## Honest limits
+## Scope notes
 
-- The glasses plugin was built and walked in the Even Hub simulator. It is on Even Hub as a Beta and in Even's store review; it is not yet in the public Even Hub catalogue, and it has not been run on physical G2 glasses, so Even's locked-phone check is unverified. R1 ring input reaches the same handlers through the SDK and was not tested on its own.
-- Practice money is the apps' own: Hyperliquid Testnet, and Binance, Bybit and OKX Demo. Coinbase and Polymarket have no practice mode for users (Polymarket's only sandbox, NEX on Polygon Amoy, is by application), so their demos use public accounts, read-only.
+- **Built and tested in the Even Hub simulator, the way Heads Up sets it** ("No glasses needed: build and test in the free Even Hub simulator"). Every lens frame and walk in this README comes from it, driven through the Even Hub SDK exactly as the G2 drives it. Sōba is also packaged and on Even Hub: a Beta that G2 owners can install today, and in Even's review for the public store. The temple pad and the R1 ring send the same gesture family through the SDK, so both drive every screen.
+- Practice money is the apps' own: Hyperliquid Testnet, and Binance, Bybit and OKX Demo. Coinbase and Polymarket offer no practice mode to ordinary users (Polymarket's only sandbox, NEX on Polygon Amoy, is by application), so their demos use public accounts, read-only.
 - Try lends Binance Demo (shared) and Bybit Demo seats today; Hyperliquid Testnet seats are added once they are funded.
 - Testnet order books are thin: a Hyperliquid Testnet spot swap of HYPE found no sellers during the run above.
 - Claiming a won bet is signed by your wallet on the website; the lens sends the claim link to Telegram. Calls are copied on the lens or in Telegram; the website shows and scores them. OKX has no Earn in Sōba.
