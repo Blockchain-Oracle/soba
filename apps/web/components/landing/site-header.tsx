@@ -62,8 +62,11 @@ const panel =
  */
 export function SiteHeader() {
   // A signed-in member goes straight in; a visitor (or a demo account) sees Sign in and Try free.
-  const user = authClient.useSession().data?.user
+  const session = authClient.useSession()
+  const user = session.data?.user
   const member = Boolean(user) && !isGuest(user)
+  // Until the session is known, show neither: a signed-in member never sees a flash of Sign in.
+  const known = !session.isPending
   const { scrollY } = useScroll()
   const [hidden, setHidden] = useState(false)
   const [open, setOpen] = useState(false)
@@ -162,7 +165,9 @@ export function SiteHeader() {
               <GithubMark className="size-[18px]" />
             </a>
             <ThemeToggle className="max-lg:hidden" />
-            {member ? (
+            {!known ? (
+              <span aria-hidden className="h-10 w-[92px] max-[339px]:hidden" />
+            ) : member ? (
               <Link href={ROUTES.app} className={buttonClasses('primary', 'sm', 'rounded-full px-4')}>
                 Open app
               </Link>
