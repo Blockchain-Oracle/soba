@@ -3657,7 +3657,13 @@ export class UserLive {
         title: 'action',
         result: { ok: false, headline: 'Not sent', detail: 'That action is no longer available' },
       }
-    return this.runVenueAction(decoded.connectionId, decoded.action, {}, { terms, cardId: actionId })
+    // From the lens: Activity, Just happened and the demo guide say it was done on the glasses.
+    return this.runVenueAction(
+      decoded.connectionId,
+      decoded.action,
+      { via: 'lens' },
+      { terms, cardId: actionId },
+    )
   }
 
   /** A checked action on one position (a preset from the card, or a spoken ticket). */
