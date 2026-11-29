@@ -19,6 +19,7 @@ import { auth } from '../auth'
 import { clockTime } from '../cards/alerts'
 import { type DeckUser, receiptCard, resultCard, resultStatus } from '../cards/deck'
 import { setupCard } from '../cards/setup'
+import { fillDemoIfEmpty, startDemo } from '../demo/start'
 import { env } from '../env'
 import { lensActivity } from '../glasses/activity'
 import { touchGlasses } from '../glasses/repo'
@@ -167,7 +168,7 @@ export class GlassesConnection implements GlassesSink {
     }
     this.stopPolling()
     const guestId = await createGuest()
-    const lent = await startTry(guestId)
+    const lent = await startDemo(guestId, { guest: true })
     const ctx = await auth.$context
     const created = await ctx.internalAdapter.createSession(guestId)
     const session = await sessionFromToken(created.token)
@@ -182,7 +183,7 @@ export class GlassesConnection implements GlassesSink {
     this.send({ t: 'try', on: true })
     const busy = lent.busy.map((v) => VENUES[v].name)
     this.finish(requestId, true, 'Try', [
-      'Demo accounts lent to you',
+      'A demo account, set up for you',
       busy.length ? `${busy.join(', ')} busy, back soon` : 'Every feature works',
     ])
   }
@@ -190,7 +191,7 @@ export class GlassesConnection implements GlassesSink {
   /** A Try session reconnected: its seat again (a new one if it was given back meanwhile). */
   private async resumeTry(): Promise<void> {
     if (!this.session) return
-    if (!(await inTry(this.session.user.id))) await startTry(this.session.user.id)
+    if (!(await inTry(this.session.user.id))) await startDemo(this.session.user.id, { guest: true })
     this.triedAt = Date.now()
     this.send({ t: 'try', on: true })
   }
@@ -243,6 +244,7 @@ export class GlassesConnection implements GlassesSink {
       return
     }
     await setViewMode(userId, next)
+    if (next === 'test' && !isGuest(this.session!.user)) await fillDemoIfEmpty(userId)
     await this.live.modeChanged()
     this.scheduleActivity(0)
   }

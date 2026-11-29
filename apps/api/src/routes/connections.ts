@@ -28,6 +28,7 @@ import { getViewMode, setViewMode } from '../settings'
 import { readSecret, storeSecret } from '../vault'
 import type { CexCredentials, CexVenue } from '../venues/cex/exchange'
 import { detectKey } from '../venues/cex/keys'
+import { AGENT_NAME, AGENT_VALID_DAYS } from '../venues/hyperliquid/agent'
 import { info } from '../venues/hyperliquid/clients'
 import { polymarketDeposit } from '../venues/polymarket/bridge'
 import {
@@ -50,8 +51,6 @@ import { walletHistory } from '../wallets/history'
 import type { AuthedEnv } from './middleware'
 
 /** Hyperliquid agent names are at most 16 characters; the expiry suffix is separate. */
-const AGENT_NAME = 'soba'
-const AGENT_VALID_DAYS = 180
 
 const AddressSchema = z.string().regex(/^0x[a-fA-F0-9]{40}$/)
 

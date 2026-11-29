@@ -10,7 +10,6 @@ import { DEMO_EMAIL, isDemoUser } from '../demo/constants'
 import { env, isProduction } from '../env'
 import { sendSignInCode } from '../mail'
 import { guestRefused } from '../sandbox/limits'
-import { moveGuestShortcuts } from '../shortcuts/repo'
 import { isHouseEmail, isHouseUser } from '../try/house'
 import { telegramProvider } from './telegram'
 import { SIWE_DOMAIN, siweNonce, verifyWalletMessage, walletDisplayName } from './wallet'
@@ -37,6 +36,19 @@ export const auth = betterAuth({
   trustedOrigins: [env.WEB_ORIGIN],
   database: drizzleAdapter(db, { provider: 'pg', schema }),
   hooks: {
+    // Wallet sign-in from a demo account keeps it: the anonymous plugin links guests only on
+    // /sign-in, /sign-up and /callback paths, never on /siwe/verify, so this does the same there.
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== '/siwe/verify') return
+      const newSession = ctx.context.newSession
+      if (!newSession) return
+      const previous = await getSessionFromCtx(ctx, { disableRefresh: true }).catch(() => null)
+      const guest = previous?.user as { id: string; isAnonymous?: boolean | null } | undefined
+      if (!guest?.isAnonymous || guest.id === newSession.user.id) return
+      const { claimDemo } = await import('../demo/claim')
+      await claimDemo(guest.id, newSession.user.id)
+      await ctx.context.internalAdapter.deleteUser(guest.id).catch(() => {})
+    }),
     // The public demo's owner is a system user: no code is ever sent or accepted for it.
     before: createAuthMiddleware(async (ctx) => {
       // Sandbox guests: a few per visitor an hour, and a cap on everyone at once.
@@ -132,10 +144,10 @@ export const auth = betterAuth({
       emailDomainName: 'guest.soba.invalid',
       generateName: () => 'Guest',
       onLinkAccount: async ({ anonymousUser, newUser }) => {
-        await moveGuestShortcuts(anonymousUser.user.id, newUser.user.id)
-        // The guest is deleted next (by the plugin): stop its engine. Loaded late: the engine imports a lot.
-        const { dropLive } = await import('../live/user-live')
-        dropLive(anonymousUser.user.id)
+        // The demo account moves to the new account; the guest is deleted next (by the plugin).
+        // Loaded late: the engine imports a lot.
+        const { claimDemo } = await import('../demo/claim')
+        await claimDemo(anonymousUser.user.id, newUser.user.id)
       },
     }),
   ],

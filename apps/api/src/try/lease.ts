@@ -56,7 +56,7 @@ const COPIED = ['spot', 'transfer', 'hedgeMode', 'okxRegion', 'agentAddress'] as
  * Lend a seat to this visitor (or keep the one they have). Seats go one
  * visitor at a time, under a lock; shared logins go to everyone. Practice only.
  */
-export async function startTry(guestId: string): Promise<TryStatus> {
+export async function startTry(guestId: string, opts: { switchView?: boolean } = {}): Promise<TryStatus> {
   const now = Date.now()
   const status = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('soba-try'))`)
@@ -101,7 +101,9 @@ export async function startTry(guestId: string): Promise<TryStatus> {
     const seats = [...new Set(house.filter((h) => h.userId !== TRY.houseUser).map((h) => h.userId))].sort(
       (a, b) => Number(a.split('-').pop()) - Number(b.split('-').pop()),
     )
-    const seat = seats.find((s) => !taken.has(s))
+    // A returned seat is lent again only once its clean-up (orders cancelled, positions closed) is done.
+    const dirty = new Set(house.filter((h) => h.meta.dirty === true).map((h) => h.userId))
+    const seat = seats.find((s) => !taken.has(s) && !dirty.has(s))
     // A venue the visitor already holds in Practice (the sandbox's paper account, or a login lent
     // earlier) is left as it is. A visitor who came while every seat was taken holds only the
     // shared logins: a seat that has come back since is lent to them now.
@@ -143,10 +145,10 @@ export async function startTry(guestId: string): Promise<TryStatus> {
       added: lent.length > 0 && rows.length > 0,
     }
   })
-  if (status.fresh) {
+  if (status.fresh && opts.switchView !== false) {
     await setViewMode(guestId, 'test')
     await peekLive(guestId)?.modeChanged()
-  } else if (status.added) await peekLive(guestId)?.connectionsChanged()
+  } else if (status.added || status.fresh) await peekLive(guestId)?.connectionsChanged()
   return { apps: status.apps, busy: status.busy, until: now + TRY.idleMs }
 }
 
@@ -192,9 +194,21 @@ async function sweepTry(): Promise<{ ended: number; cleaned: number }> {
     (r) => (lentOf(r.meta)?.seenAt ?? 0) < before || !live.has(lentOf(r.meta)?.connection ?? ''),
   )
   const visitors = [...new Set(stale.map((r) => r.userId))]
+  // A guest's engine stops with their seat; a member keeps theirs (Real, their glasses, their own
+  // Demo Hyperliquid): only the lent rows go.
+  const guests = new Set(
+    visitors.length
+      ? (
+          await db
+            .select({ id: user.id })
+            .from(user)
+            .where(and(inArray(user.id, visitors), eq(user.isAnonymous, true)))
+        ).map((r) => r.id)
+      : [],
+  )
   for (const id of visitors) {
     await endTry(id)
-    dropLive(id)
+    if (guests.has(id)) dropLive(id)
   }
   const dirty = await db
     .select()

@@ -112,6 +112,14 @@ const EnvSchema = z.object({
   TRY_BYBIT_DEMO: optional,
   TRY_OKX_DEMO: optional,
   TRY_HL_WALLETS: optional,
+  /**
+   * The house Hyperliquid Testnet wallet that funds every demo account's own
+   * wallet (a hex private key). Coolify secret only, never logged or returned.
+   */
+  TRY_HL_FUNDER: z
+    .string()
+    .regex(/^(0x)?[a-fA-F0-9]{64}$/)
+    .optional(),
   /** 32 random bytes, base64. Wraps every user secret. Production: Coolify secret, never in the repo. */
   VAULT_MASTER_KEY: z.string().default('ZGV2LW9ubHktdmF1bHQta2V5LWRvLW5vdC11c2UtISE='),
 })

@@ -3,6 +3,7 @@ import { and, eq, lt, notInArray } from 'drizzle-orm'
 import { createConnection } from '../connections/repo'
 import { db } from '../db/client'
 import { connection, user } from '../db/schema'
+import { retireDemoHyperliquid } from '../demo/hyperliquid'
 import { dropLive, liveFor } from '../live/user-live'
 import { setGlassesSettings, setViewMode } from '../settings'
 import { listShortcuts, updateShortcut } from '../shortcuts/repo'
@@ -63,16 +64,17 @@ export async function startSandbox(
 async function sweepGuests(): Promise<number> {
   const before = new Date(Date.now() - SANDBOX.guestTtlMs)
   const trying = await guestsInTry()
-  const gone = await db
-    .delete(user)
-    .where(
-      and(
-        eq(user.isAnonymous, true),
-        lt(user.createdAt, before),
-        trying.length ? notInArray(user.id, trying) : undefined,
-      ),
+  const expired = and(
+    eq(user.isAnonymous, true),
+    lt(user.createdAt, before),
+    trying.length ? notInArray(user.id, trying) : undefined,
+  )
+  // A demo account's own Hyperliquid money goes back to the house before the guest goes.
+  for (const { id } of await db.select({ id: user.id }).from(user).where(expired))
+    await retireDemoHyperliquid(id).catch((error) =>
+      console.warn(`[sandbox] returning demo money failed: ${String(error).slice(0, 120)}`),
     )
-    .returning({ id: user.id })
+  const gone = await db.delete(user).where(expired).returning({ id: user.id })
   for (const { id } of gone) dropLive(id)
   return gone.length
 }

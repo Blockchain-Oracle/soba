@@ -9,6 +9,7 @@ import { auth } from '../auth'
 import { SIWE_DOMAIN, verifyWalletMessage } from '../auth/wallet'
 import { db } from '../db/client'
 import { walletAddress } from '../db/schema'
+import { fillDemoIfEmpty } from '../demo/start'
 import { hub } from '../gateway/hub'
 import { liveFor } from '../live/user-live'
 import { getViewMode, setViewMode } from '../settings'
@@ -22,7 +23,7 @@ me.get('/', async (c) => {
   return c.json({ viewMode: await getViewMode(userId), glassesOnline: hub.glassesCount(userId) > 0 })
 })
 
-/** Live or Practice: the website and the glasses switch together. */
+/** Real or Demo: the website and the glasses switch together. */
 me.put('/mode', async (c) => {
   const userId = c.get('userId')
   const body = z.object({ mode: ModeSchema }).safeParse(await c.req.json().catch(() => null))
@@ -31,6 +32,9 @@ me.put('/mode', async (c) => {
   if (c.get('guest') && body.data.mode === 'live')
     return c.json({ error: 'Real money needs your own account. Sign up free.' }, 403)
   await setViewMode(userId, body.data.mode)
+  // Demo is never empty: a member's first visit fills it with Sōba's demo accounts
+  // (their own Hyperliquid Testnet, lent exchange seats). Their own logins stay theirs.
+  if (body.data.mode === 'test' && !c.get('guest')) await fillDemoIfEmpty(userId)
   // A running engine re-syncs and tells every open tab (and the glasses deck) itself.
   await liveFor(userId).modeChanged()
   return c.json({ viewMode: body.data.mode })

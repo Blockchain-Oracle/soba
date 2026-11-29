@@ -4639,8 +4639,7 @@ export class UserLive {
     }
     if (connectionId) {
       const view = this.fundView(connectionId)
-      if (!view)
-        return { kind: 'refuse', lines: ['That app isn’t in this view', 'Switch Real / Demo first'] }
+      if (!view) return { kind: 'refuse', lines: ['That app isn’t in this view', 'Switch Real / Demo first'] }
       const r = view.readiness
       const stop = blocked(connectionId, view.venue as VenueId)
       if (stop && view.free !== null)
@@ -4684,8 +4683,7 @@ export class UserLive {
    */
   private async addMoneyOutcome(connectionId: string): Promise<VoiceOutcome> {
     const view = this.fundView(connectionId)
-    if (!view)
-      return { kind: 'refuse', lines: ['That app isn’t in this view', 'Switch Real / Demo first'] }
+    if (!view) return { kind: 'refuse', lines: ['That app isn’t in this view', 'Switch Real / Demo first'] }
     const route = view.routes[0]
     if (!route) return { kind: 'refuse', lines: [`No way to add money to ${view.app} here`] }
     const request: TradeRequest | null =
@@ -6464,8 +6462,7 @@ export class UserLive {
       }
     }
     if (req.kind === 'topUp' || req.kind === 'fundMove') {
-      if (!entry)
-        return { refusal: ['That app isn’t in this view', 'Switch Real / Demo, or reconnect it'] }
+      if (!entry) return { refusal: ['That app isn’t in this view', 'Switch Real / Demo, or reconnect it'] }
       const { conn } = entry
       const name = VENUES[conn.venue].name
       const action: FundAction =

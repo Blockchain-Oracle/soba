@@ -401,3 +401,30 @@ export const tradeCall = pgTable(
     index('trade_call_open_idx').on(t.outcome),
   ],
 )
+
+/**
+ * A demo account's own Hyperliquid Testnet wallet, funded by Sōba's house
+ * wallet: one row per user, so a retry never funds twice. `funding` until the
+ * grant lands and the trading agent is approved, then `ready`; `returning`
+ * while its money goes back to the house when the demo ends.
+ */
+export const demoAccount = pgTable('demo_account', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  state: text('state').$type<'funding' | 'ready' | 'returning' | 'returned'>().notNull(),
+  /** The wallet Sōba made for this demo account (public). */
+  hlAddress: text('hl_address').notNull(),
+  /** Its owner key, in the vault: it tops up, re-approves and returns the money. */
+  hlOwnerSecretId: text('hl_owner_secret_id').references(() => vaultSecret.id, { onDelete: 'set null' }),
+  /** The trading login made from it (an approved agent, like any user's). */
+  hlConnectionId: text('hl_connection_id'),
+  /** Test USDC granted from the house, in dollars. */
+  grantedUsd: integer('granted_usd').notNull().default(0),
+  lastError: text('last_error'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at')
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+})
