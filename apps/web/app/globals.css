@@ -829,39 +829,53 @@ html {
   animation: var(--animate-shimmer);
 }
 
-/* Loading: the mark wakes up, its three lines drawing in one after another. */
+/* Loading: the mark writes itself, the seven strokes of 相 drawn in stroke order, tree then eye. */
 .logo-boot {
-  filter: drop-shadow(0 0 10px color-mix(in oklab, var(--soba-lens) 35%, transparent));
+  border-radius: 15px;
+  box-shadow: 0 18px 50px -20px rgb(0 0 0 / 0.45);
 }
-.logo-boot .bar {
-  transform-box: fill-box;
-  transform-origin: left center;
-  animation: logo-bar 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+.logo-boot .stroke {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: logo-stroke 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
-.logo-boot .bar:nth-of-type(4) {
-  animation-delay: 0.15s;
+.logo-boot .stroke:nth-of-type(2) {
+  animation-delay: 0.1s;
 }
-.logo-boot .bar:nth-of-type(5) {
+.logo-boot .stroke:nth-of-type(3) {
+  animation-delay: 0.2s;
+}
+.logo-boot .stroke:nth-of-type(4) {
   animation-delay: 0.3s;
 }
-@keyframes logo-bar {
+.logo-boot .stroke:nth-of-type(5) {
+  animation-delay: 0.42s;
+}
+.logo-boot .stroke:nth-of-type(6) {
+  animation-delay: 0.54s;
+}
+.logo-boot .stroke:nth-of-type(7) {
+  animation-delay: 0.64s;
+}
+@keyframes logo-stroke {
   0% {
-    transform: scaleX(0);
-    opacity: 0.3;
+    stroke-dashoffset: 1;
+    opacity: 1;
   }
-  45%,
-  75% {
-    transform: scaleX(1);
+  40%,
+  80% {
+    stroke-dashoffset: 0;
     opacity: 1;
   }
   100% {
-    transform: scaleX(1);
+    stroke-dashoffset: 0;
     opacity: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .logo-boot .bar {
+  .logo-boot .stroke {
     animation: none;
+    stroke-dashoffset: 0;
   }
 }
 

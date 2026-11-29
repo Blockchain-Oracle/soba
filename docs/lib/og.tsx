@@ -4,7 +4,7 @@ import { ImageResponse } from 'next/og'
 import { OG, SITE } from './site'
 
 /*
- * Link previews in Sōba's look: the render's black falling into the fog, pale ink in Geist, the lit-lens mark,
+ * Link previews in Sōba's look: the render's black falling into the fog, pale ink in Geist, the 相 mark,
  * a mono "/ SECTION" kicker and one line of lens green. Drawn once at build; fonts read from disk
  * (assets/fonts) so the Docker build needs no network for them.
  */
@@ -29,32 +29,13 @@ async function fonts() {
   ]
 }
 
-/** The mark: a tiny lit lens, three green lines on black glass. */
+/** The mark: 相 (from 相場, the market price) in deep ink on a pale mint tile, as the app draws it. */
+const MARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#e3f1e9"/><g fill="none" stroke="#1c2523" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 22.5H28.5"/><path d="M19 11V53"/><path d="M18.5 24.5C16.5 31 13.5 36.5 9.5 41"/><path d="M19.5 26.5C22.5 29.5 25.5 32.5 28 35.5"/><path d="M38 13H52A2.5 2.5 0 0 1 54.5 15.5V48.5A2.5 2.5 0 0 1 52 51H38A2.5 2.5 0 0 1 35.5 48.5V15.5A2.5 2.5 0 0 1 38 13Z"/><path d="M35.5 26H54.5"/><path d="M35.5 38.5H54.5"/></g></svg>`
+const MARK_SRC = `data:image/svg+xml,${encodeURIComponent(MARK_SVG)}`
+
 function Mark({ width }: { width: number }) {
-  const k = width / 32
-  return (
-    <div
-      style={{
-        width,
-        height: width / 2,
-        borderRadius: 4 * k,
-        background: '#010604',
-        border: `${Math.max(1, k * 0.6)}px solid rgba(125,255,180,0.35)`,
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'center',
-        gap: 1.4 * k,
-        paddingLeft: 5 * k,
-      }}
-    >
-      {[15, 10, 6].map((w, i) => (
-        <div
-          key={w}
-          style={{ width: w * k, height: 1.8 * k, borderRadius: k, background: LENS, opacity: 1 - i * 0.3 }}
-        />
-      ))}
-    </div>
-  )
+  // biome-ignore lint/performance/noImgElement: ImageResponse draws plain elements, not next/image.
+  return <img src={MARK_SRC} width={width} height={width} alt="" />
 }
 
 /** A preview card: a kicker (the section), the title, a line of description. */
@@ -82,7 +63,7 @@ export async function ogImage({
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-        <Mark width={64} />
+        <Mark width={52} />
         <div style={{ display: 'flex', fontSize: 34, fontWeight: 600, letterSpacing: -1 }}>{SITE.name}</div>
         <div
           style={{ display: 'flex', fontFamily: 'Geist Mono', fontSize: 20, color: MUTED, letterSpacing: 2 }}

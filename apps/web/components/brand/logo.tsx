@@ -1,27 +1,39 @@
+import { MARK } from '@soba/brand'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 
+/** The 相 strokes on the 64 grid; `className` on a path lets the loader draw them in turn. */
+export function MarkStrokes({ pathClassName }: { pathClassName?: string }) {
+  return (
+    <g fill="none" stroke={MARK.ink} strokeWidth={MARK.stroke} strokeLinecap="round" strokeLinejoin="round">
+      {MARK.strokes.map((d) => (
+        <path key={d} d={d} className={pathClassName} pathLength={1} />
+      ))}
+    </g>
+  )
+}
+
 /**
- * Sōba's mark: a tiny lit lens (2:1, like the G2 display): three lines of green
- * light on black glass. It reads the same on light and dark backgrounds.
+ * Sōba's mark: 相 (from 相場, the market price) in deep ink on a pale mint
+ * tile, the same in both themes. A faint inner edge keeps the tile visible on
+ * the light theme's white header.
  */
 export function LogoMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 32 16" aria-hidden className={cn('h-4 w-8', className)}>
-      <rect x="0" y="0" width="32" height="16" rx="4" fill="var(--soba-lens-ground)" />
+    <svg viewBox="0 0 64 64" aria-hidden className={cn('size-7 shrink-0', className)}>
+      <rect width="64" height="64" rx={MARK.radius} fill={MARK.plate} />
       <rect
-        x="0.5"
-        y="0.5"
-        width="31"
-        height="15"
-        rx="3.5"
+        x="1"
+        y="1"
+        width="62"
+        height="62"
+        rx={MARK.radius - 1}
         fill="none"
-        stroke="var(--soba-lens)"
-        strokeOpacity="0.22"
+        stroke={MARK.ink}
+        strokeOpacity="0.12"
+        strokeWidth="2"
       />
-      <rect x="5" y="4" width="15" height="1.8" rx="0.9" fill="var(--soba-lens)" />
-      <rect x="5" y="7.2" width="10" height="1.8" rx="0.9" fill="var(--soba-lens)" fillOpacity="0.7" />
-      <rect x="5" y="10.4" width="6" height="1.8" rx="0.9" fill="var(--soba-lens)" fillOpacity="0.4" />
+      <MarkStrokes />
     </svg>
   )
 }

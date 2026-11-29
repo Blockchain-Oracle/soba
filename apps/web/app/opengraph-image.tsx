@@ -28,7 +28,7 @@ export default function OpengraphImage() {
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: 34, fontWeight: 700 }}>
         {/* biome-ignore lint/performance/noImgElement: ImageResponse draws plain elements, not next/image. */}
-        <img src={MARK} width={64} height={32} alt="" />
+        <img src={MARK} width={48} height={48} alt="" />
         Sōba
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>

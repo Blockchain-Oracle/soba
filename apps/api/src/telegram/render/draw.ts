@@ -114,7 +114,7 @@ export function stage(
     },
     box(
       { alignItems: 'center', justifyContent: 'space-between' },
-      box({ alignItems: 'center', gap: 14, fontSize: 30 }, img(MARK, 56, { height: 28 }), 'Sōba'),
+      box({ alignItems: 'center', gap: 14, fontSize: 30 }, img(MARK, 44), 'Sōba'),
       box(
         { alignItems: 'center', gap: 12, fontSize: 24, color: MUTED },
         ...(opts.right ?? []),

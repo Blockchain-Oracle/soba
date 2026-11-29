@@ -16,14 +16,14 @@ const openApp: LinkItemType = {
   ),
 }
 
-/** The bar on every page: the lit-lens mark, "Sōba / docs", the source on GitHub, the theme switch, and the app. */
+/** The bar on every page: the 相 mark, "Sōba / docs", the source on GitHub, the theme switch, and the app. */
 export function baseOptions(): BaseLayoutProps {
   return {
     githubUrl: SITE.repo,
     nav: {
       title: (
         <span className="flex items-center gap-2.5">
-          <SobaMark width={30} />
+          <SobaMark width={26} />
           <span className="text-[17px] font-semibold tracking-[-0.03em] text-ink">{SITE.name}</span>
           <span className="label-mono hidden sm:inline">/ docs</span>
         </span>

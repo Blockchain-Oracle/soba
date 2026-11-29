@@ -2,7 +2,7 @@
   "package_id": "trade.soba.glasses",
   "edition": "202601",
   "name": "Soba",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "min_sdk_version": "0.0.16",
   "entrypoint": "index.html",
   "permissions": [

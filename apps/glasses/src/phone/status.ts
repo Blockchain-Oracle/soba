@@ -64,8 +64,8 @@ const state: PhoneState = {
   lastOnlineAt: null,
 }
 
-/** Sōba's mark, as on the website: a tiny lit lens, three lines of green light on black glass. */
-const MARK = `<svg viewBox="0 0 32 16" aria-hidden="true"><rect width="32" height="16" rx="4" fill="#010604"/><rect x="0.5" y="0.5" width="31" height="15" rx="3.5" fill="none" stroke="#7dffb4" stroke-opacity="0.22"/><rect x="5" y="4" width="15" height="1.8" rx="0.9" fill="#7dffb4"/><rect x="5" y="7.2" width="10" height="1.8" rx="0.9" fill="#7dffb4" fill-opacity="0.7"/><rect x="5" y="10.4" width="6" height="1.8" rx="0.9" fill="#7dffb4" fill-opacity="0.4"/></svg>`
+/** Sōba's mark, as on the website: 相 (from 相場, the market price) in deep ink on a pale mint tile. */
+const MARK = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#e3f1e9"/><g fill="none" stroke="#1c2523" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 22.5H28.5"/><path d="M19 11V53"/><path d="M18.5 24.5C16.5 31 13.5 36.5 9.5 41"/><path d="M19.5 26.5C22.5 29.5 25.5 32.5 28 35.5"/><path d="M38 13H52A2.5 2.5 0 0 1 54.5 15.5V48.5A2.5 2.5 0 0 1 52 51H38A2.5 2.5 0 0 1 35.5 48.5V15.5A2.5 2.5 0 0 1 38 13Z"/><path d="M35.5 26H54.5"/><path d="M35.5 38.5H54.5"/></g></svg>`
 
 /** App logos ship inside the plugin (it may only reach Sōba's API). */
 const LOGO: Record<VenueId, string> = {

@@ -20,32 +20,73 @@ export const BRAND = {
 } as const
 
 /**
- * The mark: a tiny lit lens (2:1 like the G2 display) with three lines of
- * light. `x`, `y`, `w` place it inside a larger drawing (the QR's centre).
+ * The mark: 相, the first character of 相場 (the market price, and Sōba's
+ * name). It is drawn from 木, a tree, and 目, an eye; the Shuowen dictionary
+ * defines it as "to look closely". Strokes on a 64 grid, deep ink on a pale
+ * mint tile. The tree's four strokes come first, then the eye's three.
  */
-export function markSvg(x = 0, y = 0, w = 32): string {
-  const s = w / 32
-  const r = (rx: number, ry: number, rw: number, rh: number, round: number, fill: string, opacity = 1) =>
-    `<rect x="${x + rx * s}" y="${y + ry * s}" width="${rw * s}" height="${rh * s}" rx="${round * s}" fill="${fill}"${
-      opacity < 1 ? ` fill-opacity="${opacity}"` : ''
-    }/>`
-  return [
-    r(0, 0, 32, 16, 4, BRAND.lensGround),
-    r(5, 4, 15, 1.8, 0.9, BRAND.lens),
-    r(5, 7.2, 10, 1.8, 0.9, BRAND.lens, 0.7),
-    r(5, 10.4, 6, 1.8, 0.9, BRAND.lens, 0.4),
-  ].join('')
-}
+export const MARK = {
+  /** The tile: pale mint, the lit text in the glasses render. */
+  plate: '#e3f1e9',
+  /** The strokes: the render's deep fog. */
+  ink: '#1c2523',
+  /** Stroke width on the 64 grid. */
+  stroke: 4.4,
+  /** Corner radius of a rounded tile on the 64 grid. */
+  radius: 15,
+  strokes: [
+    'M9.5 22.5H28.5',
+    'M19 11V53',
+    'M18.5 24.5C16.5 31 13.5 36.5 9.5 41',
+    'M19.5 26.5C22.5 29.5 25.5 32.5 28 35.5',
+    'M38 13H52A2.5 2.5 0 0 1 54.5 15.5V48.5A2.5 2.5 0 0 1 52 51H38A2.5 2.5 0 0 1 35.5 48.5V15.5A2.5 2.5 0 0 1 38 13Z',
+    'M35.5 26H54.5',
+    'M35.5 38.5H54.5',
+  ],
+  /**
+   * The mark redrawn for a 12 × 12 grid (`#` lit): the Even Hub store icon is
+   * 24 px drawn in 2 × 2 blocks, where the strokes above would blur.
+   */
+  pixels: [
+    '...#........',
+    '...#...#####',
+    '.#####.#...#',
+    '...#...#...#',
+    '..###..#####',
+    '.#.#.#.#...#',
+    '#..#...#...#',
+    '...#...#####',
+    '...#...#...#',
+    '...#...#...#',
+    '...#...#####',
+    '...#........',
+  ],
+} as const
 
-/** The mark alone as an SVG document, `w` wide (the share image's logo). */
-export function markDocument(w = 32): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${w / 2}" width="${w}" height="${w / 2}">${markSvg(0, 0, w)}</svg>`
+/** The 相 strokes alone, on the 64 grid, in `ink`. */
+export function glyphSvg(ink: string = MARK.ink): string {
+  return `<g fill="none" stroke="${ink}" stroke-width="${MARK.stroke}" stroke-linecap="round" stroke-linejoin="round">${MARK.strokes
+    .map((d) => `<path d="${d}"/>`)
+    .join('')}</g>`
 }
 
 /**
- * The app icon: three lines of green light on black glass. `rounded` draws
- * the favicon's own corners and faint rim; home-screen icons stay square
- * because the phone rounds them itself. `title` names it for the browser tab;
+ * The mark as a tile `w` wide, placed at `x`, `y` inside a larger drawing
+ * (the QR's centre).
+ */
+export function markSvg(x = 0, y = 0, w = 32): string {
+  return `<g transform="translate(${x} ${y}) scale(${w / 64})"><rect width="64" height="64" rx="${MARK.radius}" fill="${MARK.plate}"/>${glyphSvg()}</g>`
+}
+
+/** The mark alone as an SVG document, `w` square (the share images' logo). */
+export function markDocument(w = 32): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${w}" height="${w}">${markSvg(0, 0, 64)}</svg>`
+}
+
+/**
+ * The app icon: 相 on the mint tile. `rounded` draws the favicon's own
+ * corners; home-screen icons and the Telegram photo stay square because the
+ * phone or Telegram rounds them itself. `title` names it for the browser tab;
  * images drawn from it leave it out (their encoder takes Latin-1 only, and
  * "ō" isn't).
  */
@@ -56,15 +97,9 @@ export function iconSvg({
   rounded?: boolean
   title?: boolean
 } = {}): string {
-  const line = (y: number, w: number, opacity: number) =>
-    `<rect x="7" y="${y}" width="${w}" height="3" rx="1.5" fill="${BRAND.lens}"${
-      opacity < 1 ? ` fill-opacity="${opacity}"` : ''
-    }/>`
-  const plate = rounded
-    ? `<rect width="32" height="32" rx="8" fill="${BRAND.lensGround}"/><rect x="0.75" y="0.75" width="30.5" height="30.5" rx="7.25" fill="none" stroke="${BRAND.lens}" stroke-opacity="0.25" stroke-width="1.5"/>`
-    : `<rect width="32" height="32" fill="${BRAND.lensGround}"/>`
+  const plate = `<rect width="64" height="64"${rounded ? ` rx="${MARK.radius}"` : ''} fill="${MARK.plate}"/>`
   const name = title ? `<title>${BRAND.name}</title>` : ''
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${name}${plate}${line(10, 18, 1)}${line(15, 12, 0.7)}${line(20, 7, 0.4)}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${name}${plate}${glyphSvg()}</svg>`
 }
 
 export interface QrOptions {
@@ -80,7 +115,7 @@ export interface QrOptions {
 
 /**
  * A branded QR code as an SVG string: rounded dots, rounded violet eyes, and
- * the lens mark in a clear centre. Error correction H keeps it readable with
+ * the 相 mark in a clear centre. Error correction H keeps it readable with
  * the centre covered (the mark takes well under the 30% H can lose).
  */
 export function qrSvg(text: string, options: QrOptions = {}): string {
@@ -122,10 +157,7 @@ export function qrSvg(text: string, options: QrOptions = {}): string {
     ].join('')
   }
   const markW = hole - 1
-  const mark =
-    options.mark === false
-      ? ''
-      : markSvg(holeStart + quiet + 0.5, holeStart + quiet + (hole - markW / 2) / 2, markW)
+  const mark = options.mark === false ? '' : markSvg(holeStart + quiet + 0.5, holeStart + quiet + 0.5, markW)
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" shape-rendering="geometricPrecision">`,
     `<rect width="${total}" height="${total}" rx="${quiet}" fill="${background}"/>`,

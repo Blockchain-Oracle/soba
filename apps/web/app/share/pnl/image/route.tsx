@@ -37,7 +37,7 @@ export function GET(request: Request) {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 30, fontWeight: 700 }}>
           {/* biome-ignore lint/performance/noImgElement: ImageResponse draws plain elements, not next/image. */}
-          <img src={MARK} width={56} height={28} alt="" />
+          <img src={MARK} width={44} height={44} alt="" />
           Sōba
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 26, color: '#a3b2ad' }}>

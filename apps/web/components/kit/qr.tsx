@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
- * Sōba's branded QR code (rounded dots, violet eyes, the lens mark in the
+ * Sōba's branded QR code (rounded dots, violet eyes, the 相 mark in the
  * middle), on a white plate in both themes: scanners need dark on light.
  */
 export function BrandQR({ value, label, className }: { value: string; label: string; className?: string }) {
