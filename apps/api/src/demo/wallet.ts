@@ -54,9 +54,13 @@ export function isServerWallet(conn: Pick<ConnectionRow, 'meta'>): boolean {
   return conn.meta.custody === 'server'
 }
 
-/** What to call a wallet connection: the demo wallet by its own name, any other by its app. */
+/**
+ * What to call a wallet connection: the demo wallet by its own name and its coin (it has an ETH
+ * side and a TON side, both shown), any other by its app's.
+ */
 export function walletName(conn: Pick<ConnectionRow, 'venue' | 'meta'>): string {
-  return isServerWallet(conn) ? DEMO_WALLET.name : VENUES[conn.venue].name
+  if (!isServerWallet(conn)) return VENUES[conn.venue].name
+  return `${DEMO_WALLET.name} · ${conn.venue === 'gram' ? 'TON' : 'ETH'}`
 }
 
 /** The EVM network a wallet receives test coins on in Demo: the demo wallet's own, or Base Sepolia. */

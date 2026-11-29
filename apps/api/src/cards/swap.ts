@@ -5,7 +5,7 @@ import { where } from './open'
 
 /** Who approves: the person in their wallet app, or Sōba for its own demo wallet (no app to open). */
 function approveLine(wallet: string, prompts: number): string {
-  if (wallet === DEMO_WALLET_NAME) return 'Sōba signs it from the demo wallet'
+  if (wallet.startsWith(DEMO_WALLET_NAME)) return 'Sōba signs it from the demo wallet'
   return prompts > 1 ? `Approve twice in ${wallet}` : `Approve in ${wallet}`
 }
 

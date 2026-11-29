@@ -3347,14 +3347,18 @@ export class UserLive {
       await this.syncing
       await this.settle(LIVE.firstReadWaitMs)
       this.calls = await armedCalls(this.userId)
-      return await this.executeCopy(callId, connectionId)
+      return await this.executeCopy(callId, connectionId, 'telegram')
     } finally {
       release()
     }
   }
 
   /** Copy a call on one app: margin and leverage from the presets, the call's stop and first target. */
-  private async executeCopy(callId: string, connectionId: string): Promise<Executed> {
+  private async executeCopy(
+    callId: string,
+    connectionId: string,
+    via: 'lens' | 'telegram' = 'lens',
+  ): Promise<Executed> {
     const call = this.calls.find((c) => c.id === callId)
     const entry = this.watches.get(connectionId)
     const title = entry ? walletName(entry.conn) : 'Telegram call'
@@ -3396,6 +3400,7 @@ export class UserLive {
       instrument: call.symbol,
       clientRef,
       detail: {
+        via,
         callId: call.id,
         call: headline(ticketFromRow(call)),
         from: call.sourceTitle,
