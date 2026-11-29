@@ -93,8 +93,8 @@ export function TryLens() {
             Now use it.
           </h2>
           <p className="mt-3 max-w-[440px] text-lg text-on-stage-dim">
-            A real lens on demo accounts Sōba lends you. Move, open, read back, send. No glasses, no
-            sign-up, no real money.
+            A real lens on demo accounts Sōba lends you. Move, open, read back, send. No glasses, no sign-up,
+            no real money.
           </p>
           <div className="mt-6 flex flex-wrap gap-2.5">
             {member ? (

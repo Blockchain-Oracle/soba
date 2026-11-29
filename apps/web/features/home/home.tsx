@@ -2,19 +2,22 @@
 
 import { ChartCandlestick, Plus } from 'lucide-react'
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
+import { GlassesHome } from '@/components/glasses/glasses-home'
+import { useGlasses } from '@/components/glasses/glasses-provider'
 import { PageLayout, SectionHeader } from '@/components/kit/page-layout'
-import { GlassesCard } from '@/components/overview/glasses-card'
 import { WatchlistCard } from '@/components/overview/watchlist-card'
+import { useShell } from '@/components/shell/shell-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useConnectDialog } from '@/features/connect/connect-dialog'
 import { authClient, isGuest } from '@/lib/auth-client'
-import { usePortfolio } from '@/lib/queries'
+import { useMe, usePortfolio } from '@/lib/queries'
 import { DEFAULT_TRADE_COIN, tradeRoute } from '@/lib/routes'
-import { AskCard } from './ask-card'
 import { FirstRun } from './first-run'
+import { JustHappened } from './just-happened'
 import { NeedsYou } from './needs-you'
 import { Total } from './total'
+import { TryThis } from './try-this'
 import { YourApps } from './your-apps'
 
 /** One large, plain action tile. */
@@ -51,29 +54,48 @@ function Tile({
 }
 
 /**
- * Home: how you're doing across every app, what needs you, and each app one
- * tap away (D1). The glasses' live lens sits beside it: Sōba's own surface.
+ * Home is the glasses. They open first, real lens and all, and you use them
+ * right here: the temple pads, Talk (this browser's mic), or typing to them.
+ * Beside them, what just happened (wherever it came from) and what needs you;
+ * on a demo account, the three things to try. Your total and apps follow.
  */
 export function Home() {
   const portfolio = usePortfolio('me')
   const openConnect = useConnectDialog()
+  const glasses = useGlasses()
+  const { talkAt, takePendingQuestion } = useShell()
+  const me = useMe()
   const connections = portfolio.data?.connections ?? []
   const hasApps = connections.length > 0
-  // Trying Sōba: the lent apps are set up already; linking glasses and Telegram come with signing up.
-  const trying = isGuest(authClient.useSession().data?.user)
+  const user = authClient.useSession().data?.user
+  // Trying Sōba: the demo apps are set up already; linking a G2 and Telegram come with signing up.
+  const trying = isGuest(user)
+  const demo = me.data?.viewMode === 'test'
+
+  // "Talk to your glasses" from anywhere (the sidebar, ⌘J, a page's chip): a question is said
+  // to the glasses at once; without one, typing to the glasses gets the keyboard.
+  const handled = useRef(0)
+  useEffect(() => {
+    if (!talkAt || talkAt === handled.current || !glasses) return
+    handled.current = talkAt
+    const question = takePendingQuestion()
+    if (question) glasses.say(question)
+    else document.querySelector<HTMLInputElement>('input[aria-label="Type to your glasses"]')?.focus()
+  }, [talkAt, glasses, takePendingQuestion])
 
   return (
     <PageLayout
       rail={
         <>
-          <GlassesCard />
-          <AskCard connections={connections} />
+          <JustHappened />
+          <NeedsYou connections={connections} />
+          {demo ? <TryThis /> : null}
           <WatchlistCard />
         </>
       }
     >
+      {glasses ? <GlassesHome glasses={glasses} member={!trying} /> : null}
       <Total />
-      <NeedsYou connections={connections} />
       {/* With nothing connected the total itself offers Connect: no second set of buttons. */}
       {hasApps && (
         <div className="grid grid-cols-2 gap-3">

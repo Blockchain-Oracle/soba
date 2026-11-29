@@ -9,10 +9,12 @@ import {
   type ServerMessage,
   SOCKET,
   type Tips,
+  VOICE,
 } from '@soba/core'
 import { Navigator } from '@soba/glass-format/navigator'
 import { connectSocket, type Socket } from '@soba/glass-format/socket'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { type MicFailure, micFailureOf, openMic } from '@/lib/browser-mic'
 import { API_ORIGIN } from '@/lib/config'
 
 /**
@@ -49,6 +51,14 @@ export interface VirtualGlasses {
   passive: boolean
   /** What the menu's switches say now (Pause or Resume). */
   menuState: () => { paused: boolean; mode?: 'live' | 'test' }
+  /**
+   * Hold to talk with the browser's microphone: start on the press, end on the
+   * release. Audio goes to the same voice session the G2 uses (16 kHz PCM), so
+   * the lens shows the live caption and then the answer or read-back.
+   */
+  talk: { start: () => void; end: () => void }
+  /** Why the microphone didn't open (the browser refused it, or there is none). */
+  micError: MicFailure | null
 }
 
 function readSeen(): number {
@@ -69,6 +79,18 @@ export function useVirtualGlasses(enabled: boolean): VirtualGlasses {
   const tips = useRef<Tips>('auto')
   const reported = useRef('')
   const nav = useRef<Navigator | null>(null)
+  const stopMic = useRef<(() => void) | null>(null)
+  const opening = useRef(false)
+  const releasedEarly = useRef(false)
+  const tail = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [micError, setMicError] = useState<MicFailure | null>(null)
+  /** The mic goes off: a held press ended, the server answered, or the connection dropped. Refs only, so stable. */
+  const closeMic = useCallback(() => {
+    if (tail.current) clearTimeout(tail.current)
+    tail.current = null
+    stopMic.current?.()
+    stopMic.current = null
+  }, [])
   if (!nav.current) {
     nav.current = new Navigator({
       act: (cardId, actionId, requestId, terms) => {
@@ -102,12 +124,16 @@ export function useVirtualGlasses(enabled: boolean): VirtualGlasses {
           navigator.setDeck(message.cards)
           return
         case 'interrupt':
-          if (message.voice) setVoice('off')
+          if (message.voice) {
+            setVoice('off')
+            closeMic()
+          }
           navigator.showInterrupt(message.card, { open: message.open, voice: message.voice })
           return
         case 'voice':
           if (message.state === 'off') {
             setVoice('off')
+            closeMic()
             navigator.voiceEnd()
           } else navigator.voiceHeard(message.state, message.text)
           return
@@ -136,8 +162,8 @@ export function useVirtualGlasses(enabled: boolean): VirtualGlasses {
           redraw((n) => n + 1)
           return
         case 'error':
-          // The guest's hour is up (or the cookie is gone): the page shows it; the lens says so too.
-          navigator.showInterrupt(notice(['Sōba can’t open the sandbox', message.message.slice(0, 40)]))
+          // The demo's hour is up (or the cookie is gone): the page shows it; the lens says so too.
+          navigator.showInterrupt(notice(['Sōba can’t open these glasses', message.message.slice(0, 40)]))
           return
         default:
           return
@@ -151,7 +177,7 @@ export function useVirtualGlasses(enabled: boolean): VirtualGlasses {
           t: 'hello',
           web: true,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          appVersion: 'sandbox',
+          appVersion: 'web',
           launchSource: 'unknown',
         })
       },
@@ -169,10 +195,11 @@ export function useVirtualGlasses(enabled: boolean): VirtualGlasses {
     const ticker = setInterval(() => redraw((n) => n + 1), 1_000)
     return () => {
       clearInterval(ticker)
+      closeMic()
       socket.current?.close()
       socket.current = null
     }
-  }, [enabled, navigator])
+  }, [enabled, navigator, closeMic])
 
   const view = navigator.view({
     now: Date.now(),
@@ -199,10 +226,55 @@ export function useVirtualGlasses(enabled: boolean): VirtualGlasses {
 
   const cancelVoice = useCallback(() => {
     if (!navigator.inVoice) return
+    closeMic()
     socket.current?.send({ t: 'voiceCancel' })
     navigator.voiceEnd()
     setVoice('off')
-  }, [navigator])
+  }, [navigator, closeMic])
+
+  /** Release (or the mic failing): keep listening a moment for the last syllable, then hand over. */
+  const talkEnd = useCallback(() => {
+    if (opening.current) {
+      releasedEarly.current = true
+      return
+    }
+    if (!stopMic.current || tail.current) return
+    navigator.voiceHeard('thinking')
+    setVoice('thinking')
+    tail.current = setTimeout(() => {
+      tail.current = null
+      closeMic()
+      socket.current?.send({ t: 'voice', on: false })
+    }, VOICE.tailMs)
+  }, [navigator, closeMic])
+
+  const talkStart = useCallback(() => {
+    if (!navigator.canTalk || navigator.inVoice || opening.current) return
+    setMicError(null)
+    setLastInput({ what: 'long', at: Date.now() })
+    navigator.voiceStart('hold')
+    setVoice('listening')
+    if (socket.current?.send({ t: 'voice', on: true }) === false) {
+      navigator.voiceEnd()
+      setVoice('off')
+      return
+    }
+    opening.current = true
+    releasedEarly.current = false
+    void openMic((pcm) => socket.current?.sendBinary(pcm))
+      .then((stop) => {
+        stopMic.current = stop
+        opening.current = false
+        if (releasedEarly.current) talkEnd()
+      })
+      .catch((error: unknown) => {
+        opening.current = false
+        setMicError(micFailureOf(error))
+        socket.current?.send({ t: 'voiceCancel' })
+        navigator.voiceEnd()
+        setVoice('off')
+      })
+  }, [navigator, talkEnd])
 
   const gesture = useCallback(
     (g: Gesture) => {
@@ -271,6 +343,8 @@ export function useVirtualGlasses(enabled: boolean): VirtualGlasses {
     lastInput,
     passive: navigator.passive,
     menuState: () => navigator.menuState(),
+    talk: { start: talkStart, end: talkEnd },
+    micError,
   }
 }
 

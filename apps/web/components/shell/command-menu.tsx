@@ -84,10 +84,10 @@ export function CommandMenu() {
                   <SiriOrb size={16} />
                   {query.trim() ? (
                     <span className="truncate">
-                      Ask Sōba: <span className="text-ink">“{query.trim()}”</span>
+                      Say to your glasses: <span className="text-ink">“{query.trim()}”</span>
                     </span>
                   ) : (
-                    'Ask Sōba'
+                    'Talk to your glasses'
                   )}
                   <span className="ml-auto flex gap-0.5">
                     <Kbd>⌘</Kbd>

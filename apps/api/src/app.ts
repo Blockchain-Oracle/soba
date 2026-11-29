@@ -144,16 +144,17 @@ app.get('/health', (c) => c.json({ ok: true, service: 'soba-api', at: Date.now()
 
 /**
  * The glasses plugin. Auth happens inside the socket (pairing or a stored
- * token). The sandbox's virtual glasses (a browser tab on our own website)
- * are the one exception: a guest's session cookie, read here at the upgrade,
- * only from the website's origin (so no other site can open a guest's socket).
+ * token). The website's own glasses (a browser tab on usesoba.xyz: demo
+ * glasses for a visitor or a member) are the one exception: the session cookie,
+ * read here at the upgrade, only from the website's origin (so no other site
+ * can open someone's socket).
  */
 app.get(
   SOCKET.path,
   async (c, next) => {
     if (c.req.header('origin') === env.WEB_ORIGIN && c.req.header('cookie')) {
       const session = await auth.api.getSession({ headers: c.req.raw.headers }).catch(() => null)
-      if (session && isGuest(session.user)) c.set('guestSession', session)
+      if (session) c.set('guestSession', session)
     }
     await next()
   },

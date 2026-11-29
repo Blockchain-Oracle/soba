@@ -5,6 +5,8 @@ import { usePathname, useRouter } from 'next/navigation'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Toaster } from 'sonner'
 import { LiveProvider } from '@/components/app/live'
+import { DockedLens } from '@/components/glasses/docked-lens'
+import { GlassesProvider } from '@/components/glasses/glasses-provider'
 import { PrivacyProvider } from '@/components/kit/privacy'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -19,7 +21,6 @@ import { authClient, isGuest } from '@/lib/auth-client'
 import type { Source } from '@/lib/queries'
 import { ROUTES } from '@/lib/routes'
 import { useMediaQuery } from '@/lib/use-media-query'
-import { AskPanel } from './ask-panel'
 import { CommandMenu } from './command-menu'
 import { MobileNav } from './mobile-nav'
 import { ShellStateProvider, useShell } from './shell-state'
@@ -65,14 +66,12 @@ function SidebarFrame({ children }: { children: ReactNode }) {
 }
 
 function ThemedToaster() {
-  const { askOpen } = useShell()
   const phone = useMediaQuery('(max-width: 767px)')
   return (
     <Toaster
       theme="dark"
-      // Out of Ask Sōba's way while it is open (its composer sits bottom-right); on phones
-      // from the top, clear of the tab bar and the trade page's Long / Short bar.
-      position={askOpen || phone ? 'top-center' : 'bottom-right'}
+      // From the top: clear of the docked glasses (bottom-right) and, on phones, the tab bar.
+      position={phone ? 'top-center' : 'top-right'}
       offset={24}
       mobileOffset={{ top: 12 }}
       // Every toast can be closed (alerts draw their own close; see kit/notice-toast).
@@ -107,8 +106,8 @@ export function ShellSkeleton() {
 
 /**
  * The frame every app page sits in: sidebar, top bar, the page, a
- * slim footer; on phones a tab bar instead of the sidebar. Ask Sōba and the
- * command menu live here so they open from anywhere.
+ * slim footer; on phones a tab bar instead of the sidebar. The command menu
+ * lives here so it opens from anywhere; talking goes to the glasses on Home.
  */
 function ShellFrame({
   source,
@@ -137,8 +136,8 @@ function ShellFrame({
               </main>
             </div>
             <MobileNav />
-            <AskPanel />
             <CommandMenu />
+            <DockedLens />
             <ThemedToaster />
           </SidebarFrame>
         </TooltipProvider>
@@ -174,9 +173,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         <ConnectProvider>
           <AddMoneyProvider>
             {/* A visitor trying Sōba sees whose accounts these are, and the way to make it theirs. */}
-            <ShellFrame source="me" banner={isGuest(session.user) ? <TryStrip /> : undefined}>
-              {children}
-            </ShellFrame>
+            <GlassesProvider enabled>
+              <ShellFrame source="me" banner={isGuest(session.user) ? <TryStrip /> : undefined}>
+                {children}
+              </ShellFrame>
+            </GlassesProvider>
           </AddMoneyProvider>
         </ConnectProvider>
       </LiveProvider>

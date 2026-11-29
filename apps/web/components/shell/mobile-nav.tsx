@@ -49,7 +49,7 @@ export function MobileNav() {
       <div className="flex items-center justify-center">
         <ShinyButton
           onClick={() => openAsk()}
-          aria-label="Ask Sōba"
+          aria-label="Talk to your glasses"
           className="size-12 justify-center rounded-full"
         >
           <SiriOrb size={26} />

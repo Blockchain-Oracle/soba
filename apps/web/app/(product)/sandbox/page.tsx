@@ -1,12 +1,11 @@
-import type { Metadata } from 'next'
-import { SandboxPage } from '@/components/sandbox/sandbox-page'
+import { redirect } from 'next/navigation'
+import { ROUTES } from '@/lib/routes'
 
-export const metadata: Metadata = {
-  title: 'Sandbox',
-  description:
-    'Try Sōba with demo money on live Hyperliquid prices: virtual glasses, the real app, no sign-up.',
-}
-
+/**
+ * The old sandbox ran on pretend money. Trying Sōba is now a demo account on
+ * real test networks, with its glasses on Home: this address leads there.
+ * (The sandbox's parts live on in the glasses: components/glasses.)
+ */
 export default function Page() {
-  return <SandboxPage />
+  redirect(ROUTES.try)
 }

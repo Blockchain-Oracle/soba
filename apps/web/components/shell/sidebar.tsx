@@ -81,7 +81,7 @@ function NavLink({ item }: { item: NavItem }) {
 }
 
 /**
- * Ask Sōba: first in the sidebar, the one control with the iridescent border
+ * Talk to your glasses: first in the sidebar, the one control with the iridescent border
  *. ⌘J from anywhere.
  */
 function AskSobaButton() {
@@ -94,7 +94,7 @@ function AskSobaButton() {
         if (isMobile) setOpenMobile(false)
         openAsk()
       }}
-      aria-label={collapsed ? 'Ask Sōba' : undefined}
+      aria-label={collapsed ? 'Talk to your glasses' : undefined}
       aria-keyshortcuts="Meta+J"
       data-tour="ask"
       className={cn(
@@ -105,14 +105,14 @@ function AskSobaButton() {
       <SiriOrb size={20} />
       {!collapsed && (
         <>
-          <span>Ask Sōba</span>
+          <span>Talk to your glasses</span>
           <Kbd className="ml-auto max-md:hidden">⌘J</Kbd>
         </>
       )}
     </ShinyButton>
   )
   return collapsed ? (
-    <Tip label="Ask Sōba · ⌘J" side="right">
+    <Tip label="Talk to your glasses · ⌘J" side="right">
       {button}
     </Tip>
   ) : (
@@ -198,7 +198,7 @@ function YourApps() {
 
 /**
  * The app's sidebar, laid out as
- * brand and collapse, Ask Sōba, the main places, your apps (each one's own
+ * brand and collapse, Talk to your glasses, the main places, your apps (each one's own
  * page), setup, then Settings. It collapses to an icon rail at any width
  * (the button or ⌘B); on phones the same content opens as a sheet from the
  * tab bar's More.

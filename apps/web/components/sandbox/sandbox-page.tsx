@@ -191,8 +191,8 @@ function Room({ started }: { started: Started }) {
         className={cn('h-60 rounded-xl', cue === 'chart' && 'cue-ring')}
       />
       <p className="text-2xs text-faint">
-        Live Hyperliquid prices. Drag the green line: your demo account moves with it, and so does
-        everything Sōba watches.
+        Live Hyperliquid prices. Drag the green line: your demo account moves with it, and so does everything
+        Sōba watches.
       </p>
     </section>
   )

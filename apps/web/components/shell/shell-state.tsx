@@ -1,15 +1,21 @@
 'use client'
 
+import { usePathname, useRouter } from 'next/navigation'
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { Source } from '@/lib/queries'
+import { ROUTES } from '@/lib/routes'
 
 interface ShellState {
   /** Whose numbers the shell shows: the signed-in account, or the public demo. */
   source: Source
-  askOpen: boolean
-  /** Open Ask Sōba, optionally with a question already asked. */
+  /**
+   * Talk to your glasses: Home's glasses take it (there is no chat). With a
+   * question, it's said to the glasses at once; without, "Type to your glasses"
+   * gets the keyboard. From another page, Home opens first.
+   */
   openAsk: (question?: string) => void
-  closeAsk: () => void
+  /** When openAsk was last called: Home's glasses act on each new one. */
+  talkAt: number
   /** A question handed over by a chip or a page ("Ask about this position"). */
   pendingQuestion: string | null
   takePendingQuestion: () => string | null
@@ -24,15 +30,21 @@ const ShellContext = createContext<ShellState | null>(null)
  * its own (the SidebarProvider; see app-shell).
  */
 export function ShellStateProvider({ source, children }: { source: Source; children: ReactNode }) {
-  const [askOpen, setAskOpen] = useState(false)
   const [pendingQuestion, setPending] = useState<string | null>(null)
   const [commandOpen, setCommandOpen] = useState(false)
+  const [talkAt, setTalkAt] = useState(0)
+  const router = useRouter()
+  const pathname = usePathname()
 
-  const openAsk = useCallback((question?: string) => {
-    if (question) setPending(question)
-    setCommandOpen(false)
-    setAskOpen(true)
-  }, [])
+  const openAsk = useCallback(
+    (question?: string) => {
+      setPending(question ?? null)
+      setCommandOpen(false)
+      setTalkAt(Date.now())
+      if (pathname !== ROUTES.app) router.push(ROUTES.app)
+    },
+    [pathname, router],
+  )
 
   // ⌘K opens the command menu, ⌘J opens Ask Sōba, from anywhere in the app.
   useEffect(() => {
@@ -44,19 +56,17 @@ export function ShellStateProvider({ source, children }: { source: Source; child
         setCommandOpen((open) => !open)
       } else if (key === 'j') {
         event.preventDefault()
-        setAskOpen((open) => !open)
+        openAsk()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [openAsk])
 
   const value = useMemo<ShellState>(
     () => ({
       source,
-      askOpen,
       openAsk,
-      closeAsk: () => setAskOpen(false),
       pendingQuestion,
       takePendingQuestion: () => {
         const q = pendingQuestion
@@ -65,8 +75,9 @@ export function ShellStateProvider({ source, children }: { source: Source; child
       },
       commandOpen,
       setCommandOpen,
+      talkAt,
     }),
-    [source, askOpen, openAsk, pendingQuestion, commandOpen],
+    [source, openAsk, pendingQuestion, commandOpen, talkAt],
   )
   return <ShellContext.Provider value={value}>{children}</ShellContext.Provider>
 }

@@ -104,7 +104,7 @@ export class GlassesConnection implements GlassesSink {
     send: (message) => this.send(message),
     target: () => {
       if (this.session && this.live)
-        return { engine: this.live, sink: this, demo: false, guest: this.web !== null }
+        return { engine: this.live, sink: this, demo: false, guest: isGuest(this.session.user) }
       return null
     },
   })
@@ -398,7 +398,7 @@ export class GlassesConnection implements GlassesSink {
    */
   private async onWebHello(): Promise<void> {
     if (!this.web) {
-      this.send({ t: 'error', code: 'not_signed_in', message: 'Open the sandbox first.' })
+      this.send({ t: 'error', code: 'not_signed_in', message: 'Open Sōba on the website first.' })
       return
     }
     await this.setSession(this.web, null)
@@ -426,7 +426,7 @@ export class GlassesConnection implements GlassesSink {
       case 'device.unlink':
         // The sandbox's glasses are the guest itself: nothing to unlink, the hour ends on its own.
         if (this.web)
-          this.finish(requestId, false, 'glasses', ['Not in the sandbox', 'Sign up to link real glasses'])
+          this.finish(requestId, false, 'glasses', ['These are the website’s glasses', 'Unlink a G2 in Settings'])
         else await this.unlink(requestId)
         return
       default: {
