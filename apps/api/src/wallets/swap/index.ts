@@ -1,4 +1,3 @@
-import { VENUES } from '@soba/core'
 import { formatQty } from '../../cards/numbers'
 import type { ConnectionRow } from '../../connections/repo'
 import { isServerWallet, serverEvmSendTx, serverTonSend, walletName } from '../../demo/wallet'

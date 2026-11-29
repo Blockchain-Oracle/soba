@@ -142,7 +142,11 @@ export async function runSend(
       const landed = await waitForTonTx(boc, conn.mode)
       return landed
         ? { ok: true, headline, detail: 'Confirmed on TON', url: landed.url, ref: landed.hash }
-        : { ok: true, headline, detail: server ? 'Sent; landing on TON shortly' : 'Approved; landing on TON shortly' }
+        : {
+            ok: true,
+            headline,
+            detail: server ? 'Sent; landing on TON shortly' : 'Approved; landing on TON shortly',
+          }
     }
     if (!chain) throw new Error('Unknown network')
     const topic = String(conn.meta.topic ?? '')

@@ -1,10 +1,11 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { liveConnections } from '../connections/repo'
 import { db } from '../db/client'
-import { connection, telegramLink, watchItem } from '../db/schema'
+import { connection, telegramLink, user, watchItem } from '../db/schema'
 import { dropLive, peekLive } from '../live/user-live'
 import { setViewMode } from '../settings'
 import { moveGuestShortcuts } from '../shortcuts/repo'
+import { send as sendTelegram } from '../telegram/api'
 import { claimDemoHyperliquid } from './hyperliquid'
 import { claimDemoWallet } from './wallet'
 
@@ -25,7 +26,11 @@ export async function claimDemo(guestId: string, userId: string): Promise<void> 
       console.warn(`[demo] keeping the demo account: ${name} failed: ${String(error).slice(0, 160)}`)
     }
   }
-  await step('shortcuts', () => moveGuestShortcuts(guestId, userId))
+  // A demo account Sōba made for a Telegram chat or a pair of glasses reaches a browser only
+  // through a link, which anyone could pass on: signing up from it keeps the test money, never
+  // the chat or the shortcuts, so a forwarded link can't plant either in someone's account.
+  const passedOn = await madeForDevice(guestId)
+  if (!passedOn) await step('shortcuts', () => moveGuestShortcuts(guestId, userId))
   await step('hyperliquid', () => claimDemoHyperliquid(guestId, userId))
   await step('wallet', () => claimDemoWallet(guestId, userId))
   await step('seats', async () => {
@@ -48,6 +53,16 @@ export async function claimDemo(guestId: string, userId: string): Promise<void> 
         .onConflictDoNothing()
   })
   await step('telegram', async () => {
+    const [chat] = await db.select().from(telegramLink).where(eq(telegramLink.userId, guestId)).limit(1)
+    if (!chat) return
+    if (passedOn) {
+      // Ask the chat to link itself from the account it wants: the website's link code, its own tap.
+      await sendTelegram(
+        chat.chatId,
+        'Your demo was signed up on the website. To bring this chat along, open Settings → Telegram there and tap Open Telegram.',
+      ).catch(() => {})
+      return
+    }
     // The demo's chat becomes the member's, unless they already have one linked.
     const [mine] = await db.select().from(telegramLink).where(eq(telegramLink.userId, userId)).limit(1)
     if (!mine) await db.update(telegramLink).set({ userId }).where(eq(telegramLink.userId, guestId))
@@ -56,4 +71,10 @@ export async function claimDemo(guestId: string, userId: string): Promise<void> 
   // The guest is deleted next: stop its engine. The member's picks everything up now.
   dropLive(guestId)
   await peekLive(userId)?.modeChanged()
+}
+
+/** A guest Sōba made itself for glasses or a chat (`createGuest`), not by a browser's own anonymous sign-in. */
+async function madeForDevice(guestId: string): Promise<boolean> {
+  const [row] = await db.select({ email: user.email }).from(user).where(eq(user.id, guestId)).limit(1)
+  return row?.email.startsWith('guest-') ?? false
 }

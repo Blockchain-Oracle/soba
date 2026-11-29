@@ -43,6 +43,11 @@ async function walletOf(mnemonic: string) {
   return { key, wallet: WalletContractV4.create({ workchain: 0, publicKey: key.publicKey }) }
 }
 
+/** A friendly address carries its bounce flag; a raw one is a contract's, bounceable (TON Connect's rule). */
+function bounceOf(address: string): boolean {
+  return Address.isFriendly(address) ? Address.parseFriendly(address).isBounceable : true
+}
+
 /** A testnet address, the way wallets show it before first use (non-bounceable). */
 const friendly = (address: Address) => address.toString({ testOnly: true, bounceable: false })
 
@@ -83,8 +88,10 @@ export async function tonServerSend(input: {
     sendMode: input.carryAll ? SendMode.CARRY_ALL_REMAINING_BALANCE : SendMode.PAY_GAS_SEPARATELY,
     messages: input.messages.map((m) =>
       internal({
-        // A string keeps the address's own bounce flag: a fresh, undeployed recipient isn't bounced.
         to: m.address,
+        // @ton/core bounces by default whatever the address says: take the flag from a friendly
+        // address (a fresh, undeployed wallet is written non-bounceable, so its coins stay).
+        bounce: bounceOf(m.address),
         value: BigInt(m.amount),
         body: m.payload ? Cell.fromBase64(m.payload) : undefined,
         init: m.stateInit ? loadStateInit(Cell.fromBase64(m.stateInit).beginParse()) : undefined,

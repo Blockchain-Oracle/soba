@@ -1443,7 +1443,8 @@ export class UserLive {
   private receiveCard(conn: ConnectionRow, name: string): Card {
     const address = (conn.meta as { address?: string } | null)?.address ?? conn.accountRef
     const ton = conn.venue === 'gram'
-    const chain = conn.mode === 'test' ? (ton ? 'TON testnet' : testReceiveNetwork(conn)) : ton ? 'TON' : 'Base'
+    const chain =
+      conn.mode === 'test' ? (ton ? 'TON testnet' : testReceiveNetwork(conn)) : ton ? 'TON' : 'Base'
     const half = Math.ceil(address.length / 2)
     const linked = this.telegramLinked()
     return {
@@ -4437,7 +4438,7 @@ export class UserLive {
    * a tap on the lens. Asked tickets (Ask Sōba) can also be an alert or one of
    * the lens's own actions (a wallet send, a call copy, mute).
    */
-  async confirmTrade(id: string, timeZone?: string, via?: 'telegram'): Promise<TradeReceipt> {
+  async confirmTrade(id: string, timeZone?: string, from?: 'telegram'): Promise<TradeReceipt> {
     if (this.readOnly) {
       return {
         ok: false,
@@ -4452,8 +4453,12 @@ export class UserLive {
     const release = this.retain()
     try {
       await this.syncing
-      // Where the confirm came from, so Activity and Just happened name it (a chat, not the website).
-      const extra = held.heard ? { via: via ?? 'ask', heard: held.heard } : { via: via ?? 'web' }
+      // `via` is the policy surface (an Ask read-back is the website's or voice's, wherever it was
+      // confirmed); `from` only names where the tap came from, for Activity and Just happened.
+      const extra = {
+        ...(held.heard ? { via: 'ask', heard: held.heard } : { via: 'web' }),
+        ...(from ? { from } : {}),
+      }
       if (
         ticket.kind === 'alert' ||
         ticket.kind === 'shortcut' ||
@@ -4947,7 +4952,10 @@ export class UserLive {
         headline: server ? 'Sending from the demo wallet' : 'Waiting for wallet approval',
         lines: server
           ? ['Sōba signs it on the testnet', 'Status in Activity']
-          : [job.prompts > 1 ? `Open ${title}: approve twice` : `Open ${title} to approve`, 'Status in Activity'],
+          : [
+              job.prompts > 1 ? `Open ${title}: approve twice` : `Open ${title} to approve`,
+              'Status in Activity',
+            ],
       },
       ...(record ? { record } : { unsaved: true }),
     }

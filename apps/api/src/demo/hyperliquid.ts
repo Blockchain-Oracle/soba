@@ -1,5 +1,5 @@
 import { ExchangeClient, HttpTransport } from '@nktkas/hyperliquid'
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 import { createConnection, liveConnections, logActivity } from '../connections/repo'
 import { db } from '../db/client'
@@ -8,6 +8,7 @@ import { env } from '../env'
 import { deleteSecret, readSecret, storeSecret } from '../vault'
 import { AGENT_NAME, agentApprovalName, agentValidUntil } from '../venues/hyperliquid/agent'
 import { info } from '../venues/hyperliquid/clients'
+import { oneAtATime } from './serial'
 
 /**
  * A demo account's own Hyperliquid Testnet account.
@@ -20,8 +21,8 @@ import { info } from '../venues/hyperliquid/clients'
  * money goes back to the house, so the float keeps circulating.
  */
 export const DEMO_HL = {
-  /** Test USDC granted to each demo account (the house holds about 997). */
-  grantUsd: 100,
+  /** Test USDC granted to each demo account: two $25 copies or a few $20 trades, and the house's ~1,000 stretches to about 20 at once. */
+  grantUsd: 50,
   /** How long to wait for a grant to show on Hyperliquid. */
   arriveWithinMs: 20_000,
   pollMs: 1_000,
@@ -31,7 +32,8 @@ export const DEMO_HL = {
 } as const
 
 /** One send from the house at a time, across every surface (web, glasses, Telegram). */
-const HOUSE_LOCK = sql`select pg_advisory_xact_lock(hashtext('soba-demo-hl'))`
+/** House grants and returns, one at a time. */
+const houseQueue = oneAtATime()
 
 const testnet = new HttpTransport({ isTestnet: true })
 
@@ -81,8 +83,7 @@ export async function provisionDemoHyperliquid(userId: string): Promise<Result> 
   const existing = (await liveConnections(userId)).find((c) => c.venue === 'hyperliquid' && c.mode === 'test')
   if (existing) return { ok: true, connectionId: existing.id }
 
-  return db.transaction(async (tx) => {
-    await tx.execute(HOUSE_LOCK)
+  return houseQueue(async () => {
     // Rows are written outside this transaction: the money moves on Hyperliquid
     // whatever happens here, so what Sōba knows about it must never roll back.
     let [row] = await db.select().from(demoAccount).where(eq(demoAccount.userId, userId))
@@ -186,8 +187,9 @@ export async function returnDemoHyperliquid(userId: string): Promise<void> {
   if (!house || !row?.hlOwnerSecretId || row.state === 'returned') return
   await db.update(demoAccount).set({ state: 'returning' }).where(eq(demoAccount.userId, userId))
   const owner = privateKeyToAccount(hex(await readSecret(userId, row.hlOwnerSecretId)))
-  const free =
-    Math.floor(((await withdrawable(owner.address).catch(() => 0)) - DEMO_HL.returnDustUsd) * 100) / 100
+  // A failed read or send throws: the row stays 'returning' and the guest (with its key) is kept
+  // for the next sweep, rather than deleted with the money still on its wallet.
+  const free = Math.floor(((await withdrawable(owner.address)) - DEMO_HL.returnDustUsd) * 100) / 100
   if (free > 0) {
     try {
       await new ExchangeClient({ transport: testnet, wallet: owner }).usdSend({
@@ -196,7 +198,7 @@ export async function returnDemoHyperliquid(userId: string): Promise<void> {
       })
     } catch (error) {
       await saveError(userId, error)
-      return
+      throw error
     }
   }
   await db.update(demoAccount).set({ state: 'returned' }).where(eq(demoAccount.userId, userId))
@@ -211,7 +213,9 @@ export async function claimDemoHyperliquid(guestId: string, userId: string): Pro
   const [row] = await db.select().from(demoAccount).where(eq(demoAccount.userId, guestId))
   if (!row || row.state === 'returned') return
   const [mine] = await db.select().from(demoAccount).where(eq(demoAccount.userId, userId))
-  if (mine) return // the member already has their own demo wallet; the guest's returns on expiry
+  // The member already has their own: the guest's money goes back now, while its keys still exist
+  // (the guest is deleted right after signing up).
+  if (mine) return retireDemoHyperliquid(guestId)
   const reseal = async (secretId: string | null) => {
     if (!secretId) return null
     const [secret] = await db.select().from(vaultSecret).where(eq(vaultSecret.id, secretId))

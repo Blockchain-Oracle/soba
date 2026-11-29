@@ -21,10 +21,12 @@ import { ROUTES } from '@/lib/routes'
 /** How many of the latest events sit beside the glasses. */
 const SHOWN = 5
 
-/** Where an event came from, as Activity records it (`detail.via`, or a shortcut's run). */
+/** Where an event came from, as Activity records it (`detail.from`, `detail.via`, or a shortcut's run). */
 function sourceOf(item: ActivityDto): { label: string; icon: ReactNode } {
   const via = typeof item.detail.via === 'string' ? item.detail.via : null
   if (item.kind.startsWith('shortcut')) return { label: 'Shortcut', icon: <Zap className="size-3.5" /> }
+  if (item.detail.from === 'telegram')
+    return { label: 'Telegram', icon: <MessageCircle className="size-3.5" /> }
   if (via === 'voice' || via === 'ask') return { label: 'Voice', icon: <Mic className="size-3.5" /> }
   if (via === 'telegram') return { label: 'Telegram', icon: <MessageCircle className="size-3.5" /> }
   if (via === 'lens' || via === 'glasses') return { label: 'Glasses', icon: <Glasses className="size-3.5" /> }

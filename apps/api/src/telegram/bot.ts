@@ -97,6 +97,9 @@ const connectKeyboard = () =>
 /** A link that opens this demo account on the website, signed in (single use, ten minutes). */
 const openOnWebsite = (userId: string) => `${API_ORIGIN()}/api/open/${mintJoinCode(userId).code}`
 
+/** Calls being copied from this chat right now (a double tap must not send twice). */
+const copying = new Set<string>()
+
 /** Telegram users starting a demo account here: one at a time each, a few an hour. */
 const tryStarting = new Set<string>()
 const tryStarts = rateLimiter(3, 60 * 60_000)
@@ -320,6 +323,13 @@ function build(b: Bot): Bot {
       await ctx.replyWithChatAction('typing').catch(() => {})
       const guestId = await createGuest()
       const demo = await startDemo(guestId, { guest: true })
+      // Linked meanwhile (signed in on the website while this was set up): theirs stays; the unused
+      // demo account ends on its own.
+      const meanwhile = await linkForTelegramUser(tgUser)
+      if (meanwhile) {
+        await sendPanel(chatId, meanwhile.userId)
+        return
+      }
       await linkTelegram(guestId, {
         telegramUserId: tgUser,
         chatId,
@@ -650,8 +660,16 @@ function build(b: Bot): Bot {
         .catch(notModified)
       return
     }
+    // One send per call at a time: a second tap while the first is on its way does nothing.
+    if (copying.has(callId)) {
+      await ctx.answerCallbackQuery({ text: 'Already sending it…' }).catch(() => {})
+      return
+    }
+    copying.add(callId)
     await ctx.answerCallbackQuery({ text: `Sending to ${offer.label.replace(/^Copy \$[\d.]+ on /, '')}…` })
-    const { result } = await live.copyFromTelegram(callId, offer.connectionId)
+    const { result } = await live
+      .copyFromTelegram(callId, offer.connectionId)
+      .finally(() => copying.delete(callId))
     const now = await getCall(callId)
     if (result.ok && now) await refreshStatus(now)
     else

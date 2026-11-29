@@ -42,6 +42,10 @@ import { hub } from './hub'
 import { consumeJoinCode } from './join'
 import { type PairingCode, pollPairing, sessionFromToken, startPairing } from './pairing'
 
+/** Website-glasses messages that act for the account (and so need its session still alive). */
+const WEB_ACTS = new Set(['act', 'voice', 'say', 'menu', 'mute', 'skip'])
+const WEB_SESSION_RECHECK_MS = 15_000
+
 /**
  * Taps by user and request id, with their answer once there is one: the same
  * request arriving twice (a resend after a reconnect) is answered, never run
@@ -150,6 +154,28 @@ export class GlassesConnection implements GlassesSink {
     this.voice.close()
     this.stopPolling()
     void this.setSession(null, null)
+  }
+
+  /** When the website socket's session was last found alive. */
+  private webCheckedAt = 0
+
+  /**
+   * Real glasses carry their own token; the website's carry the browser's
+   * session, read once at the upgrade. Before anything that acts, check it
+   * still exists (at most every 15 s); if it was revoked, say so and close.
+   */
+  private async webSessionAlive(): Promise<boolean> {
+    if (!this.web) return true
+    const now = Date.now()
+    if (now - this.webCheckedAt < WEB_SESSION_RECHECK_MS) return true
+    const alive = await sessionFromToken(this.web.session.token).catch(() => null)
+    if (alive && alive.user.id === this.web.user.id) {
+      this.webCheckedAt = now
+      return true
+    }
+    this.send({ t: 'error', code: 'not_signed_in', message: 'Signed out. Reload the page to sign in again.' })
+    this.ws.close()
+    return false
   }
 
   /** Glasses trying Sōba: a visitor (no token from a link) on its lent practice accounts. Not the sandbox tab. */
@@ -297,6 +323,9 @@ export class GlassesConnection implements GlassesSink {
   }
 
   private async handle(message: ClientMessage): Promise<void> {
+    // The website's glasses act as the browser's session: signed out (here or from another
+    // device's Settings), they stop acting at once rather than at the next page load.
+    if (WEB_ACTS.has(message.t) && !(await this.webSessionAlive())) return
     switch (message.t) {
       case 'hello':
         this.timeZone = message.timeZone

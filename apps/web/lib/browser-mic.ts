@@ -40,19 +40,29 @@ export async function openMic(onFrame: (pcm: Uint8Array) => void): Promise<() =>
       throw Object.assign(new Error('Microphone refused'), { kind: denied ? 'denied' : 'unavailable' })
     })
   const context = new AudioContext({ sampleRate: RATE })
-  const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }))
-  await context.audioWorklet.addModule(url)
-  URL.revokeObjectURL(url)
-  const source = context.createMediaStreamSource(stream)
-  const node = new AudioWorkletNode(context, 'soba-pcm')
+  const release = () => {
+    for (const track of stream.getTracks()) track.stop()
+    void context.close().catch(() => {})
+  }
+  let source: MediaStreamAudioSourceNode
+  let node: AudioWorkletNode
+  try {
+    const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }))
+    await context.audioWorklet.addModule(url).finally(() => URL.revokeObjectURL(url))
+    source = context.createMediaStreamSource(stream)
+    node = new AudioWorkletNode(context, 'soba-pcm')
+  } catch {
+    // The mic was granted but the audio graph failed: never leave the track (and its light) on.
+    release()
+    throw Object.assign(new Error('Microphone unavailable'), { kind: 'unavailable' })
+  }
   node.port.onmessage = (e: MessageEvent<ArrayBuffer>) => onFrame(new Uint8Array(e.data))
   source.connect(node)
   return () => {
     node.port.onmessage = null
     source.disconnect()
     node.disconnect()
-    for (const track of stream.getTracks()) track.stop()
-    void context.close().catch(() => {})
+    release()
   }
 }
 

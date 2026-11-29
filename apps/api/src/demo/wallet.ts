@@ -1,6 +1,6 @@
 import { DEMO_WALLET_NAME, VENUES } from '@soba/core'
 import { Address } from '@ton/core'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { type Hex, parseEther, parseUnits } from 'viem'
 import { type ConnectionRow, createConnection, liveConnections, logActivity } from '../connections/repo'
 import { db } from '../db/client'
@@ -8,6 +8,7 @@ import { connection, contact, demoWallet } from '../db/schema'
 import { env } from '../env'
 import { deleteSecret, readSecret, storeSecret } from '../vault'
 import { caip, chainByKey } from '../wallets/evm/chains'
+import { waitForTonTx } from '../wallets/ton/chain'
 import { commentPayload, type TonMessage } from '../wallets/ton/connect'
 import {
   DEMO_EVM_CHAIN,
@@ -18,6 +19,7 @@ import {
   evmTransfer,
   newEvmKey,
 } from './evm-signer'
+import { oneAtATime } from './serial'
 import { newTonWallet, tonAddressOf, tonBalance, tonServerSend } from './ton-signer'
 
 /**
@@ -34,17 +36,18 @@ export const DEMO_WALLET = {
   /** Test ETH per demo wallet on Arbitrum Sepolia (gas is a few cents of a cent there). */
   grantEth: '0.001',
   /** Test TON per demo wallet. */
-  grantTon: '0.5',
+  grantTon: '0.2',
   /** The house keeps this much back for its own gas. */
   houseReserveEth: '0.0005',
-  houseReserveTon: '0.2',
+  houseReserveTon: '0.1',
   /** Preset sends: tiny, so a demo wallet can make several. */
   contactEth: 0.0001,
   contactTon: 0.05,
 } as const
 
 const NANO = 1_000_000_000n
-const LOCK = sql`select pg_advisory_xact_lock(hashtext('soba-demo-wallet'))`
+/** House grants, one at a time (one nonce sequence, one TON seqno). */
+const houseQueue = oneAtATime()
 const hex = (key: string) => (key.startsWith('0x') ? key : `0x${key}`) as Hex
 
 /** A Sōba-held wallet (it signs its own sends), not one a person approves in an app. */
@@ -92,8 +95,7 @@ export async function provisionDemoWallet(
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
   const house = houseEvm()
   if (!house) return { ok: false, reason: 'The demo wallet isn’t set up on this server' }
-  return db.transaction(async (tx) => {
-    await tx.execute(LOCK)
+  return houseQueue(async () => {
     // Written outside this transaction: coins move on chain whatever happens here.
     let [row] = await db.select().from(demoWallet).where(eq(demoWallet.userId, userId))
     if (!row || row.state === 'returned') {
@@ -174,20 +176,28 @@ export async function provisionDemoWallet(
       })
     }
 
-    // TON: only once the house has test TON to give.
+    // TON: only once the house has test TON to give. Counted as given only once it landed (a coin
+    // already there from an earlier slow grant counts too, so it's never sent twice).
     const tonHouse = houseTon()
     if (tonHouse && row.grantedNano === '0' && !holds('gram', null)) {
       const grant = BigInt(Math.round(Number(DEMO_WALLET.grantTon) * 1e9))
       const reserve = BigInt(Math.round(Number(DEMO_WALLET.houseReserveTon) * 1e9))
-      const houseHas = await tonBalance(await tonAddressOf(tonHouse)).catch(() => 0n)
-      if (houseHas >= grant + reserve) {
-        try {
-          await tonServerSend({
-            mnemonic: tonHouse,
-            messages: [
-              { address: row.tonAddress, amount: String(grant), payload: commentPayload('Sōba demo') },
-            ],
-          })
+      try {
+        let have = await tonBalance(row.tonAddress)
+        if (have === 0n) {
+          const houseHas = await tonBalance(await tonAddressOf(tonHouse))
+          if (houseHas >= grant + reserve) {
+            const boc = await tonServerSend({
+              mnemonic: tonHouse,
+              messages: [
+                { address: row.tonAddress, amount: String(grant), payload: commentPayload('Sōba demo') },
+              ],
+            })
+            await waitForTonTx(boc, 'test')
+            have = await tonBalance(row.tonAddress)
+          }
+        }
+        if (have > 0n) {
           await db
             .update(demoWallet)
             .set({ grantedNano: String(grant) })
@@ -203,9 +213,9 @@ export async function provisionDemoWallet(
             meta: { custody: 'server', address: row.tonAddress, walletApp: DEMO_WALLET.name },
           })
           await db.update(demoWallet).set({ tonConnectionId: gram.id }).where(eq(demoWallet.userId, userId))
-        } catch (error) {
-          await saveError(userId, `ton: ${String(error)}`)
         }
+      } catch (error) {
+        await saveError(userId, `ton: ${String(error)}`)
       }
     }
 
@@ -305,13 +315,14 @@ export async function serverTonSend(conn: ConnectionRow, messages: TonMessage[])
 /**
  * Signing up keeps the demo wallet: its keys are sealed again for the new
  * owner and its rows move, unless the member already has a demo wallet (then
- * the guest's goes back to the house when it expires).
+ * the guest's coins go back to the house before the guest is deleted).
  */
 export async function claimDemoWallet(guestId: string, userId: string): Promise<void> {
   const [row] = await db.select().from(demoWallet).where(eq(demoWallet.userId, guestId))
   if (!row || row.state === 'returned') return
   const [mine] = await db.select().from(demoWallet).where(eq(demoWallet.userId, userId))
-  if (mine) return
+  // The member already has one: the guest's coins go back now, while its keys still exist.
+  if (mine) return retireDemoWallet(guestId)
   const reseal = async (secretId: string | null) =>
     secretId ? storeSecret(userId, await readSecret(guestId, secretId)) : null
   const evmSecretId = await reseal(row.evmSecretId)
@@ -344,6 +355,9 @@ export async function retireDemoWallet(userId: string): Promise<void> {
   const [row] = await db.select().from(demoWallet).where(eq(demoWallet.userId, userId))
   if (!row || row.state === 'returned') return
   await db.update(demoWallet).set({ state: 'returning' }).where(eq(demoWallet.userId, userId))
+  // A failed return throws after both were tried: the row stays 'returning' and the guest (with
+  // its keys) is kept for the next sweep.
+  const failures: unknown[] = []
   const house = houseEvm()
   if (house && row.evmSecretId) {
     try {
@@ -359,7 +373,7 @@ export async function retireDemoWallet(userId: string): Promise<void> {
           amount: { native: have - fee },
         })
     } catch (error) {
-      console.warn(`[demo] returning demo wallet ETH failed: ${String(error).slice(0, 120)}`)
+      failures.push(error)
     }
   }
   const tonHouse = houseTon()
@@ -373,8 +387,12 @@ export async function retireDemoWallet(userId: string): Promise<void> {
           carryAll: true,
         })
     } catch (error) {
-      console.warn(`[demo] returning demo wallet TON failed: ${String(error).slice(0, 120)}`)
+      failures.push(error)
     }
+  }
+  if (failures.length) {
+    await saveError(userId, failures.map(String).join(' · '))
+    throw failures[0]
   }
   const ids = [row.evmConnectionId, row.tonConnectionId].filter((id): id is string => Boolean(id))
   if (ids.length)

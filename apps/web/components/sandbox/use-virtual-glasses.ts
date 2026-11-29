@@ -81,6 +81,8 @@ export function useVirtualGlasses(enabled: boolean): VirtualGlasses {
   const nav = useRef<Navigator | null>(null)
   const stopMic = useRef<(() => void) | null>(null)
   const opening = useRef(false)
+  /** Bumped by every press, cancel and teardown: a mic granted for an older one is closed on arrival. */
+  const micRun = useRef(0)
   const releasedEarly = useRef(false)
   const tail = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [micError, setMicError] = useState<MicFailure | null>(null)
@@ -195,6 +197,8 @@ export function useVirtualGlasses(enabled: boolean): VirtualGlasses {
     const ticker = setInterval(() => redraw((n) => n + 1), 1_000)
     return () => {
       clearInterval(ticker)
+      micRun.current++
+      opening.current = false
       closeMic()
       socket.current?.close()
       socket.current = null
@@ -226,6 +230,9 @@ export function useVirtualGlasses(enabled: boolean): VirtualGlasses {
 
   const cancelVoice = useCallback(() => {
     if (!navigator.inVoice) return
+    // A mic still being granted is dropped the moment it arrives.
+    micRun.current++
+    opening.current = false
     closeMic()
     socket.current?.send({ t: 'voiceCancel' })
     navigator.voiceEnd()
@@ -261,13 +268,20 @@ export function useVirtualGlasses(enabled: boolean): VirtualGlasses {
     }
     opening.current = true
     releasedEarly.current = false
+    const run = ++micRun.current
     void openMic((pcm) => socket.current?.sendBinary(pcm))
       .then((stop) => {
+        // Cancelled (or the page left) while the browser asked: close it at once, send nothing.
+        if (run !== micRun.current) {
+          stop()
+          return
+        }
         stopMic.current = stop
         opening.current = false
         if (releasedEarly.current) talkEnd()
       })
       .catch((error: unknown) => {
+        if (run !== micRun.current) return
         opening.current = false
         setMicError(micFailureOf(error))
         socket.current?.send({ t: 'voiceCancel' })

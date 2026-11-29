@@ -7,6 +7,8 @@ import { rateLimiter } from '../net/client-ip'
 export const SANDBOX = {
   /** How long a guest lives before it's deleted (with everything it made). */
   guestTtlMs: 60 * 60_000,
+  /** A guest whose test money couldn't go back is kept and retried this long, then deleted anyway. */
+  giveUpReturnMs: 24 * 60 * 60_000,
   /** How often expired guests are looked for. */
   sweepEveryMs: 5 * 60_000,
   /** New guests per visitor IP per hour. */

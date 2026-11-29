@@ -1,5 +1,5 @@
 import { DEFAULT_GLASSES_SETTINGS } from '@soba/core'
-import { and, eq, lt, notInArray } from 'drizzle-orm'
+import { and, eq, inArray, lt, notInArray } from 'drizzle-orm'
 import { createConnection } from '../connections/repo'
 import { db } from '../db/client'
 import { connection, telegramLink, user } from '../db/schema'
@@ -62,6 +62,17 @@ export async function startSandbox(
   return { connectionId: row.id, created: true, offsets: {} }
 }
 
+/** Whether a return went through; a failure is logged and kept for the next sweep. */
+async function settled(work: Promise<void>, what: string): Promise<boolean> {
+  try {
+    await work
+    return true
+  } catch (error) {
+    console.warn(`[sandbox] returning ${what} failed: ${String(error).slice(0, 120)}`)
+    return false
+  }
+}
+
 /** Delete guests older than their hour: their rows cascade, their engines stop. Still trying: kept. */
 async function sweepGuests(): Promise<number> {
   const before = new Date(Date.now() - SANDBOX.guestTtlMs)
@@ -71,14 +82,20 @@ async function sweepGuests(): Promise<number> {
     lt(user.createdAt, before),
     trying.length ? notInArray(user.id, trying) : undefined,
   )
-  // A demo account's own Hyperliquid money goes back to the house before the guest goes.
-  for (const { id } of await db.select({ id: user.id }).from(user).where(expired)) {
-    await retireDemoHyperliquid(id).catch((error) =>
-      console.warn(`[sandbox] returning demo money failed: ${String(error).slice(0, 120)}`),
-    )
-    await retireDemoWallet(id).catch((error) =>
-      console.warn(`[sandbox] returning demo wallet coins failed: ${String(error).slice(0, 120)}`),
-    )
+  // A demo account's test money goes back to the house before the guest goes. If it can't be
+  // returned yet, the guest (and the keys that hold the money) waits for the next sweep, for up
+  // to a day.
+  const ready: string[] = []
+  for (const { id, createdAt } of await db
+    .select({ id: user.id, createdAt: user.createdAt })
+    .from(user)
+    .where(expired)) {
+    const returned = await Promise.all([
+      settled(retireDemoHyperliquid(id), 'demo money'),
+      settled(retireDemoWallet(id), 'demo wallet coins'),
+    ])
+    if (!returned.every(Boolean) && createdAt.getTime() > Date.now() - SANDBOX.giveUpReturnMs) continue
+    ready.push(id)
     // A linked chat hears it from Sōba, not from silence.
     const [chat] = await db.select().from(telegramLink).where(eq(telegramLink.userId, id)).limit(1)
     if (chat)
@@ -87,7 +104,11 @@ async function sweepGuests(): Promise<number> {
         'Your Sōba demo account has ended. Start a new one any time at usesoba.xyz/try, or sign up to keep one.',
       ).catch(() => {})
   }
-  const gone = await db.delete(user).where(expired).returning({ id: user.id })
+  if (ready.length === 0) return 0
+  const gone = await db
+    .delete(user)
+    .where(and(expired, inArray(user.id, ready)))
+    .returning({ id: user.id })
   for (const { id } of gone) dropLive(id)
   return gone.length
 }
