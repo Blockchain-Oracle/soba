@@ -44,7 +44,14 @@ import {
 import { syncBotProfile } from './profile'
 import { depositCard, howToCard, welcomeCard } from './render/cards'
 import { png } from './render/draw'
-import { consumeLinkCode, linkForTelegramUser, linkForUser, linkTelegram, updateLink } from './repo'
+import {
+  consumeLinkCode,
+  isAnonymousUser,
+  linkForTelegramUser,
+  linkForUser,
+  linkTelegram,
+  updateLink,
+} from './repo'
 import { SHORTCUT_CALLBACK } from './shortcuts'
 
 /**
@@ -227,6 +234,20 @@ function build(b: Bot): Bot {
           parse_mode: 'HTML',
           reply_markup: connectKeyboard(),
         })
+        return
+      }
+      // A demo account never takes over a chat that already belongs to a member's Sōba.
+      const existing = await linkForTelegramUser(String(ctx.from.id))
+      if (
+        existing &&
+        existing.userId !== userId &&
+        !(await isAnonymousUser(existing.userId)) &&
+        (await isAnonymousUser(userId))
+      ) {
+        await ctx.reply(
+          'This Telegram is already linked to your own Sōba account, so the demo stays on the website. Sign in at usesoba.xyz to see it here.',
+          { parse_mode: 'HTML' },
+        )
         return
       }
       await linkTelegram(userId, {

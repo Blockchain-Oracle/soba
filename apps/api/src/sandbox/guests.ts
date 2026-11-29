@@ -2,11 +2,12 @@ import { DEFAULT_GLASSES_SETTINGS } from '@soba/core'
 import { and, eq, lt, notInArray } from 'drizzle-orm'
 import { createConnection } from '../connections/repo'
 import { db } from '../db/client'
-import { connection, user } from '../db/schema'
+import { connection, telegramLink, user } from '../db/schema'
 import { retireDemoHyperliquid } from '../demo/hyperliquid'
 import { dropLive, liveFor } from '../live/user-live'
 import { setGlassesSettings, setViewMode } from '../settings'
 import { listShortcuts, updateShortcut } from '../shortcuts/repo'
+import { send as sendTelegram } from '../telegram/api'
 import { guestsInTry } from '../try/lease'
 import { readPaper } from '../venues/paper/state'
 import { SANDBOX } from './limits'
@@ -70,10 +71,18 @@ async function sweepGuests(): Promise<number> {
     trying.length ? notInArray(user.id, trying) : undefined,
   )
   // A demo account's own Hyperliquid money goes back to the house before the guest goes.
-  for (const { id } of await db.select({ id: user.id }).from(user).where(expired))
+  for (const { id } of await db.select({ id: user.id }).from(user).where(expired)) {
     await retireDemoHyperliquid(id).catch((error) =>
       console.warn(`[sandbox] returning demo money failed: ${String(error).slice(0, 120)}`),
     )
+    // A linked chat hears it from Sōba, not from silence.
+    const [chat] = await db.select().from(telegramLink).where(eq(telegramLink.userId, id)).limit(1)
+    if (chat)
+      await sendTelegram(
+        chat.chatId,
+        'Your Sōba demo account has ended. Start a new one any time at usesoba.xyz/try, or sign up to keep one.',
+      ).catch(() => {})
+  }
   const gone = await db.delete(user).where(expired).returning({ id: user.id })
   for (const { id } of gone) dropLive(id)
   return gone.length

@@ -88,8 +88,8 @@ export function SettingsPage() {
           <TabsContent value="account" className="flex flex-col gap-6">
             {guest ? (
               <NeedsAccount
-                title="You’re trying Sōba"
-                body="These are demo accounts Sōba lends you for this visit. Sign up free to connect your own."
+                title="A demo account, set up for you"
+                body="Sign up free to keep it: your demo apps, glasses and Telegram come with you, and you can connect your own."
               />
             ) : (
               <>
@@ -100,24 +100,10 @@ export function SettingsPage() {
             )}
           </TabsContent>
           <TabsContent value="glasses">
-            {guest ? (
-              <NeedsAccount
-                title="Linking glasses needs your own account"
-                body="To try on your G2, open Sōba there and tap Try."
-              />
-            ) : (
-              <GlassesSettings />
-            )}
+            <GlassesSettings />
           </TabsContent>
           <TabsContent value="telegram">
-            {guest ? (
-              <NeedsAccount
-                title="Telegram needs your own account"
-                body="Calls and alerts come to your own chat once you sign up."
-              />
-            ) : (
-              <TelegramSettings />
-            )}
+            <TelegramSettings />
           </TabsContent>
           <TabsContent value="trading" className="flex flex-col gap-6">
             <TradingLimit />

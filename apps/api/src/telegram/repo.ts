@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { CALLS } from '@soba/core'
 import { and, eq, gt, lt } from 'drizzle-orm'
 import { db } from '../db/client'
-import { telegramLink, telegramLinkCode } from '../db/schema'
+import { telegramLink, telegramLinkCode, user } from '../db/schema'
 
 /** Telegram accounts linked to Sōba users, and the one-time codes that link them. */
 
@@ -79,4 +79,14 @@ export async function updateLink(
 export async function unlinkTelegram(userId: string): Promise<boolean> {
   const removed = await db.delete(telegramLink).where(eq(telegramLink.userId, userId)).returning()
   return removed.length > 0
+}
+
+/** A demo account (an anonymous guest), as opposed to a member. */
+export async function isAnonymousUser(userId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ anonymous: user.isAnonymous })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1)
+  return row?.anonymous === true
 }

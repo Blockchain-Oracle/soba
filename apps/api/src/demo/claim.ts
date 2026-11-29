@@ -1,7 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm'
 import { liveConnections } from '../connections/repo'
 import { db } from '../db/client'
-import { connection, watchItem } from '../db/schema'
+import { connection, telegramLink, watchItem } from '../db/schema'
 import { dropLive, peekLive } from '../live/user-live'
 import { setViewMode } from '../settings'
 import { moveGuestShortcuts } from '../shortcuts/repo'
@@ -44,6 +44,11 @@ export async function claimDemo(guestId: string, userId: string): Promise<void> 
         .insert(watchItem)
         .values(items.map((item) => ({ ...item, id: crypto.randomUUID(), userId })))
         .onConflictDoNothing()
+  })
+  await step('telegram', async () => {
+    // The demo's chat becomes the member's, unless they already have one linked.
+    const [mine] = await db.select().from(telegramLink).where(eq(telegramLink.userId, userId)).limit(1)
+    if (!mine) await db.update(telegramLink).set({ userId }).where(eq(telegramLink.userId, guestId))
   })
   await step('view', () => setViewMode(userId, 'test'))
   // The guest is deleted next: stop its engine. The member's picks everything up now.

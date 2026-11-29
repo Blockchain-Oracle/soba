@@ -6,7 +6,8 @@ import { useGlasses } from '@/components/glasses/glasses-provider'
 import { useShell } from '@/components/shell/shell-state'
 import { Card } from '@/components/ui/card'
 import type { ActivityDto } from '@/lib/api'
-import { useActivity } from '@/lib/queries'
+import { api } from '@/lib/api'
+import { useActivity, useTelegram } from '@/lib/queries'
 import { cn } from '@/lib/utils'
 
 /** Enough recent rows to see the three steps on a fresh demo account. */
@@ -28,6 +29,18 @@ export function TryThis() {
   const traded = items.some((i) => i.kind === 'open' && done(i))
   const closedOnGlasses = items.some((i) => i.kind === 'close' && via(i) === 'lens' && done(i))
   const spoke = items.some((i) => via(i) === 'voice' || via(i) === 'ask')
+  const telegram = Boolean(useTelegram().data?.linked)
+  const openTelegram = async () => {
+    // Opened before the request so the browser doesn't block it as a pop-up.
+    const tab = window.open('', '_blank')
+    try {
+      const { url } = await api<{ url: string }>('/api/telegram/link', { method: 'POST' })
+      if (tab) tab.location.href = url
+      else window.location.href = url
+    } catch {
+      tab?.close()
+    }
+  }
 
   const steps = [
     {
@@ -51,6 +64,13 @@ export function TryThis() {
       act: () => openAsk(),
       cta: 'Type instead',
     },
+    {
+      done: telegram,
+      title: 'Link Telegram, then forward a trade call',
+      how: 'Alerts and receipts arrive there; a forwarded call is read and copied after the same read-back',
+      act: () => void openTelegram(),
+      cta: 'Open Telegram',
+    },
   ]
 
   return (
@@ -59,9 +79,7 @@ export function TryThis() {
         <h2 id="try-this" className="text-md font-medium text-ink">
           A demo account, set up for you
         </h2>
-        <p className="mt-0.5 text-sm text-muted-ink">
-          Nothing to connect. Nothing real moves. Try these three:
-        </p>
+        <p className="mt-0.5 text-sm text-muted-ink">Nothing to connect. Nothing real moves. Try these:</p>
       </div>
       <ol className="flex flex-col gap-2">
         {steps.map((step, i) => (
