@@ -87,7 +87,7 @@ const API_ORIGIN = () => env.API_ORIGIN.replace(/\/$/, '')
 /**
  * Someone new: the same two choices as every
  * surface. Sign in (then this chat links from the website's Telegram page),
- * or Try: Sōba's practice accounts lent to you on the website, no sign-up.
+ * or Try free: a demo account set up for this chat, no sign-up.
  */
 const connectKeyboard = () =>
   new InlineKeyboard()

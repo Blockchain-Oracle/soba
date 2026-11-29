@@ -294,7 +294,7 @@ function AccountMenu() {
   const { data: session } = authClient.useSession()
   if (!session) return null
   const guest = isGuest(session.user)
-  const name = guest ? 'Demo accounts, lent to you' : accountLabel(session.user)
+  const name = guest ? 'Your demo account' : accountLabel(session.user)
   return (
     <DropdownMenu>
       <DropdownMenuTrigger

@@ -49,8 +49,8 @@ function lentView(status: TryStatus): GlassView {
     layout: {
       kind: 'home',
       big: String(status.apps.length),
-      caption: status.apps.length === 1 ? 'app lent to you' : 'apps lent to you',
-      sub: 'kept while you use them',
+      caption: status.apps.length === 1 ? 'app set up for you' : 'apps set up for you',
+      sub: 'your demo account',
       rows,
       selected: -1,
     },
