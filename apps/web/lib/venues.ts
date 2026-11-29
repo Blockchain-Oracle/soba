@@ -1,4 +1,4 @@
-import { VENUES, type VenueId } from '@soba/core'
+import { DEMO_WALLET_NAME, VENUES, type VenueId } from '@soba/core'
 
 /** Official marks: svgl.app library or each company's GitHub organisation avatar. */
 export const VENUE_LOGOS: Record<VenueId, string> = {
@@ -48,4 +48,14 @@ export function shortAddress(address: string): string {
 /** What to call a connection: the Sōba demo wallet by its own name, any other by its app's. */
 export function appName(conn: { venue: string; name?: string }): string {
   return conn.name ?? VENUES[conn.venue as VenueId]?.name ?? conn.venue
+}
+
+/** An Activity row's app: the Sōba demo wallet by its own name (its account says so), any other by its app's. */
+export function activityAppName(item: {
+  venue: string | null
+  detail: Record<string, unknown>
+}): string | null {
+  const account = typeof item.detail.account === 'string' ? item.detail.account : ''
+  if (account.startsWith(DEMO_WALLET_NAME)) return DEMO_WALLET_NAME
+  return item.venue ? (VENUES[item.venue as VenueId]?.name ?? null) : null
 }

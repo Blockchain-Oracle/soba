@@ -1,6 +1,5 @@
 'use client'
 
-import { VENUES, type VenueId } from '@soba/core'
 import {
   Activity as ActivityIcon,
   ExternalLink,
@@ -17,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import type { ActivityDto } from '@/lib/api'
 import { useActivity } from '@/lib/queries'
 import { ROUTES } from '@/lib/routes'
+import { activityAppName } from '@/lib/venues'
 
 /** How many of the latest events sit beside the glasses. */
 const SHOWN = 5
@@ -74,7 +74,7 @@ export function JustHappened() {
         <ul className="flex flex-col">
           {items.map((item) => {
             const source = sourceOf(item)
-            const venue = item.venue ? VENUES[item.venue as VenueId] : null
+            const app = activityAppName(item)
             // On-chain rows carry their explorer link (Activity adds it); exchanges have none.
             const proof =
               typeof item.detail.url === 'string' && item.detail.url.startsWith('https://')
@@ -92,7 +92,7 @@ export function JustHappened() {
                   <span className="block truncate text-sm text-ink">{item.summary.split(' · ')[0]}</span>
                   <span className="block truncate text-2xs text-muted-ink">
                     {source.label}
-                    {venue ? ` · ${venue.name}` : ''}
+                    {app ? ` · ${app}` : ''}
                   </span>
                 </span>
                 {proof && (

@@ -47,6 +47,7 @@ import {
 } from '@/lib/queries'
 import { appRoute } from '@/lib/routes'
 import { cn } from '@/lib/utils'
+import { activityAppName } from '@/lib/venues'
 
 /** "All" and Sōba's own kinds, plus on-chain: everything the wallets did, wherever it was done. */
 type Filter = ActivityKind | 'chain'
@@ -519,6 +520,7 @@ function RecordMark({ item }: { item: ActivityDto }) {
 export function ActivityRow({ item }: { item: ActivityDto }) {
   const [open, setOpen] = useState(false)
   const venue = item.venue ? VENUES[item.venue as VenueId] : null
+  const appName = activityAppName(item) ?? venue?.name ?? ''
   const failed = item.status === 'failed'
   const status = STATUS_WORD[item.status]
   const venueRef = typeof item.detail.venueRef === 'string' ? item.detail.venueRef : null
@@ -532,7 +534,7 @@ export function ActivityRow({ item }: { item: ActivityDto }) {
     item.detail.via === 'voice' && typeof item.detail.heard === 'string' ? item.detail.heard : null
   const [headline, tail] = splitSummary(item.summary)
   const at = Date.parse(item.createdAt)
-  const where = venue && item.mode ? `${venue.name} ${modeTagFor(item.venue as VenueId, item.mode)}` : null
+  const where = venue && item.mode ? `${appName} ${modeTagFor(item.venue as VenueId, item.mode)}` : null
 
   return (
     <li className="border-b border-hairline last:border-b-0">
@@ -545,7 +547,7 @@ export function ActivityRow({ item }: { item: ActivityDto }) {
         <span className="min-w-0 flex-1">
           <span className={cn('block truncate text-md', failed ? 'text-down' : 'text-ink')}>{headline}</span>
           <span className="block truncate text-xs text-muted-ink">
-            {venue ? venue.name : (KIND_LABEL[item.kind] ?? item.kind)}
+            {venue ? appName : (KIND_LABEL[item.kind] ?? item.kind)}
             {heard ? ' · by voice' : ''}
             {` · ${clock(at)}`}
           </span>

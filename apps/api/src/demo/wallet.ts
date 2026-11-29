@@ -175,6 +175,7 @@ export async function provisionDemoWallet(
         kind: 'connect',
         status: 'done',
         summary: `Sōba set up a demo wallet on Arbitrum Sepolia with ${DEMO_WALLET.grantEth} test ETH`,
+        detail: { account: DEMO_WALLET.name },
       })
     }
 
