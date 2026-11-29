@@ -47,7 +47,7 @@ Your trading day on Even G2: eight trading apps and Telegram, riskiest first, in
 
 ## Packaged build (optional)
 
-Attached to the GitHub release: https://github.com/Blockchain-Oracle/soba/releases/tag/v0.1.3 (`soba.ehpk`, SHA-256 `44871d1cf62d192e486f713cd2cece06ccec6f2b66a302525b2975f24f249315`). The same build is on Even Hub as `trade.soba.glasses` 0.1.3: a Beta G2 owners can install, and in Even's store review. Rebuild it with `pnpm --filter @soba/glasses run pack` (Even Hub CLI 0.2, SDK 0.0.16, network allowed to api.usesoba.xyz only, G2 or phone microphone).
+Attached to the GitHub release: https://github.com/Blockchain-Oracle/soba/releases/tag/v0.1.4 (`soba.ehpk`, SHA-256 `a7bcfc134fc9316e19680b36a37ed04cd0fd7b7a4fe491b04519b4382e76012b`). On Even Hub as `trade.soba.glasses`: 0.1.4 is the Beta G2 owners can install, and 0.1.3 is in Even's store review. Rebuild it with `pnpm --filter @soba/glasses run pack` (Even Hub CLI 0.2, SDK 0.0.16, network allowed to api.usesoba.xyz only, G2 or phone microphone).
 
 ## Deliverables
 
@@ -57,4 +57,4 @@ Attached to the GitHub release: https://github.com/Blockchain-Oracle/soba/releas
 | Demo video, 3 minutes or less | **To record** in the Even Hub simulator; the cover and `/demo` page are ready for its YouTube id |
 | Short description (problem, who, how, track) | Above |
 | Feature requests (optional) | Above |
-| `.ehpk` (optional) | On the v0.1.3 release and on Even Hub (Beta, in store review) |
+| `.ehpk` (optional) | On the v0.1.4 release and on Even Hub (0.1.4 Beta, 0.1.3 in store review) |
