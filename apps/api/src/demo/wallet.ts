@@ -8,7 +8,6 @@ import { connection, contact, demoWallet } from '../db/schema'
 import { env } from '../env'
 import { deleteSecret, readSecret, storeSecret } from '../vault'
 import { caip, chainByKey } from '../wallets/evm/chains'
-import { waitForTonTx } from '../wallets/ton/chain'
 import { commentPayload, type TonMessage } from '../wallets/ton/connect'
 import {
   DEMO_EVM_CHAIN,
@@ -176,28 +175,29 @@ export async function provisionDemoWallet(
       })
     }
 
-    // TON: only once the house has test TON to give. Counted as given only once it landed (a coin
-    // already there from an earlier slow grant counts too, so it's never sent twice).
+    // Someone to send to, as soon as there's a wallet to send from.
+    if (opts.guest) await addPresetContacts(userId)
+
+    // TON: only once the house has test TON to give. The grant counts once the network accepted
+    // it (sent non-bounceable, so it stays on the fresh wallet); coins already there from an
+    // earlier grant count too, so it's never sent twice. Nothing here waits for a block: every
+    // demo start shares this queue.
     const tonHouse = houseTon()
     if (tonHouse && row.grantedNano === '0' && !holds('gram', null)) {
       const grant = BigInt(Math.round(Number(DEMO_WALLET.grantTon) * 1e9))
       const reserve = BigInt(Math.round(Number(DEMO_WALLET.houseReserveTon) * 1e9))
       try {
-        let have = await tonBalance(row.tonAddress)
-        if (have === 0n) {
-          const houseHas = await tonBalance(await tonAddressOf(tonHouse))
-          if (houseHas >= grant + reserve) {
-            const boc = await tonServerSend({
-              mnemonic: tonHouse,
-              messages: [
-                { address: row.tonAddress, amount: String(grant), payload: commentPayload('Sōba demo') },
-              ],
-            })
-            await waitForTonTx(boc, 'test')
-            have = await tonBalance(row.tonAddress)
-          }
+        let given = (await tonBalance(row.tonAddress)) > 0n
+        if (!given && (await tonBalance(await tonAddressOf(tonHouse))) >= grant + reserve) {
+          await tonServerSend({
+            mnemonic: tonHouse,
+            messages: [
+              { address: row.tonAddress, amount: String(grant), payload: commentPayload('Sōba demo') },
+            ],
+          })
+          given = true
         }
-        if (have > 0n) {
+        if (given) {
           await db
             .update(demoWallet)
             .set({ grantedNano: String(grant) })
@@ -219,7 +219,6 @@ export async function provisionDemoWallet(
       }
     }
 
-    if (opts.guest) await addPresetContacts(userId)
     await db.update(demoWallet).set({ state: 'ready', lastError: null }).where(eq(demoWallet.userId, userId))
     return { ok: true }
   })
