@@ -6,7 +6,7 @@ icon: Wallet
 
 <Lens src="/lens/wallet-swap.png" label="On the lens · a wallet swap" alt="Lens 3.0 read-back of a Trust Wallet swap on Base: Swap 0.1 ETH -> 341.20 USDC in bold, the rate and network fee, and 'Your wallet asks you to approve'; header right 'not sent'; hint Tap: send to wallet · Double-tap: back" caption="The read-back of a wallet swap. Tap sends the request to your wallet, which asks you to approve it. Drawn by Sōba's Lens 3.0 renderer on a sample account." />
 
-Sōba never holds a wallet key. It keeps only the connection session (TON Connect or WalletConnect), sealed on its server, so your glasses can ask your phone's wallet even with no browser open. Every move waits for you in the wallet.
+Sōba never holds the key to your wallet. It keeps only the connection session (TON Connect or WalletConnect), sealed on its server, so your glasses can ask your phone's wallet even with no browser open. Every move waits for you in the wallet. The one wallet Sōba does hold a key for is the [Sōba demo wallet](#the-sōba-demo-wallet), which carries test coins only.
 
 ## Connect
 
@@ -34,6 +34,21 @@ Each one is read back first, then your wallet asks you to approve it (once, or t
 ## Contacts: sends from the glasses
 
 On a wallet's **Settings** tab, **Contacts** reads "Send from your glasses — each contact is one send on the lens". A contact is a name (up to 24 characters), an amount, an address and, for Trust, a network and coin; up to 12 per wallet. On the lens a contact becomes one row: read back, tap, approve in the wallet. In Demo the same contact sends on that network's testnet.
+
+## The Sōba demo wallet
+
+A [demo account](/docs/guide/real-and-demo) comes with a wallet Sōba makes for it, so sends work with no wallet app at all:
+
+| | |
+|---|---|
+| Where | An EVM address on **Arbitrum Sepolia**, with 0.001 test ETH from Sōba. A TON testnet address joins it when Sōba's house wallet has test TON to give |
+| Who signs | Sōba, on its server, once you tap the read-back. The lens says "Sōba signs it from the demo wallet" where a real wallet says "Approve in Trust Wallet" |
+| Contacts | It starts with one, **Sōba house**: a 0.0001 ETH send that goes back to the wallet that funded it |
+| Proof | Every send lands in Activity and Just happened with its Arbiscan link |
+| Sign up | It comes with you, its key sealed again for your account |
+| Ends | When a demo account ends, its test coins go back to Sōba's house wallet |
+
+It sits in the Demo Trust Wallet and Gram Wallet slots under its own name and Sōba's mark. Connecting your own Trust or Gram in Demo replaces it. It never signs on a mainnet: the signer refuses any network that isn't a testnet.
 
 ## Alerts and P/L
 
