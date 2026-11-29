@@ -10,6 +10,7 @@ import {
 } from '@ton/core'
 import { mnemonicNew, mnemonicToPrivateKey } from '@ton/crypto'
 import { TonClient, WalletContractV4 } from '@ton/ton'
+import { env } from '../env'
 import type { TonMessage } from '../wallets/ton/connect'
 
 /**
@@ -19,21 +20,26 @@ import type { TonMessage } from '../wallets/ton/connect'
  * `waitForTonTx` finds the transaction. Testnet only.
  */
 
-/** toncenter's testnet JSON-RPC; keyless, about one request a second. */
+/** toncenter's testnet JSON-RPC, with Sōba's key when set (keyless allows about one call a second). */
 const TESTNET_RPC = 'https://testnet.toncenter.com/api/v2/jsonRPC'
-const client = new TonClient({ endpoint: TESTNET_RPC, timeout: 20_000 })
+const client = new TonClient({
+  endpoint: TESTNET_RPC,
+  timeout: 20_000,
+  ...(env.TONCENTER_API_KEY ? { apiKey: env.TONCENTER_API_KEY } : {}),
+})
+const SPACING_MS = env.TONCENTER_API_KEY ? 150 : 1_100
 
-/** Keyless toncenter allows about one call a second: space ours and retry a 429 once or twice. */
+/** Space our calls to toncenter's pace and retry a 429 a few times. */
 let last = 0
 async function paced<T>(call: () => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
-    const wait = last + 1_100 - Date.now()
+    const wait = last + SPACING_MS * (attempt + 1) - Date.now()
     if (wait > 0) await new Promise((r) => setTimeout(r, wait))
     last = Date.now()
     try {
       return await call()
     } catch (error) {
-      if (attempt >= 2 || !/429|rate/i.test(String(error))) throw error
+      if (attempt >= 4 || !/429|rate/i.test(String(error))) throw error
     }
   }
 }
