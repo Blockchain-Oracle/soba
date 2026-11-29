@@ -9,7 +9,7 @@ import { auth } from '../auth'
 import { SIWE_DOMAIN, verifyWalletMessage } from '../auth/wallet'
 import { db } from '../db/client'
 import { walletAddress } from '../db/schema'
-import { fillDemoIfEmpty } from '../demo/start'
+import { fillDemoIfEmpty, keepDemoFilled } from '../demo/start'
 import { hub } from '../gateway/hub'
 import { liveFor } from '../live/user-live'
 import { getViewMode, setViewMode } from '../settings'
@@ -20,7 +20,10 @@ export const me = new Hono<AuthedEnv>()
 /** The signed-in user's settings that follow them everywhere. */
 me.get('/', async (c) => {
   const userId = c.get('userId')
-  return c.json({ viewMode: await getViewMode(userId), glassesOnline: hub.glassesCount(userId) > 0 })
+  const viewMode = await getViewMode(userId)
+  // Opening the app in Demo finds it set up, even for a member who was already there.
+  if (viewMode === 'test' && !c.get('guest')) keepDemoFilled(userId)
+  return c.json({ viewMode, glassesOnline: hub.glassesCount(userId) > 0 })
 })
 
 /** Real or Demo: the website and the glasses switch together. */

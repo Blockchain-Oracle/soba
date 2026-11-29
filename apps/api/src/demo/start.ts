@@ -40,3 +40,21 @@ export async function fillDemoIfEmpty(userId: string): Promise<void> {
   const hasDemo = (await liveConnections(userId)).some((row) => row.mode === 'test')
   if (!hasDemo) await startDemo(userId, { guest: false }).catch(() => null)
 }
+
+/** How often opening the app re-checks a member's Demo world (lent seats lapse when idle). */
+const KEEP_FILLED_MS = 5 * 60_000
+const keptAt = new Map<string, number>()
+
+/**
+ * A member opened the app in Demo: their Demo world is topped up in the
+ * background (their own Hyperliquid Testnet if they have none yet, and the
+ * lent exchange seats, which lapse while nobody's there). It never blocks the
+ * request and runs at most every few minutes per member.
+ */
+export function keepDemoFilled(userId: string, now = Date.now()): void {
+  if ((keptAt.get(userId) ?? 0) > now - KEEP_FILLED_MS) return
+  keptAt.set(userId, now)
+  void startDemo(userId, { guest: false }).catch((error) =>
+    console.warn(`[demo] keeping Demo filled failed: ${String(error).slice(0, 120)}`),
+  )
+}

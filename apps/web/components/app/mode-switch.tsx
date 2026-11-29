@@ -50,8 +50,8 @@ const MODE_LINE: Record<Mode, string> = {
 }
 
 /**
- * Real or Practice for the whole account: the website, the glasses and
- * Telegram all follow it. Practice is the one violet in the product, always
+ * Real or Demo for the whole account: the website, the glasses and
+ * Telegram all follow it. Demo is the one violet in the product, always
  * with its word; Real is neutral. The other world sits in a menu.
  */
 export function ModeSwitch({ className }: { className?: string }) {
@@ -79,6 +79,17 @@ export function ModeSwitch({ className }: { className?: string }) {
         <span aria-hidden className="size-2 rounded-full bg-practice" />
         Demo
       </span>
+    )
+  // Until the account says which world it's in, name neither: a flash of "Real" in Demo misleads.
+  if (!me.data)
+    return (
+      <span
+        aria-hidden
+        className={cn(
+          'h-9 w-[78px] animate-pulse rounded-full bg-control max-sm:h-8 max-sm:w-[68px]',
+          className,
+        )}
+      />
     )
   return (
     <>
