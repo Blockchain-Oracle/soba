@@ -83,7 +83,7 @@ export function ExchangeConnect({
   const queryClient = useQueryClient()
 
   const connect = useMutation({
-    mutationFn: (replace: boolean) =>
+    mutationFn: ({ replace, real }: { replace: boolean; real: boolean }) =>
       api<ConnectResult>('/api/connections/exchange', {
         method: 'POST',
         json: {
@@ -93,6 +93,7 @@ export function ExchangeConnect({
           secret,
           passphrase: guide.passphrase ? passphrase : undefined,
           replace,
+          real,
         },
       }),
     onMutate: () => setStep(2),
@@ -111,10 +112,17 @@ export function ExchangeConnect({
   const failure = connect.error instanceof ApiError ? connect.error : null
   // The key's account type already has a key: ask before replacing it.
   const replaceable = failure?.status === 409 && failure.body?.replaceable === true
+  // Pasted for Demo, but the exchange says it's the real account: that needs its own yes.
+  const realKey = failure?.status === 409 && failure.body?.realKey === true
+  const [realOk, setRealOk] = useState(false)
   const ready = apiKey.trim() && secret.trim() && (!guide.passphrase || passphrase.trim())
 
   return (
-    <WizardSteps steps={STEPS} index={step} failed={step === 2 && connect.isError && !replaceable}>
+    <WizardSteps
+      steps={STEPS}
+      index={step}
+      failed={step === 2 && connect.isError && !replaceable && !realKey}
+    >
       {step === 0 ? (
         <div className="flex flex-col gap-5">
           {guide.demo ? (
@@ -144,7 +152,10 @@ export function ExchangeConnect({
           className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault()
-            if (ready && !connect.isPending) connect.mutate(false)
+            if (ready && !connect.isPending) {
+              setRealOk(false)
+              connect.mutate({ replace: false, real: false })
+            }
           }}
         >
           <KeyField label={guide.fields.apiKey} value={apiKey} onChange={setApiKey} />
@@ -170,7 +181,29 @@ export function ExchangeConnect({
         </form>
       ) : step === 2 ? (
         <div className="flex flex-col gap-4">
-          {replaceable ? (
+          {realKey ? (
+            <div className="flex flex-col gap-3 rounded-lg bg-raised px-3.5 py-3 ring-1 ring-hairline ring-inset">
+              <p className="text-md font-medium text-ink">{connect.error?.message}</p>
+              <p className="text-sm text-muted-ink">
+                Connect it as your real account? Sōba would trade real money with it once you confirm each
+                order. It can never withdraw.
+              </p>
+              <div className="flex gap-2">
+                <Button size="sm" variant="ghost" onClick={() => setStep(1)}>
+                  Use a Demo key
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setRealOk(true)
+                    connect.mutate({ replace: false, real: true })
+                  }}
+                >
+                  Connect Real
+                </Button>
+              </div>
+            </div>
+          ) : replaceable ? (
             <div className="flex flex-col gap-3 rounded-lg bg-raised px-3.5 py-3 ring-1 ring-hairline ring-inset">
               <p className="text-md font-medium text-ink">{connect.error?.message}</p>
               <p className="text-sm text-muted-ink">Replace it with this key? The old one is deleted.</p>
@@ -178,7 +211,7 @@ export function ExchangeConnect({
                 <Button size="sm" variant="ghost" onClick={() => setStep(1)}>
                   Keep the old one
                 </Button>
-                <Button size="sm" onClick={() => connect.mutate(true)}>
+                <Button size="sm" onClick={() => connect.mutate({ replace: true, real: realOk })}>
                   Replace it
                 </Button>
               </div>

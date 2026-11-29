@@ -3303,7 +3303,7 @@ export class UserLive {
    * the call moved on; no offers comes with the card's reason ("too late…").
    */
   async callOffers(callId: string): Promise<{
-    offers: { connectionId: string; venue: VenueId; label: string; confirm: string[] }[]
+    offers: { connectionId: string; venue: VenueId; mode: Mode; label: string; confirm: string[] }[]
     reason: string | null
   } | null> {
     const release = this.retain()
@@ -3324,6 +3324,7 @@ export class UserLive {
               {
                 connectionId: copy.connectionId,
                 venue: venue.venue,
+                mode: venue.mode,
                 label: a.label,
                 confirm: (a.confirm ?? []).map((l) => l.text),
               },
@@ -4434,7 +4435,7 @@ export class UserLive {
    * a tap on the lens. Asked tickets (Ask Sōba) can also be an alert or one of
    * the lens's own actions (a wallet send, a call copy, mute).
    */
-  async confirmTrade(id: string, timeZone?: string): Promise<TradeReceipt> {
+  async confirmTrade(id: string, timeZone?: string, via?: 'telegram'): Promise<TradeReceipt> {
     if (this.readOnly) {
       return {
         ok: false,
@@ -4449,7 +4450,8 @@ export class UserLive {
     const release = this.retain()
     try {
       await this.syncing
-      const extra = held.heard ? { via: 'ask', heard: held.heard } : { via: 'web' }
+      // Where the confirm came from, so Activity and Just happened name it (a chat, not the website).
+      const extra = held.heard ? { via: via ?? 'ask', heard: held.heard } : { via: via ?? 'web' }
       if (
         ticket.kind === 'alert' ||
         ticket.kind === 'shortcut' ||

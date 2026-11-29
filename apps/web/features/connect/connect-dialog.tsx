@@ -27,6 +27,7 @@ import { toast } from 'sonner'
 import { MODE_NAME } from '@/components/app/mode-switch'
 import { WorldPill } from '@/components/kit/app-mark'
 import { VenueLogo } from '@/components/kit/asset-icon'
+import { buttonClasses } from '@/components/ui/button'
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { authClient, isGuest } from '@/lib/auth-client'
@@ -126,11 +127,9 @@ function ConnectDialog({
   const info = venue ? VENUES[venue] : null
   const guest = isGuest(authClient.useSession().data?.user)
   // A demo account already has its apps: say so, and that their own keys need an account to last.
-  const intro = !guest
-    ? 'Sōba can trade with your keys, never withdraw.'
-    : mode === 'test'
-      ? 'Your demo account came with its apps connected. Add your own Demo keys too; sign up to keep them.'
-      : 'Connect your own app to see it on your glasses. Sōba never withdraws. Sign up to keep it past this demo.'
+  const intro = guest
+    ? 'Your demo account came with its apps connected. Your own need an account: sign up and the demo comes with you.'
+    : 'Sōba can trade with your keys, never withdraw.'
 
   return (
     <ResponsiveDialog
@@ -148,7 +147,9 @@ function ConnectDialog({
       }
       description={info ? info.blurb : intro}
     >
-      {venue ? (
+      {venue && guest ? (
+        <SignUpToConnect venue={venue} mode={mode} />
+      ) : venue ? (
         <ConnectFlow
           venue={venue}
           mode={mode}
@@ -239,5 +240,28 @@ function AppList({
         )
       })}
     </ul>
+  )
+}
+
+/**
+ * A demo account picked an app it doesn't have: connecting your own keys or
+ * wallet needs an account (the server refuses it otherwise). Signing up keeps
+ * the demo, and lands back on this app's connect step.
+ */
+function SignUpToConnect({ venue, mode }: { venue: VenueId; mode: Mode }) {
+  const next = `${ROUTES.app}?connect=${venue}&mode=${mode}`
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-body">
+        To connect your own {VENUES[venue].name}, sign up with Google, email or a wallet. This demo account,
+        its glasses and its Telegram chat come with you.
+      </p>
+      <Link
+        href={`${ROUTES.signIn}?next=${encodeURIComponent(next)}`}
+        className={buttonClasses('primary', 'md', 'w-full')}
+      >
+        Sign up and keep the demo
+      </Link>
+    </div>
   )
 }

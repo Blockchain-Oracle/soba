@@ -121,7 +121,11 @@ export async function confirmInChat(input: {
     await input.edit('Cancelled. Nothing was sent.')
     return { toast: 'Cancelled' }
   }
-  const receipt: TradeReceipt = await liveFor(input.userId).confirmTrade(input.ticketId)
+  const receipt: TradeReceipt = await liveFor(input.userId).confirmTrade(
+    input.ticketId,
+    undefined,
+    'telegram',
+  )
   const mark = receipt.ok ? '✅' : receipt.state === 'unknown' ? '⏳' : '❌'
   await input.edit(
     `${mark} <b>${html(receipt.headline)}</b>${receipt.detail ? `\n${html(receipt.detail)}` : ''}\n<i>${html(receipt.title)}</i>`,

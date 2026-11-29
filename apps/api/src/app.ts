@@ -22,6 +22,7 @@ import { glasses } from './routes/glasses'
 import { market } from './routes/market'
 import { me } from './routes/me'
 import { requireUser } from './routes/middleware'
+import { openRoutes } from './routes/open'
 import { portfolio } from './routes/portfolio'
 import { sandbox } from './routes/sandbox'
 import { shortcutRoutes } from './routes/shortcuts'
@@ -30,7 +31,6 @@ import { ask, trade } from './routes/trade'
 import { tryRoutes } from './routes/try'
 import { contactRoutes, walletConnections } from './routes/wallets'
 import { alertSettingsRoutes, watchlistRoutes } from './routes/watchlist'
-import { isGuest } from './sandbox/limits'
 import { getBot, TELEGRAM_WEBHOOK_PATH } from './telegram/bot'
 
 /** A signed-in session as Better Auth returns it (a sandbox guest's, on the glasses socket). */
@@ -133,6 +133,7 @@ app.route('/api/portfolio', portfolio)
 app.route('/api/demo', demo)
 app.route('/api/sandbox', sandbox)
 app.route('/api/try', tryRoutes)
+app.route('/api/open', openRoutes)
 app.route('/api/beta', beta)
 app.route('/api/market', market)
 app.route('/api/glasses', glasses)

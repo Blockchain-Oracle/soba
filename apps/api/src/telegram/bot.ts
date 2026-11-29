@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { VENUES } from '@soba/core'
 import {
   type Bot,
   type CallbackQueryContext,
@@ -22,9 +23,15 @@ import {
 } from '../calls/repo'
 import { receiveCall } from '../calls/service'
 import { refreshStatus } from '../calls/status'
+import { startDemo } from '../demo/start'
 import { env } from '../env'
+import { mintJoinCode } from '../gateway/join'
 import { liveFor } from '../live/user-live'
 import type { FundAction } from '../money/fund'
+import { rateLimiter } from '../net/client-ip'
+import { guestsFull } from '../sandbox/limits'
+import { createGuest } from '../try/lease'
+import { guestTurn } from '../voice/session'
 import { html, send, setBotUsername } from './api'
 import { answerInChat, confirmInChat, hearVoiceNote, looksLikeCall } from './ask'
 import { telegramClient } from './client'
@@ -76,6 +83,7 @@ const ALLOWED_UPDATES = [
 ] as const
 
 const WEBSITE = () => env.WEB_ORIGIN.replace(/\/$/, '')
+const API_ORIGIN = () => env.API_ORIGIN.replace(/\/$/, '')
 /**
  * Someone new: the same two choices as every
  * surface. Sign in (then this chat links from the website's Telegram page),
@@ -83,8 +91,15 @@ const WEBSITE = () => env.WEB_ORIGIN.replace(/\/$/, '')
  */
 const connectKeyboard = () =>
   new InlineKeyboard()
+    .text('Try free', 'try:start')
     .url('Sign in', `${WEBSITE()}/signin?next=${encodeURIComponent('/app/settings?tab=telegram')}`)
-    .url('Try Sōba', `${WEBSITE()}/try`)
+
+/** A link that opens this demo account on the website, signed in (single use, ten minutes). */
+const openOnWebsite = (userId: string) => `${API_ORIGIN()}/api/open/${mintJoinCode(userId).code}`
+
+/** Telegram users starting a demo account here: one at a time each, a few an hour. */
+const tryStarting = new Set<string>()
+const tryStarts = rateLimiter(3, 60 * 60_000)
 
 /** One question before reading calls: who reads them, and what's kept. /privacy repeats it. */
 const CONSENT_TEXT =
@@ -271,9 +286,69 @@ function build(b: Bot): Bot {
     else
       await sendBanner(
         String(ctx.chat.id),
-        '<b>Sōba puts your trading on Even G2 glasses.</b>\nLink this chat to get your home, your day and trading calls here. Or try Sōba first: demo accounts, nothing to set up.',
+        '<b>Sōba puts your trading on Even G2 glasses.</b>\nLink this chat to get your home, your day and trading calls here. Or tap Try free: a demo account is set up for you right here, nothing to sign up for.',
         connectKeyboard(),
       )
+  })
+
+  // Try free, from the chat: a demo account made for this Telegram (its own Hyperliquid Testnet,
+  // the exchange demo seats), linked to this chat at once, and a link to open it on the website.
+  b.callbackQuery('try:start', async (ctx) => {
+    if (!ctx.from || ctx.chat?.type !== 'private') return
+    const tgUser = String(ctx.from.id)
+    const chatId = String(ctx.chat.id)
+    const existing = await linkForTelegramUser(tgUser)
+    if (existing) {
+      await ctx.answerCallbackQuery().catch(() => {})
+      await sendPanel(chatId, existing.userId)
+      return
+    }
+    if (tryStarting.has(tgUser)) {
+      await ctx.answerCallbackQuery({ text: 'Setting it up…' }).catch(() => {})
+      return
+    }
+    if (!tryStarts(tgUser) || (await guestsFull())) {
+      await ctx.answerCallbackQuery({
+        text: 'Try is busy right now. Try again in a few minutes.',
+        show_alert: true,
+      })
+      return
+    }
+    tryStarting.add(tgUser)
+    try {
+      await ctx.answerCallbackQuery({ text: 'Setting up your demo account…' }).catch(() => {})
+      await ctx.replyWithChatAction('typing').catch(() => {})
+      const guestId = await createGuest()
+      const demo = await startDemo(guestId, { guest: true })
+      await linkTelegram(guestId, {
+        telegramUserId: tgUser,
+        chatId,
+        username: ctx.from.username ?? null,
+        name: fullName(ctx.from),
+      })
+      const apps = demo.apps.map((a) => VENUES[a.venue].name)
+      const busy = demo.busy.map((v) => VENUES[v].name)
+      const name = ctx.from.first_name || fullName(ctx.from) || 'there'
+      await sendPicture(
+        chatId,
+        welcomeCard(fullName(ctx.from) || name, 'test'),
+        [
+          `<b>Your demo account is ready, ${html(name)}.</b>`,
+          `${apps.length ? html(apps.join(', ')) : 'Demo apps'}, set up for you. Nothing here is real money.${busy.length ? ` ${html(busy.join(', '))} is busy; it joins when a seat frees up.` : ''}`,
+          '',
+          'Ask me “how am I doing”, send a voice note, or forward a trade call and copy it after the read-back. Open it on the website to see it on the glasses.',
+          '',
+          CONSENT_TEXT,
+        ].join('\n'),
+        consentKeyboard().row().url('Open it on the website', openOnWebsite(guestId)),
+      )
+      await sendPanel(chatId, guestId)
+    } catch (error) {
+      console.warn(`[telegram] try free failed: ${String(error).slice(0, 160)}`)
+      await ctx.reply('Couldn’t set up a demo account just now. Try again in a minute.').catch(() => {})
+    } finally {
+      tryStarting.delete(tgUser)
+    }
   })
 
   b.command('help', async (ctx) => {
@@ -531,8 +606,10 @@ function build(b: Bot): Bot {
       .editMessageReplyMarkup({ reply_markup: keyboard.text('← Back', `cb:${own.call.id}`) })
       .catch(notModified)
   })
-  b.callbackQuery(/^c(v|y):(.+):([a-z]+)$/, async (ctx) => {
-    const [, step, callId = '', venue] = ctx.match
+  // The read-back's Copy button carries its world (r Real, d Demo): if the account switched
+  // worlds since, the offer now points at the other money, so it's read again instead of sent.
+  b.callbackQuery(/^c(v|y):([^:]+):([a-z]+)(?::([rd]))?$/, async (ctx) => {
+    const [, step, callId = '', venue, world] = ctx.match
     const own = await ownCall(ctx, callId)
     if (!own) return
     const live = liveFor(own.link.userId)
@@ -542,12 +619,20 @@ function build(b: Bot): Bot {
       await refreshStatus(own.call)
       return
     }
+    if (step === 'y' && world !== (offer.mode === 'live' ? 'r' : 'd')) {
+      await ctx.answerCallbackQuery({
+        text: `You’re in ${offer.mode === 'live' ? 'Real' : 'Demo'} now. Read it again before copying. Nothing was sent.`,
+        show_alert: true,
+      })
+      await refreshStatus(own.call)
+      return
+    }
     if (step === 'v') {
       await ctx.answerCallbackQuery()
       await ctx
         .editMessageText(
           [
-            '<b>Copy this call?</b>',
+            `<b>Copy this call in ${offer.mode === 'live' ? 'Real' : 'Demo'}?</b>`,
             ...offer.confirm.map(html),
             '',
             '<i>The price is checked again when you confirm.</i>',
@@ -555,7 +640,7 @@ function build(b: Bot): Bot {
           {
             parse_mode: 'HTML',
             reply_markup: new InlineKeyboard()
-              .text('✅ Copy it', `cy:${callId}:${venue}`)
+              .text('✅ Copy it', `cy:${callId}:${venue}:${offer.mode === 'live' ? 'r' : 'd'}`)
               .text('← Back', `cb:${callId}`),
           },
         )
@@ -697,6 +782,13 @@ function build(b: Bot): Bot {
       await ctx.reply('Sign in to link this chat to Sōba, or try Sōba first.', {
         parse_mode: 'HTML',
         reply_markup: connectKeyboard(),
+      })
+      return
+    }
+    // A demo account's messages are read by the same paid reader: they share the demo's hourly budget.
+    if ((await isAnonymousUser(link.userId)) && !guestTurn()) {
+      await ctx.reply('The demo is busy right now. Try again in a few minutes, or sign up to keep going.', {
+        reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true },
       })
       return
     }

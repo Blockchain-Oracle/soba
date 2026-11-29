@@ -65,6 +65,8 @@ const ExchangeKeySchema = z.object({
   passphrase: z.string().trim().max(200).optional(),
   /** The user agreed to replace the key already connected for that account type. */
   replace: z.boolean().optional(),
+  /** The user agreed that a key pasted for Demo, which turned out to be Real, connects their real account. */
+  real: z.boolean().optional(),
 })
 
 /** An exchange's own words for its two account types. */
@@ -574,6 +576,16 @@ connections.post('/exchange', async (c) => {
   // The key says which account it belongs to: filed where its host accepts it.
   const { check, mode: found, switched } = await detectKey(venue, picked, creds, hasPractice)
   if (!check.ok) return c.json({ error: check.problem, fix: check.fix }, 422)
+  // Pasted for Demo but it's a real-money key: never filed in Real without its own yes.
+  if (switched && found === 'live' && !parsed.data.real)
+    return c.json(
+      {
+        error: `This key is for your real ${VENUES[venue].name} account, not Demo Trading.`,
+        realKey: true,
+        mode: found,
+      },
+      409,
+    )
 
   // One login per app and account type: replacing one is asked first.
   const holder = (await listConnections(userId)).find(

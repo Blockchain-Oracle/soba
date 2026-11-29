@@ -17,11 +17,20 @@ import { isSpokenYes } from './yes'
 /** Spoken commands on the public demo, across everyone, per hour (each costs speech and reading time). */
 const DEMO_PER_HOUR = 200
 const demoRecent: number[] = []
-/** The sandbox's typed commands, across every guest (the reader costs money). */
+/** Demo accounts' commands, across every guest and surface (the reader costs money). */
 const guestRecent: number[] = []
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
+
+/**
+ * One command from a demo account (spoken, typed to the glasses, or sent to
+ * the Telegram bot), from the budget every demo account shares; false when
+ * this hour's is spent.
+ */
+export function guestTurn(): boolean {
+  return allow(guestRecent, VOICE.guestsPerHour, HOUR)
+}
 
 /** Keeps the newest part of the caption, from a word boundary. */
 function tail(text: string, max = VOICE.captionChars * 2): string {
@@ -105,9 +114,7 @@ export class VoiceSession {
     if (target.demo && !allow(demoRecent, DEMO_PER_HOUR, HOUR)) {
       return ['The demo is busy', 'Link your own to keep talking']
     }
-    if (target.guest && !allow(guestRecent, VOICE.guestsPerHour, HOUR)) {
-      return ['The sandbox is busy', 'Try again in a few minutes']
-    }
+    if (target.guest && !guestTurn()) return ['The demo is busy', 'Try again in a few minutes']
     return null
   }
 
