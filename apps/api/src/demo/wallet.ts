@@ -22,7 +22,7 @@ import { newTonWallet, tonAddressOf, tonBalance, tonServerSend } from './ton-sig
 
 /**
  * The Sōba demo wallet: the wallet half of a demo account. Sōba makes an EVM
- * address and a TON testnet address, holds their keys in the vault, funds
+ * address (used on Arbitrum Sepolia) and a TON testnet address, holds their keys in the vault, funds
  * them with test coins from house wallets, and signs their sends itself; there
  * is no wallet app to approve in, and the lens says so. They sit in the Demo
  * world as the Trust Wallet (EVM) and Gram Wallet (TON) slots, marked
@@ -142,10 +142,14 @@ export async function provisionDemoWallet(
           return { ok: false, reason: 'The demo wallet’s test coins didn’t arrive, try again' }
         }
       }
-      await db.update(demoWallet).set({ grantedWei: String(grant) }).where(eq(demoWallet.userId, userId))
+      await db
+        .update(demoWallet)
+        .set({ grantedWei: String(grant) })
+        .where(eq(demoWallet.userId, userId))
     }
     if (!holds('trust', null)) {
-      const chains = [DEMO_EVM_CHAIN, 'sepolia']
+      // Only the network it's funded on, so sends and balances open there.
+      const chains = [DEMO_EVM_CHAIN]
         .map((key) => chainByKey(key))
         .flatMap((chain) => (chain ? [caip(chain)] : []))
       const row2 = await createConnection({
@@ -180,9 +184,14 @@ export async function provisionDemoWallet(
         try {
           await tonServerSend({
             mnemonic: tonHouse,
-            messages: [{ address: row.tonAddress, amount: String(grant), payload: commentPayload('Sōba demo') }],
+            messages: [
+              { address: row.tonAddress, amount: String(grant), payload: commentPayload('Sōba demo') },
+            ],
           })
-          await db.update(demoWallet).set({ grantedNano: String(grant) }).where(eq(demoWallet.userId, userId))
+          await db
+            .update(demoWallet)
+            .set({ grantedNano: String(grant) })
+            .where(eq(demoWallet.userId, userId))
           const gram = await createConnection({
             userId,
             venue: 'gram',
@@ -201,10 +210,7 @@ export async function provisionDemoWallet(
     }
 
     if (opts.guest) await addPresetContacts(userId)
-    await db
-      .update(demoWallet)
-      .set({ state: 'ready', lastError: null })
-      .where(eq(demoWallet.userId, userId))
+    await db.update(demoWallet).set({ state: 'ready', lastError: null }).where(eq(demoWallet.userId, userId))
     return { ok: true }
   })
 }
@@ -272,7 +278,8 @@ export async function serverEvmSend(
       amount: { native: parseEther(String(input.amount)) },
     })
   const token = chain.tokens.find((t) => t.symbol === input.asset)
-  if (!token || input.decimals === undefined) throw new Error(`${input.asset} isn’t sent on ${chain.name} here`)
+  if (!token || input.decimals === undefined)
+    throw new Error(`${input.asset} isn’t sent on ${chain.name} here`)
   return evmTransfer({
     privateKey,
     chainKey: chain.key,
