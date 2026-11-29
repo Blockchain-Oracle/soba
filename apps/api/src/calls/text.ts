@@ -46,7 +46,8 @@ function statusLine(row: CallRow, onGlasses: boolean, conditions: Condition[]): 
   switch (row.status) {
     case 'armed':
       if (conditions.length)
-        return conditions.map((c) => [c.copy, c.fixCopy].filter(Boolean).join(' · ')).join('\n')
+        // One line per distinct reason: the same one on two apps ("Review this call on your glasses") reads once.
+        return [...new Set(conditions.map((c) => [c.copy, c.fixCopy].filter(Boolean).join(' · ')))].join('\n')
       return onGlasses
         ? '📥 On your glasses now. Copy it there, or here.'
         : '📥 Your glasses are off. Copy it here, or later on them.'
