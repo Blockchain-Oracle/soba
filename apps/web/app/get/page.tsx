@@ -80,7 +80,7 @@ export default async function GetPage() {
 
             <div className="flex flex-wrap items-center gap-3">
               <EvenHubBadge listed={listed} />
-              {!listed && <BetaButton />}
+              {!listed && <BetaButton anchor />}
             </div>
             <p className="text-sm text-on-stage-dim">
               {listed

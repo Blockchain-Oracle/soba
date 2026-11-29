@@ -1,7 +1,15 @@
 'use client'
 
 import { VENUES, type VenueId } from '@soba/core'
-import { Activity as ActivityIcon, Glasses, MessageCircle, Mic, MousePointer2, Zap } from 'lucide-react'
+import {
+  Activity as ActivityIcon,
+  ExternalLink,
+  Glasses,
+  MessageCircle,
+  Mic,
+  MousePointer2,
+  Zap,
+} from 'lucide-react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { Card } from '@/components/ui/card'
@@ -65,6 +73,11 @@ export function JustHappened() {
           {items.map((item) => {
             const source = sourceOf(item)
             const venue = item.venue ? VENUES[item.venue as VenueId] : null
+            // On-chain rows carry their explorer link (Activity adds it); exchanges have none.
+            const proof =
+              typeof item.detail.url === 'string' && item.detail.url.startsWith('https://')
+                ? item.detail.url
+                : null
             return (
               <li
                 key={item.id}
@@ -80,6 +93,18 @@ export function JustHappened() {
                     {venue ? ` · ${venue.name}` : ''}
                   </span>
                 </span>
+                {proof && (
+                  <a
+                    href={proof}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="On the explorer (opens in a new tab)"
+                    title="On the explorer"
+                    className="shrink-0 rounded-md p-1 text-muted-ink hover:bg-control hover:text-ink"
+                  >
+                    <ExternalLink className="size-3.5" aria-hidden />
+                  </a>
+                )}
                 <span className="num shrink-0 text-2xs text-faint">{ago(item.createdAt)}</span>
               </li>
             )

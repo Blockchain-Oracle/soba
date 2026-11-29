@@ -20,7 +20,7 @@ export default function LinkPage() {
           <div className="flex items-center gap-2">
             <ThemeToggle />
             <Link
-              href={ROUTES.app}
+              href={ROUTES.home}
               className="flex items-center gap-1.5 text-sm text-muted-ink hover:text-ink"
             >
               <ArrowLeft className="size-4" aria-hidden />

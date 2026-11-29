@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { EvenMark } from '@/components/brand/even-mark'
 import { EVEN_HUB } from '@/lib/even-hub'
 import { ROUTES } from '@/lib/routes'
@@ -60,8 +59,9 @@ export function EvenHubBadge({
       {body}
     </a>
   ) : (
-    <Link href={`${ROUTES.get}#beta`} aria-label={label} className={classes}>
+    // A plain link, so the hash change fires on /get itself and the Beta form opens.
+    <a href={`${ROUTES.get}#beta`} aria-label={label} className={classes}>
       {body}
-    </Link>
+    </a>
   )
 }

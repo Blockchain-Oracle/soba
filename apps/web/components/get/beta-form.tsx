@@ -1,7 +1,7 @@
 'use client'
 
 import { Check } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog'
@@ -11,14 +11,24 @@ import { cn } from '@/lib/utils'
 /**
  * The Beta, while Sōba waits in Even's review: one button, then a small dialog
  * that takes the email of your Even account. Sōba's maker adds it as a tester
- * and Even emails the invite.
+ * and Even emails the invite. The `anchor` button is the page's #beta: a link
+ * to /get#beta opens the form straight away.
  */
-export function BetaButton({ className }: { className?: string }) {
+export function BetaButton({ className, anchor }: { className?: string; anchor?: boolean }) {
   const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!anchor) return
+    const fromHash = () => {
+      if (window.location.hash === '#beta') setOpen(true)
+    }
+    fromHash()
+    window.addEventListener('hashchange', fromHash)
+    return () => window.removeEventListener('hashchange', fromHash)
+  }, [anchor])
   return (
     <>
       <button
-        id="beta"
+        id={anchor ? 'beta' : undefined}
         type="button"
         onClick={() => setOpen(true)}
         className={cn(

@@ -45,7 +45,7 @@ Built for **Heads Up** by Even Realities on DoraHacks · **Track 02 Crypto & DeF
 | **Safety** | No custody and no withdrawals: keys that can withdraw are refused, Hyperliquid trades through an agent that can't withdraw, wallets sign every send themselves; every send carries terms sealed by the server; a per-order cap; Unknown instead of a guess |
 | **Proof** | [7 Hyperliquid Testnet fills](#proof) sent through Sōba's own trade path, a Bybit Demo walk on the lens, 389 automated tests, CI on every push |
 | **Size** | About 94,000 lines of TypeScript, tests included, in one pnpm monorepo; the first commit is from 24 November 2026 |
-| **Try it** | [usesoba.xyz/try](https://usesoba.xyz/try) lends you demo accounts with nothing to set up; **Try** on the lens's setup screen does the same on the glasses |
+| **Try it** | [usesoba.xyz/try](https://usesoba.xyz/try) sets up a demo account with nothing to sign up for: your own funded Hyperliquid Testnet, Bybit and Binance Demo, demo glasses on Home, Telegram and the simulator in one click; signing up keeps it |
 
 **Reviewing with an AI assistant?** Give it this README and **[docs.usesoba.xyz/llms-full.txt](https://docs.usesoba.xyz/llms-full.txt)**, the whole documentation site as one text file ([llms.txt](https://docs.usesoba.xyz/llms.txt) is the index). Every claim below links to the code that does it; [Everything Sōba does](#everything-sōba-does) and [Under the hood](#under-the-hood) are the full reference, and the [code map](#code-map) says where each piece lives.
 
@@ -114,10 +114,11 @@ How each of these is built is in [Under the hood](#under-the-hood).
 
 The walkthrough film plays at **[usesoba.xyz/demo](https://usesoba.xyz/demo)**, with every Hyperliquid Testnet transaction under it. You can also follow the proof yourself:
 
-1. Open **[usesoba.xyz/try](https://usesoba.xyz/try)**. Sōba lends you demo accounts (Binance Demo and a Bybit Demo seat) with nothing to set up. Open Markets, pick BTC, and send a demo trade through the same read-back the lens uses.
-2. Open the **[Hyperliquid Testnet account](https://app.hyperliquid-testnet.xyz/explorer/address/0x18fb4f6679dcb927ef70b3b9be8b0440e7836b78)** that Sōba traded on, and the [transactions listed below](#proof).
-3. Read the **[judges' guide](https://docs.usesoba.xyz/docs/build/judges)**, and [docs.usesoba.xyz](https://docs.usesoba.xyz) for every lens screen, gesture and voice command.
-4. Message **[@soba1_bot](https://t.me/soba1_bot)**: `/start`, then ask "how much can I trade on Bybit?".
+1. Open **[usesoba.xyz/try](https://usesoba.xyz/try)**. Sōba sets up a **demo account** for you with nothing to sign up for: your own Hyperliquid Testnet account funded by Sōba, a Bybit Demo seat, the shared Binance Demo, and demo glasses.
+2. Home **is the glasses**: the real lens, live on the page. Hold **Talk** (or Space) and say "long BTC with 20 dollars", or type it to your glasses; the read-back appears on the lens and **Tap** sends it. It lands in **Just happened**, and Activity links the Hyperliquid transaction to its explorer.
+3. Under the glasses, **Use these glasses in the Even Hub simulator** gives one `npx` command that opens the simulator already signed in to your demo account. A G2 links with the code its lens shows, at [usesoba.xyz/link](https://usesoba.xyz/link).
+4. In the demo guide on Home, **Open Telegram** links **[@soba1_bot](https://t.me/soba1_bot)** to the demo account. Forward it a trade call and copy it after the same read-back.
+5. Sign up any time (Google, email or a wallet): the demo account, its glasses and its chat come with you. The **[judges' guide](https://docs.usesoba.xyz/docs/build/judges)** has every step, and the [Hyperliquid Testnet account](https://app.hyperliquid-testnet.xyz/explorer/address/0x18fb4f6679dcb927ef70b3b9be8b0440e7836b78) behind the [proof](#proof) lists every earlier fill.
 
 ## How it works
 

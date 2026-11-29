@@ -12,6 +12,7 @@ import { LogoMark } from '@/components/brand/logo'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { buttonClasses } from '@/components/ui/button'
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer'
+import { authClient, isGuest } from '@/lib/auth-client'
 import { DOCS_URL, GITHUB_URL, TELEGRAM_BOT_URL } from '@/lib/config'
 import { LANDING_SECTIONS, ROUTES } from '@/lib/routes'
 import { cn } from '@/lib/utils'
@@ -65,6 +66,9 @@ const panel =
  * scroll down into the film it steps out of the way; any scroll up brings it back.
  */
 export function SiteHeader() {
+  // A signed-in member goes straight in; a visitor (or a demo account) sees Sign in and Try free.
+  const user = authClient.useSession().data?.user
+  const member = Boolean(user) && !isGuest(user)
   const { scrollY } = useScroll()
   const [hidden, setHidden] = useState(false)
   const [open, setOpen] = useState(false)
@@ -149,18 +153,26 @@ export function SiteHeader() {
               <GithubMark className="size-[18px]" />
             </a>
             <ThemeToggle className="max-md:hidden" />
-            <Link
-              href={ROUTES.signIn}
-              className="inline-flex h-10 items-center rounded-full px-4 text-sm font-medium text-on-stage-dim transition-colors hover:text-on-stage max-md:hidden"
-            >
-              Sign in
-            </Link>
-            <Link
-              href={ROUTES.try}
-              className={buttonClasses('primary', 'sm', 'rounded-full px-4 max-[339px]:hidden')}
-            >
-              Try free
-            </Link>
+            {member ? (
+              <Link href={ROUTES.app} className={buttonClasses('primary', 'sm', 'rounded-full px-4')}>
+                Open app
+              </Link>
+            ) : (
+              <>
+                <Link
+                  href={ROUTES.signIn}
+                  className="inline-flex h-10 items-center rounded-full px-4 text-sm font-medium text-on-stage-dim transition-colors hover:text-on-stage max-md:hidden"
+                >
+                  Sign in
+                </Link>
+                <Link
+                  href={ROUTES.try}
+                  className={buttonClasses('primary', 'sm', 'rounded-full px-4 max-[339px]:hidden')}
+                >
+                  Try free
+                </Link>
+              </>
+            )}
             <Drawer open={open} onOpenChange={setOpen}>
               <DrawerTrigger
                 aria-label="Open menu"
@@ -203,18 +215,32 @@ export function SiteHeader() {
                     </a>
                   ))}
                 </DrawerGroup>
-                <div className="mt-4 grid grid-cols-2 gap-2">
+                {member ? (
                   <Link
-                    href={ROUTES.signIn}
+                    href={ROUTES.app}
                     onClick={() => setOpen(false)}
-                    className={buttonClasses('secondary')}
+                    className={buttonClasses('primary', 'md', 'mt-4 w-full')}
                   >
-                    Sign in
+                    Open app
                   </Link>
-                  <Link href={ROUTES.try} onClick={() => setOpen(false)} className={buttonClasses('primary')}>
-                    Try free
-                  </Link>
-                </div>
+                ) : (
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    <Link
+                      href={ROUTES.signIn}
+                      onClick={() => setOpen(false)}
+                      className={buttonClasses('secondary')}
+                    >
+                      Sign in
+                    </Link>
+                    <Link
+                      href={ROUTES.try}
+                      onClick={() => setOpen(false)}
+                      className={buttonClasses('primary')}
+                    >
+                      Try free
+                    </Link>
+                  </div>
+                )}
               </DrawerContent>
             </Drawer>
           </div>

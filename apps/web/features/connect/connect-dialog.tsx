@@ -29,6 +29,7 @@ import { WorldPill } from '@/components/kit/app-mark'
 import { VenueLogo } from '@/components/kit/asset-icon'
 import { ResponsiveDialog } from '@/components/ui/responsive-dialog'
 import { Skeleton } from '@/components/ui/skeleton'
+import { authClient, isGuest } from '@/lib/auth-client'
 import { useConnections, useMe, useSetMode } from '@/lib/queries'
 import { appRoute, ROUTES } from '@/lib/routes'
 import { cn } from '@/lib/utils'
@@ -123,6 +124,13 @@ function ConnectDialog({
   const venue = opening?.venue ?? null
   const mode = opening?.mode ?? world
   const info = venue ? VENUES[venue] : null
+  const guest = isGuest(authClient.useSession().data?.user)
+  // A demo account already has its apps: say so, and that their own keys need an account to last.
+  const intro = !guest
+    ? 'Sōba can trade with your keys, never withdraw.'
+    : mode === 'test'
+      ? 'Your demo account came with its apps connected. Add your own Demo keys too; sign up to keep them.'
+      : 'Connect your own app to see it on your glasses. Sōba never withdraws. Sign up to keep it past this demo.'
 
   return (
     <ResponsiveDialog
@@ -138,7 +146,7 @@ function ConnectDialog({
           <WorldPill mode={mode} />
         </span>
       }
-      description={info ? info.blurb : 'Sōba can trade with your keys, never withdraw.'}
+      description={info ? info.blurb : intro}
     >
       {venue ? (
         <ConnectFlow
@@ -168,7 +176,7 @@ function ConnectDialog({
 
 /**
  * Every app, as Reown's wallet list does it: logo, name, what it is. Ones
- * already connected open their page; ones with no Practice say so and stay
+ * already connected open their page; ones with no Demo say so and stay
  * dimmed (the graph's own words).
  */
 function AppList({

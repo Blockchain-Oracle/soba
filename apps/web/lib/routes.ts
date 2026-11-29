@@ -46,7 +46,7 @@ export const DEFAULT_TRADE_COIN = 'BTC'
 /** Landing page chapters (anchors), in page order. */
 export const LANDING_SECTIONS = [
   { href: '/#film', label: 'The day', hint: 'A trading day, through the lens' },
-  { href: '/#try', label: 'Try it', hint: 'The real lens, in your browser' },
+  { href: '/#try', label: 'The lens, in your browser', hint: 'Play the real lens right on this page' },
   { href: '/#apps', label: 'Apps', hint: 'The eight apps Sōba connects' },
   { href: '/#glasses', label: 'Glasses', hint: 'Even G2, and how you act on it' },
   { href: '/#get', label: 'Get it', hint: 'On your G2 in three steps' },

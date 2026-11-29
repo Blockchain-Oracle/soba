@@ -495,7 +495,7 @@ function RowIcon({ text }: { text: string }) {
   )
 }
 
-/** Try free and Get started, arriving with the last line. */
+/** Try free and Get started: there from the first moment, so nobody waits for the film to find the way in. */
 function WaysIn({
   t,
   className,
@@ -505,8 +505,8 @@ function WaysIn({
   className?: string
   wide?: boolean
 }) {
-  // With the last line, so they're whole before the film ends.
-  const at = T.lines + (LINES.length - 1) * T.lineStep
+  // A short fade at the very start: the film plays on, the way in never waits for it.
+  const at = 0.2
   const opacity = useTransform(t, [at, at + 0.5], [0, 1], { clamp: true })
   const y = useTransform(t, [at, at + 0.5], [12, 0], { clamp: true })
   // Not clickable before they're seen.
@@ -573,6 +573,17 @@ function StillHero() {
       </div>
       <div className="relative rounded-xl border border-lens/30 p-2">
         <Lens view={lens.apps(0)} bare />
+      </div>
+      <div className="relative flex gap-2.5 md:col-span-2">
+        <Link href={ROUTES.try} className={buttonClasses('primary', 'md', 'rounded-full px-5')}>
+          Try free
+        </Link>
+        <Link
+          href={ROUTES.signIn}
+          className="inline-flex h-12 items-center justify-center rounded-full border border-white/12 bg-white/5 px-5 font-medium text-on-stage transition-colors hover:bg-white/10"
+        >
+          Get started
+        </Link>
       </div>
     </section>
   )
