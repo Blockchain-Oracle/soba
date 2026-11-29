@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Position as CcxtPosition, Market } from 'ccxt'
-import { fromCcxt, toPosition } from './normalize'
+import { fromCcxt, snapLeverage, toPosition } from './normalize'
 
 const ctx = { connectionId: 'c1', venue: 'okx' as const, mode: 'test' as const, stops: [], asOf: 1 }
 
@@ -44,6 +44,24 @@ describe('exchange positions', () => {
       { base: 'ETH', contractSize: 1 } as Market,
     )
     assert.equal(native?.leverage, 5)
+  })
+
+  it('snaps a recovered leverage off float noise (Binance Demo gave 4.9999999987x)', () => {
+    const native = fromCcxt(
+      {
+        symbol: 'BTC/USDT:USDT',
+        side: 'long',
+        contracts: 0.0016,
+        contractSize: 1,
+        entryPrice: 59_868,
+        markPrice: 59_891.3,
+        initialMargin: 19.1652160046,
+      } as CcxtPosition,
+      { base: 'BTC', contractSize: 1 } as Market,
+    )
+    assert.equal(native?.leverage, 5)
+    assert.equal(snapLeverage(2.5), 2.5)
+    assert.equal(snapLeverage(12.3456), 12.35)
   })
 
   it('makes a short lose money when the price rises', () => {

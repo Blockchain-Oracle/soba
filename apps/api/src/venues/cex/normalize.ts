@@ -47,6 +47,12 @@ const num = (value: unknown): number | null => {
   return typeof n === 'number' && Number.isFinite(n) ? n : null
 }
 
+/** A leverage worked out from notional ÷ margin: a whole number when it's within 0.05 of one, else two decimals. */
+export function snapLeverage(raw: number): number {
+  const whole = Math.round(raw)
+  return Math.abs(raw - whole) < 0.05 ? whole : Math.round(raw * 100) / 100
+}
+
 export function positionKey(ccxtSymbol: string, side: 'long' | 'short'): string {
   return `${ccxtSymbol}#${side}`
 }
@@ -62,10 +68,12 @@ export function fromCcxt(p: CcxtPosition, market: Market | undefined): NativePos
   if (!entryPrice) return null
   const markPrice = num(p.markPrice) ?? entryPrice
   const size = contracts * contractSize
-  // Some endpoints (Binance positionRisk v3) omit leverage; notional ÷ initial margin recovers it.
+  // Some endpoints (Binance positionRisk v3) omit leverage; notional ÷ initial margin recovers it,
+  // to within float noise (4.9999999987x), so it's snapped to the step the exchange sets it in.
   const initialMargin = num(p.initialMargin)
   const leverage =
-    num(p.leverage) ?? (initialMargin && initialMargin > 0 ? (size * markPrice) / initialMargin : 1)
+    num(p.leverage) ??
+    (initialMargin && initialMargin > 0 ? snapLeverage((size * markPrice) / initialMargin) : 1)
   const liq = num(p.liquidationPrice)
   return {
     ccxtSymbol: p.symbol,

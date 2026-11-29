@@ -190,7 +190,10 @@ function SignInMethods() {
   const back = () => `${window.location.origin}${ROUTES.settings}`
 
   return (
-    <Card title="Ways to sign in" note="Add a second so you never get locked out.">
+    <Card
+      title="Ways to sign in"
+      note="Add a second so you never get locked out. These only sign you in: to trade or see coins, connect the app under Connect an app."
+    >
       {hasRealEmail(email) ? (
         <Row label="Email" detail={email} mark={<Mail className="size-[18px] text-body" aria-hidden />}>
           <Connected />
@@ -251,22 +254,22 @@ function Wallets() {
         <Row
           key={w.address}
           label={`Wallet ${shortAddress(w.address)}`}
-          detail={`Added ${ago(w.addedAt)}`}
+          detail={`Signs you in · added ${ago(w.addedAt)}`}
           mark={<Wallet className="size-[18px] text-body" aria-hidden />}
         >
           <Connected />
         </Row>
       ))}
       <Row
-        label={wallets.data?.length ? 'Another wallet' : 'Wallet'}
+        label={wallets.data?.length ? 'Sign in with another wallet' : 'Sign in with a wallet'}
         mark={<Wallet className="size-[18px] text-muted-ink" aria-hidden />}
         detail={
           add.error ??
           (add.address
             ? linked
-              ? `${shortAddress(add.address)} is already on your account`
-              : `Adds ${shortAddress(add.address)}: you sign, nothing is sent`
-            : undefined)
+              ? `${shortAddress(add.address)} already signs you in. Pick a different account in your wallet to add it`
+              : `Adds ${shortAddress(add.address)} as a sign-in: you sign a message, nothing is sent`
+            : 'A sign-in only: it gives Sōba no access to your money')
         }
       >
         <div className="flex flex-col items-end gap-1.5">

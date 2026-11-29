@@ -160,7 +160,10 @@ export function HyperliquidConnect({ onDone, mode }: { onDone: () => void; mode:
             </>
           ) : (
             <>
-              <p className="text-sm text-muted-ink">Connect the wallet you trade with on Hyperliquid.</p>
+              <p className="text-sm text-muted-ink">
+                Connect the wallet you trade with on Hyperliquid. It approves Sōba's trading agent once (the
+                agent can trade, never withdraw); it isn't added as a way to sign in.
+              </p>
               <Button onClick={() => void openWallet('Connect')}>
                 <Wallet className="size-4" aria-hidden /> Connect your wallet
               </Button>

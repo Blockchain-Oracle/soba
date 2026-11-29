@@ -144,7 +144,8 @@ export function PolymarketConnect({ onDone, mode }: { onDone: () => void; mode: 
             !isConnected ? (
               <div className="flex flex-col gap-3">
                 <p className="text-sm text-muted-ink">
-                  Connect the wallet you sign in to polymarket.com with. Nothing is signed.
+                  Connect the wallet you sign in to polymarket.com with, to find your Polymarket account.
+                  Nothing is signed, and it isn't added as a way to sign in to Sōba.
                 </p>
                 <Button onClick={() => void openWallet('Connect')}>
                   <Wallet className="size-4" aria-hidden /> Connect your wallet

@@ -200,8 +200,29 @@ function TonWallets({
       </div>
     )
   return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-muted-ink">
+        Sōba shows this wallet's coins and prepares sends and swaps; your wallet asks you to approve each one.
+      </p>
+      <TonWalletList wallets={wallets.data ?? []} mode={mode} starting={starting} onPick={onPick} />
+    </div>
+  )
+}
+
+function TonWalletList({
+  wallets,
+  mode,
+  starting,
+  onPick,
+}: {
+  wallets: TonWallet[]
+  mode: Mode
+  starting: boolean
+  onPick: (w: TonWallet) => void
+}) {
+  return (
     <ul className="-mx-2 flex flex-col">
-      {(wallets.data ?? []).map((w) => {
+      {wallets.map((w) => {
         const about = TON_LINE[w.app]
         const off = mode === 'test' && about?.practice === 'no'
         return (
@@ -244,6 +265,10 @@ function TrustStart({ mode, starting, onStart }: { mode: Mode; starting: boolean
           </p>
         </div>
       </div>
+      <p className="text-sm text-muted-ink">
+        Sōba shows this wallet's coins and prepares sends and swaps; Trust Wallet asks you to approve each
+        one.
+      </p>
       <p className="flex items-start gap-2 text-sm text-muted-ink">
         <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
         Trust may say it can’t verify Sōba. That’s expected: Sōba’s server holds the connection so your
