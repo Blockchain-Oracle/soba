@@ -3,7 +3,7 @@
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png" />
       <source media="(prefers-color-scheme: light)" srcset=".github/assets/banner-light.png" />
-      <img src=".github/assets/banner-dark.png" width="960" alt="Sōba 相場. Your trading day on Even G2 glasses: eight apps and Telegram, riskiest first, in one glance. Act with a tap or a sentence, always after a read-back." />
+      <img src=".github/assets/banner-dark.png" width="960" alt="Sōba: 8 trading apps on G2 glasses. Hyperliquid, Polymarket, Binance, Bybit, OKX, Coinbase, Trust Wallet, Gram Wallet and Telegram. Voice and tap, with real Hyperliquid Testnet orders." />
     </picture>
   </a>
 </p>
@@ -16,7 +16,7 @@
   &nbsp;·&nbsp;
   <a href="https://usesoba.xyz/try"><b>Try free, no sign-up</b></a>
   &nbsp;·&nbsp;
-  <a href="https://usesoba.xyz/demo"><b>Demo video</b></a>
+  <a href="https://youtu.be/T0QYfNxTAhw"><b>Demo video</b></a>
   &nbsp;·&nbsp;
   <a href="https://docs.usesoba.xyz"><b>Docs</b></a>
   &nbsp;·&nbsp;
@@ -107,12 +107,12 @@ How each of these is built is in [Under the hood](#under-the-hood).
 ## Demo video
 
 <p align="center">
-  <a href="https://usesoba.xyz/demo">
-    <img src=".github/assets/demo-cover.png" width="960" alt="Watch Sōba on Even G2: a liquidation warning on the lens with a play button. An alert, a read-back, one tap: the trade sent and reported." />
+  <a href="https://youtu.be/T0QYfNxTAhw">
+    <img src=".github/assets/demo-cover.png" width="960" alt="Watch the Sōba demo on YouTube: Abu makes glasses with his hands and the real lens shows in one of them, $15.1K, 4 apps, 1 needs you. 8 trading apps on G2 glasses: voice and tap, real Hyperliquid Testnet orders." />
   </a>
 </p>
 
-The walkthrough film plays at **[usesoba.xyz/demo](https://usesoba.xyz/demo)**, with every Hyperliquid Testnet transaction under it. You can also follow the proof yourself:
+**[Watch the demo on YouTube](https://youtu.be/T0QYfNxTAhw)** (2:57). It plays with chapters at **[usesoba.xyz/demo](https://usesoba.xyz/demo)**, with every Hyperliquid Testnet transaction under it. The film is cut from one real recording on the demo account: a trade said out loud and read back, sent to Hyperliquid Testnet and found on its explorer, the same day run from Telegram, and Sōba in the Even Hub simulator. You can also follow the proof yourself:
 
 1. Open **[usesoba.xyz/try](https://usesoba.xyz/try)**. Sōba sets up a **demo account** for you with nothing to sign up for: your own Hyperliquid Testnet account funded by Sōba, a Bybit Demo seat, the shared Binance Demo, a Sōba demo wallet with test ETH on Arbitrum Sepolia, and demo glasses.
 2. Home **is the glasses**: the real lens, live on the page. Hold **Talk** (or Space) and say "long BTC with 20 dollars", or type it to your glasses; the read-back appears on the lens and **Tap** sends it. It lands in **Just happened**, and Activity links the Hyperliquid transaction to its explorer.

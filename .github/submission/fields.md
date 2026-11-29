@@ -31,7 +31,7 @@ Your trading day on Even G2: eight trading apps and Telegram, riskiest first, in
 - Repository: https://github.com/Blockchain-Oracle/soba
 - Live app: https://usesoba.xyz (Try, no sign-up: https://usesoba.xyz/try)
 - Demo page: https://usesoba.xyz/demo
-- Demo video (YouTube): *add once uploaded*
+- Demo video (YouTube): https://youtu.be/T0QYfNxTAhw
 - Docs and judges' guide: https://docs.usesoba.xyz/docs/build/judges
 - The whole docs as one text file, for AI-assisted review: https://docs.usesoba.xyz/llms-full.txt
 - Telegram bot: https://t.me/soba1_bot
@@ -54,7 +54,7 @@ Attached to the GitHub release: https://github.com/Blockchain-Oracle/soba/releas
 | Item | Status |
 |---|---|
 | Public GitHub repository with a README that explains setup | Public: https://github.com/Blockchain-Oracle/soba |
-| Demo video, 3 minutes or less | **To record** in the Even Hub simulator; the cover and `/demo` page are ready for its YouTube id |
+| Demo video, 3 minutes or less | https://youtu.be/T0QYfNxTAhw (2:57): the Even Hub simulator, the website lens and Telegram on the demo account, with real Hyperliquid Testnet orders; also at https://usesoba.xyz/demo with chapters |
 | Short description (problem, who, how, track) | Above |
 | Feature requests (optional) | Above |
 | `.ehpk` (optional) | On the v0.1.4 release and on Even Hub (0.1.4 Beta, 0.1.3 in store review) |

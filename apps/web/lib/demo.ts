@@ -16,7 +16,30 @@ export interface Film {
 }
 
 /** The published films, first one plays by default. Add the walkthrough here once it is on YouTube. */
-export const PUBLISHED: Film[] = []
+export const PUBLISHED: Film[] = [
+  {
+    key: 'walkthrough',
+    title: 'Sōba on Even G2, the real day',
+    videoId: 'T0QYfNxTAhw',
+    length: '2:57',
+    blurb:
+      'Eight trading apps on one lens: a trade said out loud and read back before it is sent, its receipt on Hyperliquid Testnet, the same day run from Telegram, rules, the apps you connect, and how one tap travels.',
+    chapters: [
+      { at: 0, title: 'Hello from Abu' },
+      { at: 7, title: 'One glance across every app' },
+      { at: 28, title: 'The lens in the Even Hub simulator' },
+      { at: 38, title: 'Say it, check the read-back' },
+      { at: 63, title: 'Sent to Hyperliquid Testnet' },
+      { at: 73, title: 'The receipt, the stop and target, the explorer' },
+      { at: 86, title: 'Telegram: ask, and close half' },
+      { at: 117, title: 'Rules that ask you first' },
+      { at: 128, title: 'Eight apps, keys that cannot withdraw' },
+      { at: 139, title: 'How one tap travels' },
+      { at: 150, title: 'Docs, README and Even Hub review' },
+      { at: 162, title: 'Try it free' },
+    ],
+  },
+]
 
 /** "1:05" from seconds. */
 export const clock = (seconds: number) =>
