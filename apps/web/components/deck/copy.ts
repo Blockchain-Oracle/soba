@@ -4,9 +4,10 @@ import type { VenueId } from '@soba/core'
  * The pitch's words: what each slide says, and what is said over it.
  *
  * Sources for every figure on screen:
- * - The 10 October 2025 liquidations: CoinGlass's 24-hour count (1,618,240 traders,
- *   $19.13B, "the largest liquidation event in crypto history"), most of it on
- *   Hyperliquid, Bybit and Binance.
+ * - Slide 2: CEX.IO's survey of over 1,000 active crypto traders (68% check prices
+ *   after going to bed almost every night or every night), and Will Wang, Even
+ *   Realities' founder, at the G2 launch: "Technology shouldn't fight for your
+ *   attention; it should free it."
  * - The fill on slide 4, the seven Testnet fills, the test count and the size of the
  *   repository: the README's Proof and At a glance sections.
  * - The apps and what each does in Real and Demo: `packages/core/src/venues.ts` and
@@ -26,7 +27,7 @@ export const DECK = {
   brand: 'Sōba',
   site: 'usesoba.xyz',
   bot: '@soba1_bot',
-  keys: '← → to move · N for notes · F for full screen',
+  keys: '← → move · N notes · L light/dark · F full screen',
   repo: 'https://github.com/Blockchain-Oracle/soba',
 
   cover: {
@@ -40,37 +41,38 @@ export const DECK = {
       ' on Even G2 glasses. What needs you shows first. A tap or a sentence acts on it.',
     ],
     stamp: 'Real lens frame · Sōba Home',
+    by: ['Abu', 'on-chain, Blockchain Oracle'],
     note: {
-      time: '0:00–0:05',
-      until: 5,
-      say: 'Hi, I’m Abu. This is Sōba: trade with your eyes up.',
+      time: '0:00–0:07',
+      until: 7,
+      say: 'Hi everyone, I’m Abu. On-chain, people call me Blockchain Oracle. And I built Sōba.',
     },
   },
 
-  problem: {
-    pill: '10 October 2025',
-    lines: ['1.6M traders', 'liquidated'],
-    plate: 'in one day.',
+  why: {
+    pill: 'Why I built it',
+    lines: ['2 in 3 traders', 'check prices'],
+    plate: 'in bed.',
     sub: [
-      ['$19 billion'],
-      ' in 24 hours, the largest liquidation in crypto’s history, ',
-      ['mostly on Hyperliquid, Bybit and Binance.'],
+      'In a survey of ',
+      ['1,000+ active crypto traders'],
+      ', 68% check prices after going to bed, most nights. The market never closes, so the phone never rests.',
     ],
-    moment: ['22:10', 'at dinner'],
+    quote: '“Technology shouldn’t fight for your attention; it should free it.”',
+    quoteBy: 'Will Wang, founder of Even Realities',
+    moment: ['06:55', 'not up yet'],
     alerts: [
       { venue: 'hyperliquid', app: 'Hyperliquid', text: 'ETH is down 3.1% in 5 minutes' },
       { venue: 'bybit', app: 'Bybit', text: 'Price alert: ETHUSDT crossed 1,640' },
       { venue: 'binance', app: 'Binance', text: 'ETH −3.2% · tap to open the app' },
     ] satisfies readonly { venue: VenueId; app: string; text: string }[],
     caption: ['Your phone says a price moved. ', ['Not which position. Not how close.']],
-    stamp: 'A price, not your risk',
-    source: 'Source: CoinGlass, 10–11 Oct 2025',
-    sourceUrl:
-      'https://decrypt.co/343941/bitcoin-ethereum-dogecoin-down-record-19-billion-crypto-liquidations',
+    stamp: 'CEX.IO survey · 1,000+ traders',
+    stampUrl: 'https://blog.cex.io/company-updates/crypto-traders-lose-sleep-35188',
     note: {
-      time: '0:05–0:19',
-      until: 19,
-      say: 'Last October, 1.6 million traders were liquidated in a single day, mostly on Hyperliquid, Bybit and Binance. The market doesn’t wait until you’re back at your desk. And your phone only says “ETH moved”, not which position or how close.',
+      time: '0:07–0:25',
+      until: 25,
+      say: 'I trade. And honestly, checking my positions is the main reason my phone comes out. It’s not just me: in a survey of a thousand traders, two out of three said they check prices after they’ve gone to bed. Even built these glasses so tech stops fighting for your attention. So I put my trading on them.',
     },
   },
 
@@ -86,21 +88,24 @@ export const DECK = {
     moment: ['08:15', 'hands full'],
     stamp: '4.8% from liquidation · Hyperliquid',
     note: {
-      time: '0:19–0:28',
-      until: 28,
-      say: 'Sōba reads every app you trade on and puts the one thing that needs you on your G2 lens. This short is 4.8% from liquidation.',
+      time: '0:25–0:33',
+      until: 33,
+      say: 'That’s Sōba. It takes the trading apps you already use, puts them on your G2, and shows you the one thing that needs you.',
     },
   },
 
   act: {
-    pill: 'Read and write',
+    pill: 'Live demo · Hyperliquid Testnet',
     lines: ['Say it.', 'Read back.'],
     plate: 'Then sent.',
     sub: [
-      'Hold the temple and say ',
-      ['“close half my BTC.”'],
-      ' The lens reads back the exact numbers. ',
-      ['Tap sends. Double-tap cancels.'],
+      'Hold the temple and say what you want. The lens reads back the exact numbers. ',
+      ['Tap sends. Double\u2011tap cancels.'],
+    ],
+    live: 'Live',
+    doors: [
+      { label: 'Open the live app', url: 'https://usesoba.xyz/app' },
+      { label: '@soba1_bot', url: 'https://t.me/soba1_bot' },
     ],
     moment: ['08:16', 'one tap'],
     steps: ['Say it', 'Read back', 'Sent'],
@@ -108,9 +113,9 @@ export const DECK = {
     stampUrl:
       'https://app.hyperliquid-testnet.xyz/explorer/tx/0x6f55a4ba03f8529c70cf042f24353b010800bc9f9efb716e131e500cc2fc2c87',
     note: {
-      time: '0:28–0:37',
-      until: 37,
-      say: 'Then I act: I say “close half my BTC”, it reads the numbers back, I tap, it’s sent. A real order on Hyperliquid Testnet.',
+      time: '0:33–1:03',
+      until: 63,
+      say: 'And you can act on it. Let me show you, this is live right now. [Switch to the app] “Long BTC with twenty dollars.” It reads it back, I tap, sent, on Hyperliquid Testnet. And there’s the receipt in my Telegram. This bot has been messaging me all week; the server never stopped.',
     },
   },
 
@@ -122,26 +127,30 @@ export const DECK = {
       {
         label: 'Track 02 · Crypto & DeFi',
         apps: [
-          { venue: 'hyperliquid', does: 'Perps and spot: market, limit, stop, TWAP', demo: 'Testnet' },
-          { venue: 'polymarket', does: 'Bets: buy, sell, claim, live odds', demo: null },
-          { venue: 'gram', does: 'TON: send, swap, stake', demo: 'TON testnet' },
-          { venue: 'trust', does: 'Five EVM networks: send, swap, earn', demo: 'Testnets' },
+          {
+            venue: 'hyperliquid',
+            does: 'Perps and spot: market, limit, stop, TWAP',
+            real: 'Mainnet',
+            demo: 'Testnet',
+          },
+          { venue: 'polymarket', does: 'Bets: buy, sell, claim, live odds', real: 'Mainnet', demo: null },
+          { venue: 'gram', does: 'TON: send, swap, stake', real: 'Mainnet', demo: 'testnet' },
+          { venue: 'trust', does: 'Five EVM networks: send, swap, earn', real: 'Mainnet', demo: 'testnets' },
         ],
       },
       {
         label: 'Track 03 · Exchanges & Stocks',
         apps: [
-          { venue: 'binance', does: 'Futures and spot, stops, transfers', demo: 'Demo' },
-          { venue: 'bybit', does: 'Futures and spot, stops, transfers', demo: 'Demo' },
-          { venue: 'okx', does: 'Futures and spot, stops, transfers', demo: 'Demo' },
-          { venue: 'coinbase', does: 'Spot buy and sell, trade-only key', demo: null },
+          { venue: 'binance', does: 'Futures and spot, stops, transfers', real: 'Real', demo: 'Demo' },
+          { venue: 'bybit', does: 'Futures and spot, stops, transfers', real: 'Real', demo: 'Demo' },
+          { venue: 'okx', does: 'Futures and spot, stops, transfers', real: 'Real', demo: 'Demo' },
+          { venue: 'coinbase', does: 'Spot buy and sell, trade-only key', real: 'Real account', demo: null },
         ],
       },
     ] satisfies readonly {
       label: string
-      apps: readonly { venue: VenueId; does: string; demo: string | null }[]
+      apps: readonly { venue: VenueId; does: string; real: string; demo: string | null }[]
     }[],
-    real: 'Real',
     telegram: {
       label: 'Best Telegram integration',
       name: '@soba1_bot',
@@ -154,9 +163,9 @@ export const DECK = {
       does: 'becomes a read-back on the lens, the website and Telegram. The model never sends anything.',
     },
     note: {
-      time: '0:37–0:47',
-      until: 47,
-      say: 'It covers every app in both tracks, eight of them, on real and demo accounts. Plus a Telegram bot for alerts, receipts and copying trade calls.',
+      time: '1:03–1:15',
+      until: 75,
+      say: 'That was one app. Sōba covers eight: Hyperliquid, Polymarket, Gram and Trust Wallet, Binance, Bybit, OKX and Coinbase. Real accounts on mainnet, and demo. Plus a Telegram bot, and rules that watch for you.',
     },
   },
 
@@ -205,9 +214,9 @@ export const DECK = {
       ['94K', 'lines of TypeScript', 'https://github.com/Blockchain-Oracle/soba'],
     ],
     note: {
-      time: '0:47–0:54',
-      until: 54,
-      say: 'It’s live now. Press Try on usesoba.xyz for a funded demo account, no sign-up. It never holds your money.',
+      time: '1:15–1:21',
+      until: 81,
+      say: 'It’s live right now. You can go use it at usesoba.xyz, and it never holds your money.',
     },
   },
 
@@ -215,8 +224,17 @@ export const DECK = {
     pill: 'In Even Hub store review',
     lines: ['Sōba doesn’t'],
     plate: 'end here.',
-    sub: ['On Even Hub in Beta, ', ['in store review now.'], ' Next: every G2 owner’s glasses.'],
-    thanks: 'Thank you. Questions?',
+    thanks: 'Thank you. Happy to take your questions.',
+    hub: {
+      title: 'Sōba on Even Hub',
+      id: 'trade.soba.glasses',
+      rows: [
+        { state: 'Beta', text: 'v0.1.4 · G2 owners install it today', on: true },
+        { state: 'Store review', text: 'Submitted 28 Nov · awaiting Even’s decision', on: false },
+      ],
+      badge: 'In review',
+      url: 'https://usesoba.xyz/get',
+    },
     action: 'Try it free',
     docs: 'docs.usesoba.xyz',
     film: 'Demo film · 2:57',
@@ -225,9 +243,9 @@ export const DECK = {
       { kind: 'hub', name: 'Even Hub', does: 'Get the Beta', url: 'https://usesoba.xyz/get' },
     ],
     note: {
-      time: '0:54–1:00',
-      until: 60,
-      say: 'And it doesn’t end here: Sōba is on Even Hub in Beta, in store review now. Thank you.',
+      time: '1:21–1:35',
+      until: 95,
+      say: 'I built this in six days for this hackathon, and I’m proud that it works. And it doesn’t end here: Sōba is on Even Hub in Beta, and the store listing is in review right now. Thank you. Happy to take any questions you might have.',
     },
   },
 
@@ -257,7 +275,7 @@ export const DECK = {
     ],
     note: {
       time: 'Q&A',
-      until: 60,
+      until: 95,
       say: 'If they ask about safety: Sōba never holds money. Keys that can withdraw are refused, the wallet signs every send, and what you read back is exactly what is sent.',
     },
   },
@@ -270,7 +288,7 @@ export const DECK = {
     account: 'Account',
     note: {
       time: 'Q&A',
-      until: 60,
+      until: 95,
       say: 'If they ask for proof: seven fills on Hyperliquid Testnet on 27 November, each with its transaction on the explorer, and the demo film shows one being said and sent.',
     },
   },
@@ -303,7 +321,7 @@ export const DECK = {
     ],
     note: {
       time: 'Q&A',
-      until: 60,
+      until: 95,
       say: 'If they ask how it fits the tracks: every example on the track cards is in Sōba, on the lens.',
     },
   },

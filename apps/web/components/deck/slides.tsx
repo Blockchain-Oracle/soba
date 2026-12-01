@@ -168,6 +168,10 @@ function Cover() {
         <p className="dk-sub" style={step(3)}>
           <Text parts={c.sub} />
         </p>
+        <p className="dk-by" style={step(4)}>
+          <b>{c.by[0]}</b>
+          <span>{c.by[1]}</span>
+        </p>
       </div>
       <div className="dk-vis">
         <div className="dk-view dk-product">
@@ -189,27 +193,25 @@ function Cover() {
   )
 }
 
-/** 2 · The problem: a dinner, and three apps that only know a price moved. */
-function Problem({ active }: { active: boolean }) {
-  const c = DECK.problem
+/** 2 · Why: a morning in bed, and three apps that only know a price moved. */
+function Why({ active }: { active: boolean }) {
+  const c = DECK.why
   return (
     <div className="dk-split">
       <div className="dk-copy">
-        <Headline lines={c.lines} plate={c.plate} tone="coral" />
+        <Headline lines={c.lines} plate={c.plate} />
         <p className="dk-sub" style={step(4)}>
           <Text parts={c.sub} />
         </p>
-        <p className="dk-source" style={step(5)}>
-          <Out href={c.sourceUrl}>
-            {c.source}
-            <Arrow />
-          </Out>
-        </p>
+        <blockquote className="dk-quote" style={step(5)}>
+          <p>{c.quote}</p>
+          <cite>{c.quoteBy}</cite>
+        </blockquote>
       </div>
       <div className="dk-vis">
         <div className="dk-view dk-scene">
           <div className="dk-frame">
-            <Film clip="dinner" playing={active} className="dk-scene-film" />
+            <Film clip="dawn" focus="50% 60%" playing={active} className="dk-scene-film" />
             <span className="dk-scene-shade" />
             <div className="dk-moment">
               <i />
@@ -234,7 +236,9 @@ function Problem({ active }: { active: boolean }) {
               <Text parts={c.caption} />
             </p>
           </div>
-          <Stamp tone="c">{c.stamp}</Stamp>
+          <Stamp tone="w" href={c.stampUrl}>
+            {c.stamp}
+          </Stamp>
         </div>
       </div>
     </div>
@@ -289,6 +293,18 @@ function Act({ active }: { active: boolean }) {
         <p className="dk-sub" style={step(4)}>
           <Text parts={c.sub} />
         </p>
+        <div className="dk-demo" style={step(5)}>
+          <span className="dk-live">
+            <i />
+            {c.live}
+          </span>
+          {c.doors.map((door, i) => (
+            <Out key={door.url} href={door.url} className={i === 0 ? 'dk-go' : 'dk-chip'}>
+              {door.label}
+              <Arrow />
+            </Out>
+          ))}
+        </div>
       </div>
       <div className="dk-vis">
         <WearerView
@@ -336,8 +352,8 @@ function Apps() {
                   <div className="dk-tile-name">
                     <b>{VENUES[app.venue].name}</b>
                     <span>
-                      {c.real}
-                      {app.demo ? ` + ${app.demo}` : ' account'}
+                      {app.real}
+                      {app.demo ? ` + ${app.demo}` : null}
                     </span>
                   </div>
                   <p>{app.does}</p>
@@ -463,15 +479,36 @@ function Close() {
   return (
     <div className="dk-stack dk-end">
       <div className="dk-end-top">
-        <Headline lines={c.lines} plate={c.plate} />
-        <div className="dk-end-side">
-          <p className="dk-sub" style={step(3)}>
-            <Text parts={c.sub} />
-          </p>
+        <div className="dk-end-lead">
+          <Headline lines={c.lines} plate={c.plate} />
           <p className="dk-thanks" style={step(4)}>
             {c.thanks}
           </p>
         </div>
+        <Out href={c.hub.url} className="dk-hub" style={step(3)}>
+          <div className="dk-hub-head">
+            <span className="dk-card-mark" aria-hidden="true">
+              <Glasses />
+            </span>
+            <div>
+              <b>{c.hub.title}</b>
+              <span>{c.hub.id}</span>
+            </div>
+            <em>
+              <i />
+              {c.hub.badge}
+            </em>
+          </div>
+          <ul>
+            {c.hub.rows.map((row) => (
+              <li key={row.state} data-on={row.on}>
+                <i />
+                <b>{row.state}</b>
+                <span>{row.text}</span>
+              </li>
+            ))}
+          </ul>
+        </Out>
       </div>
       <div className="dk-cta" style={step(5)}>
         <Qr svg={site} label={`QR code for ${DECK.site}/try`} />
@@ -594,7 +631,7 @@ function Proof() {
 
 export const SLIDES: Slide[] = [
   { id: 'cover', pill: DECK.cover.pill, note: DECK.cover.note, Body: Cover },
-  { id: 'problem', pill: DECK.problem.pill, tone: 'coral', note: DECK.problem.note, Body: Problem },
+  { id: 'why', pill: DECK.why.pill, note: DECK.why.note, Body: Why },
   { id: 'see', pill: DECK.see.pill, note: DECK.see.note, Body: See },
   { id: 'act', pill: DECK.act.pill, note: DECK.act.note, Body: Act },
   { id: 'apps', pill: DECK.apps.pill, note: DECK.apps.note, Body: Apps },

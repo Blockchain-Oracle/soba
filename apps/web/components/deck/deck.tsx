@@ -11,8 +11,11 @@ import { SLIDES } from './slides'
 const MAIN = SLIDES.filter((s) => !s.backup).length
 /** Every slide, the ones kept for questions included. */
 const TOTAL = SLIDES.length
-/** The pitch's length, in seconds. */
-const RUN = 60
+/** The pitch's length with its live demo, in seconds. */
+const RUN = 95
+/** Where the chosen look is kept between visits. */
+const LOOK_KEY = 'soba-deck-look'
+type Look = 'light' | 'dark'
 
 const two = (n: number) => String(n).padStart(2, '0')
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${two(Math.floor(seconds % 60))}`
@@ -25,11 +28,13 @@ const share = (n: number) => `${Math.min(100, Math.max(0, n * 100)).toFixed(1)}%
  * Moving: only on purpose. → ↓ Space Enter and the arrow button go on; ← ↑ go
  * back; Home, End, 1–9 and the dots jump; a swipe moves a touch screen. A click
  * on a slide does nothing, so its links can be opened while talking.
- * N opens the speaker notes; T starts the one-minute clock; F is full screen.
+ * N opens the speaker notes; T starts the clock; L switches the light and dark
+ * looks; F is full screen.
  */
 export function Deck() {
   const [index, setIndex] = useState(0)
   const [notes, setNotes] = useState(false)
+  const [look, setLook] = useState<Look>('light')
   const [startedAt, setStartedAt] = useState<number | null>(null)
   const [now, setNow] = useState(0)
   const root = useRef<HTMLDivElement>(null)
@@ -53,6 +58,15 @@ export function Deck() {
     window.history.replaceState(null, '', `#${index + 1}`)
   }, [index])
 
+  // The look chosen last time, if any; light otherwise.
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(LOOK_KEY) === 'dark') setLook('dark')
+    } catch {
+      // No storage: the light look stays.
+    }
+  }, [])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
@@ -67,7 +81,17 @@ export function Deck() {
       else if (key === 'end') goto(TOTAL - 1)
       else if (/^[1-9]$/.test(key)) goto(Number(key) - 1)
       else if (key === 'n') setNotes((on) => !on)
-      else if (key === 't') {
+      else if (key === 'l') {
+        setLook((now) => {
+          const next: Look = now === 'light' ? 'dark' : 'light'
+          try {
+            window.localStorage.setItem(LOOK_KEY, next)
+          } catch {
+            // Private windows may refuse storage; the look still changes for this visit.
+          }
+          return next
+        })
+      } else if (key === 't') {
         setStartedAt(Date.now())
         setNow(Date.now())
       } else if (key === 'f') {
@@ -103,7 +127,7 @@ export function Deck() {
   const late = startedAt !== null && elapsed > slide.note.until
 
   return (
-    <div ref={root} className="dk" data-theme="dark">
+    <div ref={root} className="dk" data-theme="dark" data-look={look}>
       <div className="dk-canvas">
         <svg className="dk-wm" viewBox="0 0 64 64" aria-hidden="true">
           <g fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">

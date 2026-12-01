@@ -28,6 +28,9 @@
   --dk-tg-edge: #1a86c2;
   --dk-tg-ink: #8fd4f8;
   --dk-rim: #f2fbf6;
+  --dk-up: #86d9a6;
+  --dk-live: #f0897d;
+  --dk-hover: #303c39;
   --dk-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   position: fixed;
@@ -864,10 +867,11 @@ a.dk-bar {
 }
 
 .dk-card:hover,
+.dk-hub:hover,
 a.dk-bar:hover,
 .dk-fill:hover,
 .dk-doors a:hover {
-  background-color: #303c39;
+  background-color: var(--dk-hover);
   translate: 0 calc(var(--u) * -3);
 }
 
@@ -977,13 +981,6 @@ a.dk-bar:hover,
   grid-template-columns: 700fr 740fr;
   gap: calc(var(--u) * 32);
   align-items: end;
-}
-
-.dk-end-side {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--u) * 18);
-  padding-bottom: calc(var(--u) * 10);
 }
 
 .dk-thanks {
@@ -1228,14 +1225,195 @@ a.dk-bar:hover,
   justify-self: start;
   padding: calc(var(--u) * 6) calc(var(--u) * 12);
   border-radius: calc(var(--u) * 9);
-  background: rgb(134 217 166 / 0.14);
+  background: color-mix(in srgb, var(--dk-up) 14%, transparent);
   font-size: calc(var(--u) * 18);
-  color: #86d9a6;
+  color: var(--dk-up);
 }
 
 .dk-fill-side[data-side="short"] {
   background: rgb(240 137 125 / 0.14);
   color: var(--dk-coral);
+}
+
+/* ── who is speaking, the quote, the demo row, the store listing ─────────── */
+
+.dk-by {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--u) * 14);
+  padding-left: calc(var(--u) * 18);
+  border-left: calc(var(--u) * 3) solid var(--dk-ink);
+  line-height: 1.1;
+}
+
+.dk-by b {
+  font-weight: 700;
+  font-size: calc(var(--u) * 28);
+  letter-spacing: -0.025em;
+}
+
+.dk-by span {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-weight: 500;
+  font-size: calc(var(--u) * 17);
+  letter-spacing: 0.02em;
+  color: var(--dk-muted);
+}
+
+.dk-quote {
+  max-width: calc(var(--u) * 640);
+  margin: 0;
+  padding-left: calc(var(--u) * 20);
+  border-left: calc(var(--u) * 3) solid var(--dk-ink);
+}
+
+.dk-quote p {
+  font-weight: 600;
+  font-size: calc(var(--u) * 24);
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.dk-quote cite {
+  display: block;
+  margin-top: calc(var(--u) * 10);
+  font-style: normal;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-weight: 500;
+  font-size: calc(var(--u) * 15);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--dk-muted);
+}
+
+.dk-demo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--u) * 12);
+}
+
+.dk-live,
+.dk-hub-head em {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 9);
+  border-radius: 999px;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-style: normal;
+  font-weight: 600;
+  font-size: calc(var(--u) * 16);
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.dk-live {
+  padding: calc(var(--u) * 13) calc(var(--u) * 16);
+  background: rgb(240 137 125 / 0.14);
+  box-shadow: inset 0 0 0 calc(var(--u) * 1.5) rgb(240 137 125 / 0.5);
+  color: var(--dk-live);
+}
+
+.dk-live i,
+.dk-hub-head em i {
+  width: calc(var(--u) * 10);
+  height: calc(var(--u) * 10);
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+.dk-hub {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 18);
+  padding: calc(var(--u) * 24) calc(var(--u) * 26) calc(var(--u) * 26);
+  border-radius: calc(var(--u) * 28);
+  background: var(--dk-card);
+  box-shadow: inset 0 0 0 calc(var(--u) * 1.5) var(--dk-hair);
+  transition:
+    background-color 200ms ease,
+    translate 200ms ease;
+}
+
+.dk-hub-head {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 16);
+}
+
+.dk-hub-head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.dk-hub-head b {
+  display: block;
+  font-weight: 700;
+  font-size: calc(var(--u) * 28);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+.dk-hub-head span:not(.dk-card-mark) {
+  display: block;
+  margin-top: calc(var(--u) * 5);
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-weight: 500;
+  font-size: calc(var(--u) * 15);
+  color: var(--dk-muted);
+}
+
+.dk-hub-head em {
+  padding: calc(var(--u) * 11) calc(var(--u) * 16);
+  background: var(--dk-mint);
+  color: var(--dk-mint-ink);
+}
+
+.dk-hub ul {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 10);
+}
+
+.dk-hub li {
+  display: grid;
+  grid-template-columns: auto calc(var(--u) * 150) minmax(0, 1fr);
+  align-items: center;
+  gap: calc(var(--u) * 12);
+  padding: calc(var(--u) * 14) calc(var(--u) * 16);
+  border-radius: calc(var(--u) * 14);
+  background: var(--dk-card2);
+  font-weight: 500;
+  font-size: calc(var(--u) * 20);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--dk-ink2);
+}
+
+.dk-hub li i {
+  width: calc(var(--u) * 11);
+  height: calc(var(--u) * 11);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 calc(var(--u) * 2) var(--dk-muted);
+}
+
+.dk-hub li[data-on="true"] i {
+  background: var(--dk-up);
+  box-shadow: none;
+}
+
+.dk-hub li b {
+  font-weight: 700;
+  color: var(--dk-ink);
+}
+
+.dk-end-lead {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 22);
 }
 
 /* ── under the slide ─────────────────────────────────────────────────────── */
@@ -1363,6 +1541,7 @@ a.dk-bar:hover,
   padding: calc(var(--u) * 20) calc(var(--u) * 28) calc(var(--u) * 22);
   border-radius: calc(var(--u) * 24);
   background: rgb(6 10 9 / 0.92);
+  color: var(--dk-ink);
   backdrop-filter: blur(calc(var(--u) * 16));
   box-shadow:
     inset 0 0 0 calc(var(--u) * 1.5) rgb(232 243 238 / 0.16),
@@ -1426,6 +1605,16 @@ a.dk-bar:hover,
 
 /* ── entrances: each slide plays itself in ───────────────────────────────── */
 
+@keyframes dk-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
 @keyframes dk-rise {
   from {
     opacity: 0;
@@ -1473,6 +1662,15 @@ a.dk-bar:hover,
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .dk-live i,
+  .dk-hub-head em i {
+    animation: dk-pulse 1.4s ease-in-out infinite;
+  }
+
+  .dk-slide[data-active="true"] .dk-by,
+  .dk-slide[data-active="true"] .dk-quote,
+  .dk-slide[data-active="true"] .dk-demo,
+  .dk-slide[data-active="true"] .dk-hub,
   .dk-slide[data-active="true"] .dk-line,
   .dk-slide[data-active="true"] .dk-sub,
   .dk-slide[data-active="true"] .dk-source,
@@ -1605,6 +1803,32 @@ a.dk-bar:hover,
     font-size: calc(var(--u) * 17);
   }
 
+  .dk-by b {
+    font-size: calc(var(--u) * 34);
+  }
+
+  .dk-by span,
+  .dk-quote cite {
+    font-size: calc(var(--u) * 19);
+  }
+
+  .dk-quote {
+    max-width: none;
+  }
+
+  .dk-quote p {
+    font-size: calc(var(--u) * 29);
+  }
+
+  .dk-hub li {
+    grid-template-columns: auto minmax(0, 1fr);
+    font-size: calc(var(--u) * 24);
+  }
+
+  .dk-hub li span {
+    grid-column: 2;
+  }
+
   .dk-stack {
     justify-content: flex-start;
     gap: calc(var(--u) * 30);
@@ -1726,4 +1950,132 @@ a.dk-bar:hover,
   .dk-notes {
     width: calc(100vw - 24px);
   }
+}
+
+/*
+ * ── the light look (L) ──────────────────────────────────────────────────────
+ * The pale floor of the same render as the page, as on the light campaign
+ * posters: ink for words and plates, near-white cards. What sits on the film
+ * keeps the film's own light-on-dark, so those pieces get the dark values back.
+ */
+
+.dk[data-look="light"] {
+  --dk-ink: #15201d;
+  --dk-ink2: #3f514a;
+  --dk-muted: #62776e;
+  --dk-card: #f3faf6;
+  --dk-card2: #dfeee6;
+  --dk-hair: rgb(21 32 29 / 0.12);
+  --dk-mint: #15201d;
+  --dk-mint-edge: #060b09;
+  --dk-mint-ink: #e3f1e9;
+  --dk-tg-ink: #1a86c2;
+  --dk-up: #0b8a55;
+  --dk-live: #b3392f;
+  --dk-hover: #e6f3ec;
+  background:
+    radial-gradient(120% 70% at 80% 100%, #a9cbb9 0%, rgb(169 203 185 / 0) 60%),
+    linear-gradient(180deg, #e9f5ee 0%, #dcebe2 45%, #c8ddd1 100%);
+}
+
+.dk[data-look="light"]::after {
+  opacity: 0.05;
+}
+
+.dk[data-look="light"] .dk-view,
+.dk[data-look="light"] .dk-notes {
+  --dk-ink: #eef6f1;
+  --dk-ink2: #b4c6be;
+  --dk-muted: #84988f;
+  --dk-hair: rgb(232 243 238 / 0.1);
+  --dk-mint: #e3f1e9;
+  --dk-mint-edge: #a9c8b7;
+  --dk-mint-ink: #15201d;
+}
+
+.dk[data-look="light"] .dk-wm {
+  color: rgb(21 32 29 / 0.055);
+}
+
+/* The mark turns over: mint strokes on an ink tile. */
+.dk[data-look="light"] .dk-brand-mark rect:first-of-type {
+  fill: #15201d;
+}
+
+.dk[data-look="light"] .dk-brand-mark g {
+  stroke: #e3f1e9;
+}
+
+.dk[data-look="light"] .dk-pill {
+  background: rgb(243 250 246 / 0.6);
+  box-shadow: inset 0 0 0 calc(var(--u) * 1.5) rgb(21 32 29 / 0.18);
+}
+
+.dk[data-look="light"] .dk-pill i {
+  box-shadow: 0 0 0 calc(var(--u) * 5) rgb(21 32 29 / 0.08);
+}
+
+.dk[data-look="light"] .dk-frame {
+  box-shadow:
+    0 0 0 calc(var(--u) * 2) rgb(21 32 29 / 0.08),
+    0 calc(var(--u) * 40) calc(var(--u) * 70) calc(var(--u) * -30) rgb(21 32 29 / 0.45);
+}
+
+.dk[data-look="light"] .dk-stamp {
+  box-shadow: 0 calc(var(--u) * 14) calc(var(--u) * 30) rgb(21 32 29 / 0.2);
+}
+
+/* A pale plate reads against both the dark card it sits on and the page under it. */
+.dk[data-look="light"] .dk-stamp-w {
+  background: #f6fbf8;
+  color: #15201d;
+  box-shadow:
+    inset 0 0 0 calc(var(--u) * 1.5) rgb(21 32 29 / 0.14),
+    0 calc(var(--u) * 14) calc(var(--u) * 30) rgb(21 32 29 / 0.22);
+}
+
+.dk[data-look="light"] .dk-tile-name span {
+  color: var(--dk-muted);
+}
+
+.dk[data-look="light"] .dk-tile .dk-app,
+.dk[data-look="light"] .dk-bar .dk-app,
+.dk[data-look="light"] .dk-qr {
+  background: #fff;
+  box-shadow: inset 0 0 0 calc(var(--u) * 1.5) rgb(21 32 29 / 0.1);
+}
+
+.dk[data-look="light"] .dk-cta {
+  box-shadow:
+    inset 0 0 0 calc(var(--u) * 2) var(--dk-hair),
+    0 calc(var(--u) * 26) calc(var(--u) * 50) calc(var(--u) * -22) rgb(21 32 29 / 0.35);
+}
+
+.dk[data-look="light"] .dk-bar-tg {
+  background: rgb(42 171 238 / 0.1);
+}
+
+.dk[data-look="light"] .dk-fill-side[data-side="short"] {
+  color: #c2362d;
+}
+
+.dk[data-look="light"] .dk-step {
+  background: rgb(21 32 29 / 0.05);
+  box-shadow: inset 0 0 0 calc(var(--u) * 1.5) rgb(21 32 29 / 0.16);
+}
+
+.dk[data-look="light"] .dk-step:hover {
+  background: rgb(21 32 29 / 0.12);
+}
+
+.dk[data-look="light"] .dk-dots button::before {
+  background: rgb(21 32 29 / 0.24);
+}
+
+.dk[data-look="light"] .dk-dots button[data-backup="true"]::before {
+  background: rgb(21 32 29 / 0.11);
+}
+
+.dk[data-look="light"] .dk-dots button[aria-current="true"]::before {
+  background: var(--dk-ink);
 }
