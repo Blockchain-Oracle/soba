@@ -6,7 +6,7 @@ import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from
 import { shortHash, TESTNET_ACCOUNT, TESTNET_RUNS, testnetAddressUrl, testnetTxUrl } from '@/lib/demo'
 import { cn } from '@/lib/utils'
 import { VENUE_LOGOS } from '@/lib/venues'
-import { DECK, type Note, type Rich } from './copy'
+import { DECK, type Rich } from './copy'
 import { ALERT, READ_BACK, SAID, SENT } from './screens'
 import { Film, WearerView } from './wearer-view'
 
@@ -15,7 +15,6 @@ export interface Slide {
   /** The status pill, top right. */
   pill: string
   tone?: 'coral' | 'tg'
-  note: Note
   /** After the close: kept for questions. */
   backup?: boolean
   Body: (props: { active: boolean }) => ReactNode
@@ -193,59 +192,7 @@ function Cover() {
   )
 }
 
-/** 2 · Why: a morning in bed, and three apps that only know a price moved. */
-function Why({ active }: { active: boolean }) {
-  const c = DECK.why
-  return (
-    <div className="dk-split">
-      <div className="dk-copy">
-        <Headline lines={c.lines} plate={c.plate} />
-        <p className="dk-sub" style={step(4)}>
-          <Text parts={c.sub} />
-        </p>
-        <blockquote className="dk-quote" style={step(5)}>
-          <p>{c.quote}</p>
-          <cite>{c.quoteBy}</cite>
-        </blockquote>
-      </div>
-      <div className="dk-vis">
-        <div className="dk-view dk-scene">
-          <div className="dk-frame">
-            <Film clip="dawn" focus="50% 60%" playing={active} className="dk-scene-film" />
-            <span className="dk-scene-shade" />
-            <div className="dk-moment">
-              <i />
-              {c.moment[0]}
-              <span>{c.moment[1]}</span>
-            </div>
-            <ul className="dk-alerts">
-              {c.alerts.map((alert, i) => (
-                <li key={alert.venue} style={step(i)}>
-                  <AppTile venue={alert.venue} />
-                  <div>
-                    <p>
-                      <b>{alert.app}</b>
-                      <span>now</span>
-                    </p>
-                    <p>{alert.text}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <p className="dk-scene-line">
-              <Text parts={c.caption} />
-            </p>
-          </div>
-          <Stamp tone="w" href={c.stampUrl}>
-            {c.stamp}
-          </Stamp>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/** 3 · What needs you, on the lens, while crossing a street. */
+/** 2 · What Sōba is: what needs you, on the lens, while crossing a street. */
 function See({ active }: { active: boolean }) {
   const c = DECK.see
   return (
@@ -270,7 +217,7 @@ const BEATS = [2800, 3600]
 const LOOP = [SAID, READ_BACK, SENT]
 
 /**
- * 4 · Say it, read it back, send it. The three screens play through once and
+ * 3 · The live demo: say it, read it back, send it. The three screens play through once and
  * rest on Sent; a step's own button shows it again.
  */
 function Act({ active }: { active: boolean }) {
@@ -333,7 +280,7 @@ function Act({ active }: { active: boolean }) {
   )
 }
 
-/** 5 · Every app in both tracks, with Telegram and voice across them. */
+/** 4 · Every app in both tracks, with Telegram and voice across them. */
 function Apps() {
   const c = DECK.apps
   return (
@@ -402,9 +349,56 @@ function Apps() {
   )
 }
 
-/** 6 · Where it runs today, and the numbers behind it. */
-function Live() {
-  const c = DECK.live
+/** The small pictures on the cards: a tick for real accounts, two panes for demo, a shield for safety. */
+function CardMark({ kind }: { kind: string }) {
+  if (kind === 'site') return <Mark />
+  if (kind === 'demo')
+    return (
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      >
+        <rect x="4" y="9" width="11" height="11" rx="2.5" />
+        <path d="M9 9V6.5A2.5 2.5 0 0 1 11.5 4h6A2.5 2.5 0 0 1 20 6.5v6a2.5 2.5 0 0 1-2.5 2.5H15" />
+      </svg>
+    )
+  if (kind === 'safe')
+    return (
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      >
+        <path d="M12 3 5 6v5.5c0 4.2 2.9 7.6 7 9.5 4.1-1.9 7-5.3 7-9.5V6z" />
+        <path d="m9 12 2.2 2.2L15.2 10" strokeLinecap="round" />
+      </svg>
+    )
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="12" r="8.6" />
+      <path d="m8.4 12.2 2.4 2.4 4.8-5" />
+    </svg>
+  )
+}
+
+/** 5 · It works: built in six days, on mainnet, and the numbers behind it. */
+function Works() {
+  const c = DECK.works
   return (
     <div className="dk-stack">
       <Headline lines={c.lines} plate={c.plate} wide />
@@ -414,25 +408,7 @@ function Live() {
             <Out href={card.url} className={cn('dk-card', `dk-card-${card.kind}`)} style={step(2 + i)}>
               <Arrow />
               <span className="dk-card-mark" aria-hidden="true">
-                {card.kind === 'telegram' ? (
-                  <Plane />
-                ) : card.kind === 'hub' ? (
-                  <Glasses />
-                ) : card.kind === 'safe' ? (
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M12 3 5 6v5.5c0 4.2 2.9 7.6 7 9.5 4.1-1.9 7-5.3 7-9.5V6z" />
-                    <path d="m9 12 2.2 2.2L15.2 10" strokeLinecap="round" />
-                  </svg>
-                ) : (
-                  <Mark />
-                )}
+                <CardMark kind={card.kind} />
               </span>
               <b>{card.title}</b>
               <span className="dk-card-where">{card.where}</span>
@@ -454,6 +430,79 @@ function Live() {
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+/** 6 · Telegram: the bot's own messages, as they arrive when the glasses are off. */
+function Telegram({ active }: { active: boolean }) {
+  const c = DECK.telegram
+  return (
+    <div className="dk-split">
+      <div className="dk-copy">
+        <Headline lines={c.lines} plate={c.plate} tone="tg" />
+        <p className="dk-sub" style={step(4)}>
+          <Text parts={c.sub} />
+        </p>
+        <div className="dk-demo" style={step(5)}>
+          <Out href={DECK.botUrl} className="dk-go dk-go-tg">
+            <i>
+              <Plane />
+            </i>
+            {c.open}
+            <Arrow />
+          </Out>
+        </div>
+      </div>
+      <div className="dk-vis">
+        <div className="dk-view dk-scene dk-tgview">
+          <div className="dk-frame">
+            <Film clip="desk" focus="50% 50%" playing={active} className="dk-scene-film" />
+            <span className="dk-scene-shade" />
+            <div className="dk-chat">
+              <div className="dk-chat-head">
+                <span className="dk-chat-face" aria-hidden="true">
+                  <Mark />
+                </span>
+                <div>
+                  <b>{c.chat.name}</b>
+                  <span>{c.chat.kind}</span>
+                </div>
+              </div>
+              <ul className="dk-chat-msgs">
+                {c.chat.messages.map((m, i) => (
+                  <li key={m.id} style={step(i)}>
+                    <div className="dk-bub">
+                      <p>
+                        <i className="dk-emoji">{m.mark}</i>
+                        <b>{m.title}</b>
+                      </p>
+                      {m.lines.map((line) => (
+                        <p key={line}>{line}</p>
+                      ))}
+                      {m.strong ? (
+                        <p>
+                          <b>{m.strong}</b>
+                        </p>
+                      ) : null}
+                      {m.small ? <p className="dk-bub-small">{m.small}</p> : null}
+                      <time>{m.at}</time>
+                    </div>
+                    <div className="dk-chat-keys">
+                      {m.keys.map((key) => (
+                        <span key={key.label}>
+                          {key.mark ? <i className="dk-emoji">{key.mark}</i> : null}
+                          {key.label}
+                        </span>
+                      ))}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
@@ -630,25 +679,23 @@ function Proof() {
 }
 
 export const SLIDES: Slide[] = [
-  { id: 'cover', pill: DECK.cover.pill, note: DECK.cover.note, Body: Cover },
-  { id: 'why', pill: DECK.why.pill, note: DECK.why.note, Body: Why },
-  { id: 'see', pill: DECK.see.pill, note: DECK.see.note, Body: See },
-  { id: 'act', pill: DECK.act.pill, note: DECK.act.note, Body: Act },
-  { id: 'apps', pill: DECK.apps.pill, note: DECK.apps.note, Body: Apps },
-  { id: 'live', pill: DECK.live.pill, note: DECK.live.note, Body: Live },
-  { id: 'close', pill: DECK.close.pill, note: DECK.close.note, Body: Close },
+  { id: 'cover', pill: DECK.cover.pill, Body: Cover },
+  { id: 'see', pill: DECK.see.pill, Body: See },
+  { id: 'act', pill: DECK.act.pill, Body: Act },
+  { id: 'apps', pill: DECK.apps.pill, Body: Apps },
+  { id: 'works', pill: DECK.works.pill, Body: Works },
+  { id: 'telegram', pill: DECK.telegram.pill, tone: 'tg', Body: Telegram },
+  { id: 'close', pill: DECK.close.pill, Body: Close },
   {
     id: 'safety',
     pill: DECK.safety.pill,
-    note: DECK.safety.note,
     backup: true,
     Body: () => <Rows lines={DECK.safety.lines} plate={DECK.safety.plate} rows={DECK.safety.rows} />,
   },
-  { id: 'proof', pill: DECK.proof.pill, note: DECK.proof.note, backup: true, Body: Proof },
+  { id: 'proof', pill: DECK.proof.pill, backup: true, Body: Proof },
   {
     id: 'tracks',
     pill: DECK.tracks.pill,
-    note: DECK.tracks.note,
     backup: true,
     Body: () => <Rows lines={DECK.tracks.lines} plate={DECK.tracks.plate} rows={DECK.tracks.rows} />,
   },

@@ -11,32 +11,25 @@ import { SLIDES } from './slides'
 const MAIN = SLIDES.filter((s) => !s.backup).length
 /** Every slide, the ones kept for questions included. */
 const TOTAL = SLIDES.length
-/** The pitch's length with its live demo, in seconds. */
-const RUN = 95
 /** Where the chosen look is kept between visits. */
 const LOOK_KEY = 'soba-deck-look'
 type Look = 'light' | 'dark'
 
 const two = (n: number) => String(n).padStart(2, '0')
-const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${two(Math.floor(seconds % 60))}`
-const share = (n: number) => `${Math.min(100, Math.max(0, n * 100)).toFixed(1)}%`
 
 /**
- * The pitch deck at /deck: a one-minute run of seven slides, then three kept
- * for questions. One 1600 × 900 design scaled to any screen (deck.css).
+ * The pitch deck at /deck: seven slides in the order they are said, then three
+ * kept for questions. One 1600 × 900 design scaled to any screen (deck.css).
+ * It carries no script: the talk is the speaker's own.
  *
  * Moving: only on purpose. → ↓ Space Enter and the arrow button go on; ← ↑ go
  * back; Home, End, 1–9 and the dots jump; a swipe moves a touch screen. A click
  * on a slide does nothing, so its links can be opened while talking.
- * N opens the speaker notes; T starts the clock; L switches the light and dark
- * looks; F is full screen.
+ * L switches the light and dark looks; F is full screen.
  */
 export function Deck() {
   const [index, setIndex] = useState(0)
-  const [notes, setNotes] = useState(false)
   const [look, setLook] = useState<Look>('light')
-  const [startedAt, setStartedAt] = useState<number | null>(null)
-  const [now, setNow] = useState(0)
   const root = useRef<HTMLDivElement>(null)
   const press = useRef<number | null>(null)
 
@@ -80,7 +73,6 @@ export function Deck() {
       } else if (key === 'home') goto(0)
       else if (key === 'end') goto(TOTAL - 1)
       else if (/^[1-9]$/.test(key)) goto(Number(key) - 1)
-      else if (key === 'n') setNotes((on) => !on)
       else if (key === 'l') {
         setLook((now) => {
           const next: Look = now === 'light' ? 'dark' : 'light'
@@ -91,9 +83,6 @@ export function Deck() {
           }
           return next
         })
-      } else if (key === 't') {
-        setStartedAt(Date.now())
-        setNow(Date.now())
       } else if (key === 'f') {
         if (document.fullscreenElement) void document.exitFullscreen()
         else void root.current?.requestFullscreen?.()
@@ -102,13 +91,6 @@ export function Deck() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [go, goto])
-
-  // The clock only ticks while it is on screen.
-  useEffect(() => {
-    if (!notes || startedAt === null) return
-    const timer = setInterval(() => setNow(Date.now()), 250)
-    return () => clearInterval(timer)
-  }, [notes, startedAt])
 
   /** A touch screen moves with a swipe; a tap or a click never moves the deck. */
   const onPointerDown = (e: PointerEvent) => {
@@ -123,8 +105,6 @@ export function Deck() {
   }
 
   const slide = SLIDES[index] ?? SLIDES[0]!
-  const elapsed = startedAt === null ? 0 : Math.max(0, (now - startedAt) / 1000)
-  const late = startedAt !== null && elapsed > slide.note.until
 
   return (
     <div ref={root} className="dk" data-theme="dark" data-look={look}>
@@ -217,20 +197,6 @@ export function Deck() {
           </span>
         </footer>
       </div>
-
-      {notes ? (
-        <aside className="dk-notes" aria-label="Speaker notes">
-          <div className="dk-notes-head">
-            <span>{slide.note.time}</span>
-            <b data-late={late}>{startedAt === null ? 'T starts the clock' : clock(elapsed)}</b>
-          </div>
-          <p>{slide.note.say}</p>
-          <div className="dk-pace">
-            <i style={{ width: share(elapsed / RUN) }} />
-            <b style={{ left: share(slide.note.until / RUN) }} />
-          </div>
-        </aside>
-      ) : null}
     </div>
   )
 }

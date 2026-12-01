@@ -85,16 +85,14 @@
   translate: 0.08em -0.08em;
 }
 
-.dk ul,
-.dk ol {
+/* Resets at the lowest weight, so any piece below can set its own spacing. */
+.dk :where(ul, ol) {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.dk p,
-.dk h1,
-.dk h2 {
+.dk :where(p, h1, h2, blockquote) {
   margin: 0;
 }
 
@@ -298,10 +296,6 @@
 .dk-bar p,
 .dk-card p,
 .dk-rows p,
-.dk-notes p {
-  text-wrap: pretty;
-}
-
 .dk-rows b,
 .dk-numbers span,
 .dk-scene-line {
@@ -1416,6 +1410,187 @@ a.dk-bar:hover,
   gap: calc(var(--u) * 22);
 }
 
+/* ── Telegram: its own blue, and its chat as it looks in the app ─────────── */
+
+.dk-plate.dk-tg {
+  background: var(--dk-tg);
+  color: #fff;
+  box-shadow: inset 0 -0.075em 0 var(--dk-tg-edge);
+}
+
+.dk .dk-pill-tg {
+  background: rgb(42 171 238 / 0.14);
+  box-shadow: inset 0 0 0 calc(var(--u) * 1.5) rgb(42 171 238 / 0.5);
+  color: var(--dk-tg-ink);
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.dk .dk-pill-tg i {
+  background: var(--dk-tg);
+  box-shadow:
+    0 0 0 calc(var(--u) * 5) rgb(42 171 238 / 0.2),
+    0 0 calc(var(--u) * 16) rgb(42 171 238 / 0.7);
+}
+
+.dk-stamp-tg {
+  background: var(--dk-tg);
+  color: #fff;
+}
+
+.dk .dk-go-tg {
+  gap: calc(var(--u) * 12);
+  background: var(--dk-tg);
+  box-shadow: inset 0 calc(var(--u) * -6) 0 var(--dk-tg-edge);
+  color: #fff;
+}
+
+.dk-go-tg i {
+  display: grid;
+  place-items: center;
+  width: calc(var(--u) * 28);
+  height: calc(var(--u) * 28);
+}
+
+.dk-go-tg i svg {
+  width: 100%;
+  height: 100%;
+}
+
+.dk-tgview .dk-scene-film {
+  filter: blur(calc(var(--u) * 10)) brightness(0.5) saturate(0.85);
+  transform: scale(1.08);
+}
+
+/* Telegram's night chat; the light look gives it Telegram's day colours. */
+.dk-chat {
+  --tg-pane: rgb(14 22 33 / 0.92);
+  --tg-head: rgb(23 33 43 / 0.96);
+  --tg-bub: #182533;
+  --tg-key: rgb(32 47 63 / 0.96);
+  --tg-text: #f5f7fa;
+  --tg-dim: #7d8e9e;
+  --tg-line: rgb(255 255 255 / 0.06);
+  position: absolute;
+  inset: calc(var(--u) * 20);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: calc(var(--u) * 26);
+  background: var(--tg-pane);
+  backdrop-filter: blur(calc(var(--u) * 14));
+  box-shadow:
+    0 calc(var(--u) * 30) calc(var(--u) * 60) calc(var(--u) * -20) rgb(0 0 0 / 0.7),
+    inset 0 0 0 calc(var(--u) * 1) var(--tg-line);
+  font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Roboto, sans-serif;
+  color: var(--tg-text);
+}
+
+.dk-chat-head {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 12);
+  padding: calc(var(--u) * 12) calc(var(--u) * 18);
+  background: var(--tg-head);
+  border-bottom: calc(var(--u) * 1) solid var(--tg-line);
+}
+
+.dk-chat-face {
+  display: grid;
+  place-items: center;
+  width: calc(var(--u) * 42);
+  height: calc(var(--u) * 42);
+  border-radius: 50%;
+  background: #e3f1e9;
+  color: #1c2523;
+}
+
+.dk-chat-face svg {
+  width: 74%;
+  height: 74%;
+}
+
+.dk-chat-head b {
+  display: block;
+  font-weight: 600;
+  font-size: calc(var(--u) * 19);
+  line-height: 1.15;
+}
+
+.dk-chat-head span:not(.dk-chat-face) {
+  font-size: calc(var(--u) * 14);
+  color: var(--tg-dim);
+}
+
+.dk-chat-msgs {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: calc(var(--u) * 10);
+  padding: calc(var(--u) * 14) calc(var(--u) * 14) calc(var(--u) * 16);
+}
+
+.dk-chat-msgs li {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 5);
+  max-width: 76%;
+}
+
+.dk-bub {
+  position: relative;
+  padding: calc(var(--u) * 9) calc(var(--u) * 14) calc(var(--u) * 18);
+  border-radius: calc(var(--u) * 18);
+  border-bottom-left-radius: calc(var(--u) * 6);
+  background: var(--tg-bub);
+  font-size: calc(var(--u) * 18);
+  line-height: 1.3;
+}
+
+.dk-bub b {
+  font-weight: 700;
+}
+
+/* An emoji is drawn wider than the room it is given; this keeps it off the word after it. */
+.dk-emoji {
+  display: inline-block;
+  margin-right: 0.5em;
+  font-style: normal;
+}
+
+.dk-bub .dk-bub-small {
+  font-style: italic;
+  font-size: calc(var(--u) * 15);
+  color: var(--tg-dim);
+}
+
+.dk-bub time {
+  position: absolute;
+  right: calc(var(--u) * 12);
+  bottom: calc(var(--u) * 5);
+  font-size: calc(var(--u) * 12);
+  color: var(--tg-dim);
+}
+
+.dk-chat-keys {
+  display: flex;
+  gap: calc(var(--u) * 5);
+}
+
+.dk-chat-keys span {
+  flex: 1;
+  padding: calc(var(--u) * 7) calc(var(--u) * 10);
+  border-radius: calc(var(--u) * 10);
+  background: var(--tg-key);
+  box-shadow: inset 0 0 0 calc(var(--u) * 1) var(--tg-line);
+  text-align: center;
+  font-weight: 600;
+  font-size: calc(var(--u) * 15);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
 /* ── under the slide ─────────────────────────────────────────────────────── */
 
 .dk-foot {
@@ -1528,81 +1703,6 @@ a.dk-bar:hover,
   background: var(--dk-mint);
 }
 
-/* ── speaker notes (N) ───────────────────────────────────────────────────── */
-
-.dk-notes {
-  position: absolute;
-  z-index: 20;
-  left: 50%;
-  bottom: calc(var(--u) * 58);
-  width: calc(var(--u) * 1180);
-  max-width: calc(100vw - 24px);
-  transform: translateX(-50%);
-  padding: calc(var(--u) * 20) calc(var(--u) * 28) calc(var(--u) * 22);
-  border-radius: calc(var(--u) * 24);
-  background: rgb(6 10 9 / 0.92);
-  color: var(--dk-ink);
-  backdrop-filter: blur(calc(var(--u) * 16));
-  box-shadow:
-    inset 0 0 0 calc(var(--u) * 1.5) rgb(232 243 238 / 0.16),
-    0 calc(var(--u) * 30) calc(var(--u) * 70) rgb(0 0 0 / 0.6);
-}
-
-.dk-notes-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-weight: 600;
-  font-size: calc(var(--u) * 18);
-  line-height: 1;
-  letter-spacing: 0.06em;
-  color: var(--dk-mint);
-}
-
-.dk-notes-head b {
-  font-size: calc(var(--u) * 26);
-  font-variant-numeric: tabular-nums;
-  color: var(--dk-ink);
-}
-
-.dk-notes-head b[data-late="true"] {
-  color: var(--dk-coral);
-}
-
-.dk-notes p {
-  margin-top: calc(var(--u) * 14);
-  font-weight: 600;
-  font-size: calc(var(--u) * 31);
-  line-height: 1.28;
-  letter-spacing: -0.02em;
-}
-
-.dk-pace {
-  position: relative;
-  height: calc(var(--u) * 6);
-  margin-top: calc(var(--u) * 18);
-  border-radius: 999px;
-  background: rgb(232 243 238 / 0.12);
-}
-
-.dk-pace i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: 999px;
-  background: var(--dk-mint);
-  transition: width 250ms linear;
-}
-
-.dk-pace b {
-  position: absolute;
-  top: calc(var(--u) * -5);
-  width: calc(var(--u) * 3);
-  height: calc(var(--u) * 16);
-  border-radius: 999px;
-  background: var(--dk-coral);
-}
-
 /* ── entrances: each slide plays itself in ───────────────────────────────── */
 
 @keyframes dk-pulse {
@@ -1695,6 +1795,11 @@ a.dk-bar:hover,
   .dk-slide[data-active="true"] .dk-alerts li {
     animation: dk-rise 520ms var(--dk-ease) both;
     animation-delay: calc(var(--i, 0) * 600ms + 900ms);
+  }
+
+  .dk-slide[data-active="true"] .dk-chat-msgs li {
+    animation: dk-rise 480ms var(--dk-ease) both;
+    animation-delay: calc(var(--i, 0) * 500ms + 700ms);
   }
 
   .dk-slide[data-active="true"] .dk-scene-line {
@@ -1946,10 +2051,6 @@ a.dk-bar:hover,
   .dk-nav {
     justify-self: end;
   }
-
-  .dk-notes {
-    width: calc(100vw - 24px);
-  }
 }
 
 /*
@@ -1982,8 +2083,7 @@ a.dk-bar:hover,
   opacity: 0.05;
 }
 
-.dk[data-look="light"] .dk-view,
-.dk[data-look="light"] .dk-notes {
+.dk[data-look="light"] .dk-view {
   --dk-ink: #eef6f1;
   --dk-ink2: #b4c6be;
   --dk-muted: #84988f;
@@ -2078,4 +2178,27 @@ a.dk-bar:hover,
 
 .dk[data-look="light"] .dk-dots button[aria-current="true"]::before {
   background: var(--dk-ink);
+}
+
+.dk[data-look="light"] .dk-pill-tg {
+  background: rgb(42 171 238 / 0.1);
+  box-shadow: inset 0 0 0 calc(var(--u) * 1.5) rgb(42 171 238 / 0.45);
+}
+
+.dk[data-look="light"] .dk-pill-tg i {
+  box-shadow: 0 0 0 calc(var(--u) * 5) rgb(42 171 238 / 0.15);
+}
+
+.dk[data-look="light"] .dk-chat {
+  --tg-pane: rgb(232 239 244 / 0.96);
+  --tg-head: #fff;
+  --tg-bub: #fff;
+  --tg-key: #fff;
+  --tg-text: #10161c;
+  --tg-dim: #8494a2;
+  --tg-line: rgb(0 0 0 / 0.07);
+}
+
+.dk[data-look="light"] .dk-chat-keys span {
+  color: #1a86c2;
 }
