@@ -7,7 +7,7 @@ import { shortHash, TESTNET_ACCOUNT, TESTNET_RUNS, testnetAddressUrl, testnetTxU
 import { cn } from '@/lib/utils'
 import { VENUE_LOGOS } from '@/lib/venues'
 import { DECK, type Rich } from './copy'
-import { ALERT, READ_BACK, SAID, SENT } from './screens'
+import { READ_BACK, SAID, SENT } from './screens'
 import { Film, WearerView } from './wearer-view'
 
 export interface Slide {
@@ -146,7 +146,7 @@ function Glasses() {
   )
 }
 
-/** 1 · The cover: the pair with Home on its lens, and every app under it. */
+/** 1 · Who is speaking and what the name means, beside the pair with Home on its lens. */
 function Cover() {
   const c = DECK.cover
   const row: (VenueId | 'telegram')[] = [
@@ -163,13 +163,9 @@ function Cover() {
   return (
     <div className="dk-split">
       <div className="dk-copy">
-        <Headline lines={c.lines} mid={c.mid} plate={c.plate} />
-        <p className="dk-sub" style={step(3)}>
+        <Headline lines={c.lines} plate={c.plate} />
+        <p className="dk-sub" style={step(4)}>
           <Text parts={c.sub} />
-        </p>
-        <p className="dk-by" style={step(4)}>
-          <b>{c.by[0]}</b>
-          <span>{c.by[1]}</span>
         </p>
       </div>
       <div className="dk-vis">
@@ -192,32 +188,12 @@ function Cover() {
   )
 }
 
-/** 2 · What Sōba is: what needs you, on the lens, while crossing a street. */
-function See({ active }: { active: boolean }) {
-  const c = DECK.see
-  return (
-    <div className="dk-split">
-      <div className="dk-copy">
-        <Headline lines={c.lines} mid={c.mid} plate={c.plate} tone="coral" />
-        <p className="dk-sub" style={step(3)}>
-          <Text parts={c.sub} />
-        </p>
-      </div>
-      <div className="dk-vis">
-        <WearerView clip="street" focus="44% 50%" view={ALERT} moment={c.moment} playing={active}>
-          <Stamp tone="c">{c.stamp}</Stamp>
-        </WearerView>
-      </div>
-    </div>
-  )
-}
-
 /** How long the first two steps of the read-and-write loop stay on the lens, in milliseconds. */
 const BEATS = [2800, 3600]
 const LOOP = [SAID, READ_BACK, SENT]
 
 /**
- * 3 · The live demo: say it, read it back, send it. The three screens play through once and
+ * 4 · The live demo: say it, read it back, send it. The three screens play through once and
  * rest on Sent; a step's own button shows it again.
  */
 function Act({ active }: { active: boolean }) {
@@ -280,7 +256,7 @@ function Act({ active }: { active: boolean }) {
   )
 }
 
-/** 4 · Every app in both tracks, with Telegram and voice across them. */
+/** 2 · Every app in both tracks, with Telegram and voice across them. */
 function Apps() {
   const c = DECK.apps
   return (
@@ -349,92 +325,90 @@ function Apps() {
   )
 }
 
-/** The small pictures on the cards: a tick for real accounts, two panes for demo, a shield for safety. */
-function CardMark({ kind }: { kind: string }) {
-  if (kind === 'site') return <Mark />
-  if (kind === 'demo')
-    return (
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      >
-        <rect x="4" y="9" width="11" height="11" rx="2.5" />
-        <path d="M9 9V6.5A2.5 2.5 0 0 1 11.5 4h6A2.5 2.5 0 0 1 20 6.5v6a2.5 2.5 0 0 1-2.5 2.5H15" />
-      </svg>
-    )
-  if (kind === 'safe')
-    return (
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      >
-        <path d="M12 3 5 6v5.5c0 4.2 2.9 7.6 7 9.5 4.1-1.9 7-5.3 7-9.5V6z" />
-        <path d="m9 12 2.2 2.2L15.2 10" strokeLinecap="round" />
-      </svg>
-    )
+/** 3 · On the store: Sōba's public Even Hub listing, with the lens screens it shows there. */
+function Store() {
+  const c = DECK.store
+  const l = c.listing
   return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="12" r="8.6" />
-      <path d="m8.4 12.2 2.4 2.4 4.8-5" />
-    </svg>
-  )
-}
-
-/** 5 · It works: built in six days, on mainnet, and the numbers behind it. */
-function Works() {
-  const c = DECK.works
-  return (
-    <div className="dk-stack">
-      <Headline lines={c.lines} plate={c.plate} wide />
-      <ul className="dk-cards">
-        {c.cards.map((card, i) => (
-          <li key={card.kind}>
-            <Out href={card.url} className={cn('dk-card', `dk-card-${card.kind}`)} style={step(2 + i)}>
-              <Arrow />
-              <span className="dk-card-mark" aria-hidden="true">
-                <CardMark kind={card.kind} />
-              </span>
-              <b>{card.title}</b>
-              <span className="dk-card-where">{card.where}</span>
-              <p>{card.text}</p>
-            </Out>
-          </li>
-        ))}
-      </ul>
-      <ul className="dk-numbers">
-        {c.numbers.map(([big, small, url], i) => (
-          <li key={small} style={step(6 + i)}>
-            <Out href={url}>
-              <b>{big}</b>
-              <span>
-                {small}
-                <Arrow />
-              </span>
-            </Out>
-          </li>
-        ))}
-      </ul>
+    <div className="dk-split">
+      <div className="dk-copy">
+        <Headline lines={c.lines} plate={c.plate} />
+        <p className="dk-sub" style={step(3)}>
+          <Text parts={c.sub} />
+        </p>
+        <div className="dk-demo" style={step(4)}>
+          <Out href={DECK.storeUrl} className="dk-go">
+            {c.open}
+            <Arrow />
+          </Out>
+        </div>
+      </div>
+      <div className="dk-vis">
+        <Out href={DECK.storeUrl} className="dk-listing" style={step(2)}>
+          <div className="dk-hub-head">
+            <span className="dk-listing-icon" aria-hidden="true">
+              <Mark />
+            </span>
+            <div>
+              <b>{l.name}</b>
+              <span>{l.by}</span>
+            </div>
+            <em>
+              <i />
+              {l.badge}
+            </em>
+          </div>
+          <ul className="dk-facts">
+            {l.facts.map(([name, value]) => (
+              <li key={name}>
+                <span>{name}</span>
+                <b>{value}</b>
+              </li>
+            ))}
+          </ul>
+          <ul className="dk-shots">
+            {l.shots.map((shot) => (
+              <li key={shot.src}>
+                {/* biome-ignore lint/performance/noImgElement: a lens frame at its own 2:1 shape, sized in the slide's units */}
+                <img src={shot.src} alt={shot.label} />
+              </li>
+            ))}
+          </ul>
+        </Out>
+      </div>
     </div>
   )
 }
 
-/** 6 · Telegram: the bot's own messages, as they arrive when the glasses are off. */
+/** 5 · What is next: version one is out, then making it solid, then more of it. */
+function Next() {
+  const c = DECK.next
+  return (
+    <div className="dk-split">
+      <div className="dk-copy">
+        <Headline lines={c.lines} plate={c.plate} />
+        <p className="dk-sub" style={step(3)}>
+          <Text parts={c.sub} />
+        </p>
+      </div>
+      <div className="dk-vis">
+        <ol className="dk-road">
+          {c.steps.map((item, i) => (
+            <li key={item.when} style={step(2 + i)} data-now={i === 0}>
+              <span>{item.when}</span>
+              <div>
+                <b>{item.title}</b>
+                <p>{item.text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  )
+}
+
+/** For questions · Telegram: the bot's own messages, as they arrive when the glasses are off. */
 function Telegram({ active }: { active: boolean }) {
   const c = DECK.telegram
   return (
@@ -520,7 +494,7 @@ function Mark() {
   )
 }
 
-/** 7 · The close: what happens next, and every way in. */
+/** 7 · Questions, and every way in. */
 function Close() {
   const c = DECK.close
   const site = useMemo(() => qrSvg(`https://${DECK.site}/try`), [])
@@ -528,38 +502,13 @@ function Close() {
   return (
     <div className="dk-stack dk-end">
       <div className="dk-end-top">
-        <div className="dk-end-lead">
-          <Headline lines={c.lines} plate={c.plate} />
-          <p className="dk-thanks" style={step(4)}>
-            {c.thanks}
-          </p>
-        </div>
-        <Out href={c.hub.url} className="dk-hub" style={step(3)}>
-          <div className="dk-hub-head">
-            <span className="dk-card-mark" aria-hidden="true">
-              <Glasses />
-            </span>
-            <div>
-              <b>{c.hub.title}</b>
-              <span>{c.hub.id}</span>
-            </div>
-            <em>
-              <i />
-              {c.hub.badge}
-            </em>
-          </div>
-          <ul>
-            {c.hub.rows.map((row) => (
-              <li key={row.state} data-on={row.on}>
-                <i />
-                <b>{row.state}</b>
-                <span>{row.text}</span>
-              </li>
-            ))}
-          </ul>
-        </Out>
+        <Headline lines={c.lines} plate={c.plate} />
+        <p className="dk-by" style={step(3)}>
+          <b>{c.by[0]}</b>
+          <span>{c.by[1]}</span>
+        </p>
       </div>
-      <div className="dk-cta" style={step(5)}>
+      <div className="dk-cta" style={step(4)}>
         <Qr svg={site} label={`QR code for ${DECK.site}/try`} />
         <div className="dk-cta-text">
           <Out className="dk-url" href={`https://${DECK.site}`}>
@@ -680,19 +629,19 @@ function Proof() {
 
 export const SLIDES: Slide[] = [
   { id: 'cover', pill: DECK.cover.pill, Body: Cover },
-  { id: 'see', pill: DECK.see.pill, Body: See },
-  { id: 'act', pill: DECK.act.pill, Body: Act },
   { id: 'apps', pill: DECK.apps.pill, Body: Apps },
-  { id: 'works', pill: DECK.works.pill, Body: Works },
-  { id: 'telegram', pill: DECK.telegram.pill, tone: 'tg', Body: Telegram },
+  { id: 'store', pill: DECK.store.pill, Body: Store },
+  { id: 'act', pill: DECK.act.pill, Body: Act },
+  { id: 'next', pill: DECK.next.pill, Body: Next },
+  { id: 'proof', pill: DECK.proof.pill, Body: Proof },
   { id: 'close', pill: DECK.close.pill, Body: Close },
+  { id: 'telegram', pill: DECK.telegram.pill, tone: 'tg', backup: true, Body: Telegram },
   {
     id: 'safety',
     pill: DECK.safety.pill,
     backup: true,
     Body: () => <Rows lines={DECK.safety.lines} plate={DECK.safety.plate} rows={DECK.safety.rows} />,
   },
-  { id: 'proof', pill: DECK.proof.pill, backup: true, Body: Proof },
   {
     id: 'tracks',
     pill: DECK.tracks.pill,

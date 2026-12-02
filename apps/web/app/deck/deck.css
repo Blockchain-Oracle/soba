@@ -1591,6 +1591,174 @@ a.dk-bar:hover,
   white-space: nowrap;
 }
 
+/* ── the store listing, and what comes next ──────────────────────────────── */
+
+.dk-listing {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 16);
+  padding: calc(var(--u) * 24);
+  border-radius: calc(var(--u) * 30);
+  background: var(--dk-card);
+  box-shadow:
+    inset 0 0 0 calc(var(--u) * 1.5) var(--dk-hair),
+    0 calc(var(--u) * 40) calc(var(--u) * 70) calc(var(--u) * -34) rgb(0 0 0 / 0.45);
+  transition: translate 200ms ease;
+}
+
+.dk-listing:hover {
+  translate: 0 calc(var(--u) * -3);
+}
+
+.dk-listing-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: calc(var(--u) * 62);
+  height: calc(var(--u) * 62);
+  border-radius: calc(var(--u) * 16);
+  background: #e3f1e9;
+  color: #1c2523;
+  box-shadow: inset 0 0 0 calc(var(--u) * 1.5) rgb(21 32 29 / 0.12);
+}
+
+/* The listing's own icon keeps its ink, whatever the head's small text is doing. */
+.dk-listing .dk-hub-head .dk-listing-icon {
+  display: grid;
+  margin-top: 0;
+  color: #1c2523;
+}
+
+.dk-listing-icon svg {
+  width: 78%;
+  height: 78%;
+}
+
+.dk-listing .dk-hub-head b {
+  font-size: calc(var(--u) * 32);
+}
+
+.dk-listing .dk-hub-head span:not(.dk-listing-icon) {
+  font-size: calc(var(--u) * 17);
+}
+
+/* Public: the green of a thing that is on. */
+.dk-listing .dk-hub-head em {
+  background: color-mix(in srgb, var(--dk-up) 18%, transparent);
+  box-shadow: inset 0 0 0 calc(var(--u) * 1.5) color-mix(in srgb, var(--dk-up) 55%, transparent);
+  color: var(--dk-up);
+}
+
+.dk-facts {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: calc(var(--u) * 10);
+}
+
+.dk-facts li {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 5);
+  padding: calc(var(--u) * 11) calc(var(--u) * 16) calc(var(--u) * 12);
+  border-radius: calc(var(--u) * 14);
+  background: var(--dk-card2);
+}
+
+.dk-facts span {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-weight: 500;
+  font-size: calc(var(--u) * 13);
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dk-muted);
+}
+
+.dk-facts b {
+  font-weight: 700;
+  font-size: calc(var(--u) * 21);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+/* The lens screens on the listing: green light on black glass, as the store shows them. */
+.dk-shots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--u) * 10);
+}
+
+.dk-shots li {
+  aspect-ratio: 2 / 1;
+  overflow: hidden;
+  border-radius: calc(var(--u) * 14);
+  background: #010604;
+}
+
+.dk-shots img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: calc(var(--u) * 8) calc(var(--u) * 12);
+}
+
+.dk-road {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 14);
+}
+
+.dk-road li {
+  display: grid;
+  grid-template-columns: calc(var(--u) * 104) minmax(0, 1fr);
+  align-items: center;
+  gap: calc(var(--u) * 20);
+  padding: calc(var(--u) * 24) calc(var(--u) * 26);
+  border-radius: calc(var(--u) * 24);
+  background: var(--dk-card);
+  box-shadow: inset 0 0 0 calc(var(--u) * 1.5) var(--dk-hair);
+}
+
+.dk-road li > span {
+  justify-self: start;
+  padding: calc(var(--u) * 10) calc(var(--u) * 16);
+  border-radius: 999px;
+  background: var(--dk-card2);
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-weight: 600;
+  font-size: calc(var(--u) * 16);
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dk-ink2);
+}
+
+.dk-road li[data-now="true"] > span {
+  background: var(--dk-mint);
+  color: var(--dk-mint-ink);
+}
+
+.dk-road b {
+  display: block;
+  font-weight: 700;
+  font-size: calc(var(--u) * 30);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.dk-road p {
+  margin-top: calc(var(--u) * 8);
+  font-weight: 500;
+  font-size: calc(var(--u) * 21);
+  line-height: 1.32;
+  letter-spacing: -0.01em;
+  color: var(--dk-ink2);
+  text-wrap: pretty;
+}
+
 /* ── under the slide ─────────────────────────────────────────────────────── */
 
 .dk-foot {
@@ -1767,6 +1935,8 @@ a.dk-bar:hover,
     animation: dk-pulse 1.4s ease-in-out infinite;
   }
 
+  .dk-slide[data-active="true"] .dk-listing,
+  .dk-slide[data-active="true"] .dk-road li,
   .dk-slide[data-active="true"] .dk-by,
   .dk-slide[data-active="true"] .dk-quote,
   .dk-slide[data-active="true"] .dk-demo,

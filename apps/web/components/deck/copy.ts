@@ -10,7 +10,8 @@ import type { VenueId } from '@soba/core'
  *   `packages/core/src/venues.ts` and the README's Built on table.
  * - The Telegram messages: the bot's own templates (`apps/api/src/telegram/notify.ts`
  *   and `shortcuts.ts`, and the stop-hit notice in `live/user-live.ts`).
- * - The Even Hub listing: v0.1.3 sent to store review on 28 November 2026, v0.1.4 in Beta.
+ * - The Even Hub listing: Even's storefront lists Soba v0.1.3 by Blockchain Oracle as public
+ *   (approved 2 December 2026); v0.1.4 is in Beta.
  */
 
 export const DECK = {
@@ -19,46 +20,32 @@ export const DECK = {
   bot: '@soba1_bot',
   botUrl: 'https://t.me/soba1_bot',
   keys: '← → move · L light/dark · F full screen',
+  storeUrl: 'https://hub.evenrealities.com/catalogue/trade.soba.glasses',
 
-  /** 1 · Who is speaking, and what this is. */
+  /** 1 · Who is speaking, and the name. */
   cover: {
     pill: 'Heads Up finalist · Even G2',
-    lines: ['Trade with'],
-    mid: 'your ',
-    plate: 'eyes up.',
+    lines: ['Abu.', 'Blockchain'],
+    plate: 'Oracle.',
     sub: [
-      'Sōba puts ',
-      ['eight trading apps and Telegram'],
-      ' on Even G2 glasses. What needs you shows first. A tap or a sentence acts on it.',
+      'I built ',
+      ['Sōba'],
+      '. 相場, said “sōba”, is Japanese for ',
+      ['the market price'],
+      ', and for the market itself.',
     ],
     stamp: 'Real lens frame · Sōba Home',
-    by: ['Abu', 'on-chain, Blockchain Oracle'],
   },
 
-  /** 2 · What Sōba is. */
-  see: {
-    pill: 'What Sōba is',
-    lines: ['What needs you'],
-    mid: 'comes ',
-    plate: 'first.',
-    sub: [
-      'Sōba takes ',
-      ['the trading apps you already use'],
-      ', puts them on your G2, and shows you ',
-      ['the one thing that needs you.'],
-    ],
-    moment: ['08:15', 'hands full'],
-    stamp: '4.8% from liquidation · Hyperliquid',
-  },
-
-  /** 3 · The live demo. */
+  /** 4 · The live demo. */
   act: {
     pill: 'Live demo · Hyperliquid Testnet',
-    lines: ['Say it.', 'Read back.'],
-    plate: 'Then sent.',
+    lines: ['It works.'],
+    plate: 'Let me demo it.',
     sub: [
-      'Hold the temple and say what you want. The lens reads back the exact numbers. ',
-      ['Tap sends. Double‑tap cancels.'],
+      'A trade by voice on ',
+      ['Hyperliquid Testnet'],
+      ': say it, the lens reads it back, a tap sends it. Then its receipt in Telegram.',
     ],
     live: 'Live',
     doors: [
@@ -72,11 +59,11 @@ export const DECK = {
       'https://app.hyperliquid-testnet.xyz/explorer/tx/0x6f55a4ba03f8529c70cf042f24353b010800bc9f9efb716e131e500cc2fc2c87',
   },
 
-  /** 4 · Every app. */
+  /** 2 · The eight apps, working. */
   apps: {
-    pill: 'Track 02 · Track 03 · Best Telegram',
-    lines: ['Eight apps. Both tracks.'],
-    plate: 'All working.',
+    pill: 'Live on mainnet and testnet',
+    lines: ['The eight apps you asked for.'],
+    plate: 'Not a prototype.',
     groups: [
       {
         label: 'Track 02 · Crypto & DeFi',
@@ -118,54 +105,36 @@ export const DECK = {
     },
   },
 
-  /** 5 · It works: built in six days, and on mainnet. */
-  works: {
-    pill: 'Built for Heads Up',
-    lines: ['Built in six days.'],
-    plate: 'Live on mainnet.',
-    cards: [
-      {
-        kind: 'real',
-        title: 'Live on mainnet',
-        where: 'Real accounts',
-        url: 'https://usesoba.xyz/#apps',
-        text: 'Hyperliquid, Polymarket and both wallets on mainnet. Binance, Bybit, OKX and Coinbase on your real account.',
-      },
-      {
-        kind: 'demo',
-        title: 'Demo, the same way',
-        where: 'Testnet · Demo trading',
-        url: 'https://docs.usesoba.xyz/docs/guide/real-and-demo',
-        text: 'One switch moves the lens, the website and Telegram to test money. Every Demo screen says so.',
-      },
-      {
-        kind: 'site',
-        title: 'Try it free',
-        where: 'usesoba.xyz/try',
-        url: 'https://usesoba.xyz/try',
-        text: 'One click gives you a funded Hyperliquid Testnet account and glasses in your browser. No sign‑up.',
-      },
-      {
-        kind: 'safe',
-        title: 'Never holds money',
-        where: 'No custody · no withdrawals',
-        url: 'https://docs.usesoba.xyz/docs/guide/safety',
-        text: 'Keys that can withdraw are refused. Your own wallet signs every send.',
-      },
+  /** 3 · On the store. */
+  store: {
+    pill: 'Approved · 2 December',
+    lines: ['Live on'],
+    plate: 'Even Hub.',
+    sub: [
+      'Even’s store review approved Sōba. ',
+      ['Any G2 owner can install it from the Even Realities app, today.'],
     ],
-    numbers: [
-      ['8', 'apps, real and demo', 'https://usesoba.xyz/#apps'],
-      [
-        '7',
-        'Testnet fills on the explorer',
-        'https://app.hyperliquid-testnet.xyz/explorer/address/0x18fb4f6679dcb927ef70b3b9be8b0440e7836b78',
+    open: 'Open the store listing',
+    listing: {
+      name: 'Soba',
+      by: 'Blockchain Oracle',
+      tagline: 'Your trading apps at a glance. Act with a tap.',
+      badge: 'Public',
+      facts: [
+        ['Version', '0.1.3'],
+        ['Category', 'Productivity'],
+        ['Package', 'trade.soba.glasses'],
       ],
-      ['389', 'automated tests', 'https://github.com/Blockchain-Oracle/soba/actions'],
-      ['94K', 'lines of TypeScript', 'https://github.com/Blockchain-Oracle/soba'],
-    ],
+      shots: [
+        { src: '/store/apps.png', label: 'Every app, and which one needs you' },
+        { src: '/store/liquidation.png', label: 'The alert comes with its action' },
+        { src: '/store/review-close.png', label: 'Read back before anything is sent' },
+        { src: '/store/position.png', label: 'A position, as a ring' },
+      ],
+    },
   },
 
-  /** 6 · Telegram: what the bot sends when the glasses are off. */
+  /** For questions · Telegram: what the bot sends when the glasses are off. */
   telegram: {
     pill: 'Telegram · @soba1_bot',
     lines: ['Stops and', 'shortcuts,'],
@@ -222,28 +191,51 @@ export const DECK = {
     },
   },
 
-  /** 7 · The close: the store listing, and every way in. */
-  close: {
-    pill: 'In Even Hub store review',
+  /** 5 · What is next. */
+  next: {
+    pill: 'Version one is out',
     lines: ['Sōba doesn’t'],
     plate: 'end here.',
-    thanks: 'Thank you. Any questions?',
-    hub: {
-      title: 'Sōba on Even Hub',
-      id: 'trade.soba.glasses',
-      rows: [
-        { state: 'Beta', text: 'v0.1.4 · G2 owners install it today', on: true },
-        { state: 'Store review', text: 'Submitted 28 Nov · awaiting Even’s decision', on: false },
-      ],
-      badge: 'In review',
-      url: 'https://usesoba.xyz/get',
-    },
+    sub: [
+      'The first version is on the store. It was built in six days, ',
+      ['so the next work is making it solid, and shipping updates.'],
+    ],
+    steps: [
+      {
+        when: 'Now',
+        title: 'Version one, public',
+        text: 'On Even Hub for every G2 owner. Live on mainnet and testnet.',
+      },
+      {
+        when: 'Next',
+        title: 'Make it solid',
+        text: 'Go back over what was built fast: the architecture, the speed, the rough edges.',
+      },
+      {
+        when: 'Then',
+        title: 'Keep shipping',
+        text: 'Updates to the glasses, the website and the Telegram bot.',
+      },
+    ],
+  },
+
+  /** 7 · Questions, and every way in. */
+  close: {
+    pill: 'Thank you',
+    lines: ['Thank you.'],
+    plate: 'Any questions?',
+    by: ['Abu', 'on-chain, Blockchain Oracle'],
     action: 'Try it free',
     docs: 'docs.usesoba.xyz',
     film: 'Demo film · 2:57',
     doors: [
       { kind: 'telegram', name: '@soba1_bot', does: 'Open in Telegram', url: 'https://t.me/soba1_bot' },
-      { kind: 'hub', name: 'Even Hub', does: 'Get the Beta', url: 'https://usesoba.xyz/get' },
+      {
+        kind: 'hub',
+        name: 'Even Hub',
+        does: 'Install Sōba',
+        url: 'https://hub.evenrealities.com/catalogue/trade.soba.glasses',
+      },
     ],
   },
 
@@ -273,9 +265,10 @@ export const DECK = {
     ],
   },
 
+  /** 6 · The transactions. */
   proof: {
-    pill: 'For questions · proof',
-    lines: ['Seven fills,'],
+    pill: 'Every trade has a transaction',
+    lines: ['Check them'],
     plate: 'on the explorer.',
     sub: 'Hyperliquid Testnet · 27 November 2026, UTC · sent through Sōba’s own trade path',
     account: 'Account',
