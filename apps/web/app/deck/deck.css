@@ -1094,6 +1094,32 @@ a.dk-bar:hover,
   white-space: nowrap;
 }
 
+/* The demo slide: where a viewer makes their own demo key. */
+.dk-apikeys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--u) * 12);
+  padding-top: calc(var(--u) * 6);
+}
+
+.dk-apikeys .dk-label {
+  flex-basis: 100%;
+  color: var(--dk-muted);
+}
+
+.dk-apikey .dk-app {
+  width: calc(var(--u) * 30);
+  height: calc(var(--u) * 30);
+  border-radius: calc(var(--u) * 8);
+}
+
+.dk-apikeys-hint {
+  font-weight: 500;
+  font-size: calc(var(--u) * 17);
+  color: var(--dk-muted);
+}
+
 /* ── kept for questions ──────────────────────────────────────────────────── */
 
 .dk-rows li {
@@ -1891,6 +1917,7 @@ a.dk-bar:hover,
   .dk-slide[data-active="true"] .dk-by,
   .dk-slide[data-active="true"] .dk-quote,
   .dk-slide[data-active="true"] .dk-demo,
+  .dk-slide[data-active="true"] .dk-apikeys,
   .dk-slide[data-active="true"] .dk-line,
   .dk-slide[data-active="true"] .dk-sub,
   .dk-slide[data-active="true"] .dk-source,

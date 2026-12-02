@@ -1,4 +1,5 @@
 import type { VenueId } from '@soba/core'
+import { EXCHANGE_GUIDES } from '@/lib/exchange-guides'
 
 /**
  * The words on the pitch's slides. The talk itself is the speaker's own.
@@ -57,6 +58,15 @@ export const DECK = {
       { label: 'Open the live app', url: 'https://usesoba.xyz/app' },
       { label: '@soba1_bot', url: 'https://t.me/soba1_bot' },
     ],
+    /** Where a viewer makes their own demo key: the same pages Sōba's connect guide opens. */
+    keys: {
+      label: 'Get your own API key',
+      links: [
+        { venue: 'binance', name: 'Binance Demo', url: EXCHANGE_GUIDES.binance.demo?.open.url ?? '' },
+        { venue: 'bybit', name: 'Bybit Demo', url: EXCHANGE_GUIDES.bybit.demo?.open.url ?? '' },
+      ],
+      hint: 'On Bybit, switch to Demo Trading first.',
+    },
     moment: ['08:16', 'one tap'],
     steps: ['Say it', 'Read back', 'Sent'],
     stamp: 'Real fill · Hyperliquid Testnet · 0x6f55a4…2c87',

@@ -222,6 +222,17 @@ function Act({ active }: { active: boolean }) {
             </Out>
           ))}
         </div>
+        <div className="dk-apikeys" style={step(6)}>
+          <span className="dk-label">{c.keys.label}</span>
+          {c.keys.links.map((link) => (
+            <Out key={link.venue} href={link.url} className="dk-chip dk-apikey">
+              <AppTile venue={link.venue} />
+              {link.name}
+              <Arrow />
+            </Out>
+          ))}
+          <span className="dk-apikeys-hint">{c.keys.hint}</span>
+        </div>
       </div>
       <div className="dk-vis">
         <WearerView
