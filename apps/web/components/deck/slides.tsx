@@ -146,43 +146,37 @@ function Glasses() {
   )
 }
 
-/** 1 · Who is speaking and what the name means, beside the pair with Home on its lens. */
+/**
+ * 1 · Who is speaking, and what the name means: 相場 as a dictionary would give it,
+ * each character with its reading over it, on the mark's own mint tile.
+ */
 function Cover() {
   const c = DECK.cover
-  const row: (VenueId | 'telegram')[] = [
-    'hyperliquid',
-    'polymarket',
-    'binance',
-    'bybit',
-    'okx',
-    'coinbase',
-    'trust',
-    'gram',
-    'telegram',
-  ]
+  const w = c.word
   return (
-    <div className="dk-split">
+    <div className="dk-split dk-split-cover">
       <div className="dk-copy">
         <Headline lines={c.lines} plate={c.plate} />
-        <p className="dk-sub" style={step(4)}>
+        <p className="dk-sub dk-sub-big" style={step(3)}>
           <Text parts={c.sub} />
         </p>
       </div>
       <div className="dk-vis">
-        <div className="dk-view dk-product">
-          <div className="dk-frame">
-            {/* biome-ignore lint/performance/noImgElement: the render fills the card in the slide's own units */}
-            <img className="dk-product-pair" src="/deck/glasses-home.webp" alt="" />
-            <div className="dk-logos">
-              {row.map((venue, i) => (
-                <span key={venue} className="dk-logo-slot" style={step(i)}>
-                  <AppTile venue={venue} />
-                </span>
-              ))}
-            </div>
+        <figure className="dk-word">
+          <div className="dk-word-tile" lang="ja">
+            {w.chars.map(([char, reading], i) => (
+              <ruby key={char} style={step(i)}>
+                {char}
+                <rt>{reading}</rt>
+              </ruby>
+            ))}
           </div>
-          <Stamp tone="w">{c.stamp}</Stamp>
-        </div>
+          <figcaption>
+            <span className="dk-label">{w.label}</span>
+            <b>{w.means}</b>
+            <span className="dk-word-also">{w.also}</span>
+          </figcaption>
+        </figure>
       </div>
     </div>
   )
@@ -256,125 +250,102 @@ function Act({ active }: { active: boolean }) {
   )
 }
 
-/** 2 · Every app in both tracks, with Telegram and voice across them. */
+/**
+ * 2 · The eight apps, each one's own mark large enough to read across a room, one row per
+ * track, and where it runs. Telegram under them, as a link to the bot.
+ */
 function Apps() {
   const c = DECK.apps
   return (
-    <div className="dk-stack">
+    <div className="dk-stack dk-eight">
       <Headline lines={c.lines} plate={c.plate} wide />
       <div className="dk-tracks">
         {c.groups.map((group, g) => (
           <section key={group.label}>
-            <h2 className="dk-label" style={step(2 + g * 4)}>
+            <h2 className="dk-label" style={step(2 + g * 5)}>
               {group.label}
             </h2>
             <ul>
               {group.apps.map((app, i) => (
-                <li key={app.venue} className="dk-tile" style={step(2 + g * 4 + i)}>
+                <li key={app.venue} className="dk-tile" style={step(3 + g * 5 + i)}>
                   <AppTile venue={app.venue} />
-                  <div className="dk-tile-name">
-                    <b>{VENUES[app.venue].name}</b>
-                    <span>
-                      {app.real}
-                      {app.demo ? ` + ${app.demo}` : null}
-                    </span>
-                  </div>
-                  <p>{app.does}</p>
+                  <b>{VENUES[app.venue].name}</b>
+                  <span className="dk-worlds">
+                    {app.worlds.map((world, k) => (
+                      <em key={world} data-real={k === 0}>
+                        {world}
+                      </em>
+                    ))}
+                  </span>
                 </li>
               ))}
             </ul>
           </section>
         ))}
-        <div className="dk-across">
-          <Out href={c.telegram.url} className="dk-bar dk-bar-tg" style={step(11)}>
-            <AppTile venue="telegram" />
-            <div>
-              <span className="dk-label">
-                {c.telegram.label}
-                <Arrow />
-              </span>
-              <p>
-                <b>{c.telegram.name}</b> {c.telegram.does}
-              </p>
-            </div>
-          </Out>
-          <div className="dk-bar" style={step(12)}>
-            <span className="dk-mic" aria-hidden="true">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              >
-                <rect x="9" y="3" width="6" height="11" rx="3" />
-                <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" />
-              </svg>
-            </span>
-            <div>
-              <span className="dk-label">{c.voice.label}</span>
-              <p>
-                <b>{c.voice.name}</b> {c.voice.does}
-              </p>
-            </div>
-          </div>
-        </div>
+        <Out href={c.telegram.url} className="dk-bar dk-bar-tg" style={step(12)}>
+          <AppTile venue="telegram" />
+          <span className="dk-label">{c.telegram.label}</span>
+          <p>
+            <b>{c.telegram.name}</b> {c.telegram.does}
+          </p>
+          <Arrow />
+        </Out>
       </div>
     </div>
   )
 }
 
-/** 3 · On the store: Sōba's public Even Hub listing, with the lens screens it shows there. */
+/**
+ * 3 · On the store: the public listing as anyone sees it, in a browser frame with its own
+ * address, and a code that opens the same page on a phone.
+ */
 function Store() {
   const c = DECK.store
-  const l = c.listing
+  const qr = useMemo(() => qrSvg(DECK.storeUrl), [])
   return (
-    <div className="dk-split">
+    <div className="dk-split dk-split-store">
       <div className="dk-copy">
         <Headline lines={c.lines} plate={c.plate} />
         <p className="dk-sub" style={step(3)}>
           <Text parts={c.sub} />
         </p>
-        <div className="dk-demo" style={step(4)}>
-          <Out href={DECK.storeUrl} className="dk-go">
-            {c.open}
-            <Arrow />
-          </Out>
+        <div className="dk-scan" style={step(4)}>
+          <Qr svg={qr} label={`QR code for ${c.url}`} />
+          <div>
+            <span className="dk-label">{c.scan}</span>
+            <Out href={DECK.storeUrl} className="dk-go">
+              {c.open}
+              <Arrow />
+            </Out>
+          </div>
         </div>
       </div>
       <div className="dk-vis">
-        <Out href={DECK.storeUrl} className="dk-listing" style={step(2)}>
-          <div className="dk-hub-head">
-            <span className="dk-listing-icon" aria-hidden="true">
-              <Mark />
+        <div className="dk-view dk-browser">
+          <Out href={DECK.storeUrl} className="dk-browser-bar">
+            <span className="dk-browser-dots" aria-hidden="true">
+              <i />
+              <i />
+              <i />
             </span>
-            <div>
-              <b>{l.name}</b>
-              <span>{l.by}</span>
-            </div>
+            <span className="dk-browser-url">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor" />
+                <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" stroke="currentColor" strokeWidth="2.2" />
+              </svg>
+              {c.url}
+            </span>
             <em>
               <i />
-              {l.badge}
+              {c.badge}
             </em>
-          </div>
-          <ul className="dk-facts">
-            {l.facts.map(([name, value]) => (
-              <li key={name}>
-                <span>{name}</span>
-                <b>{value}</b>
-              </li>
-            ))}
-          </ul>
-          <ul className="dk-shots">
-            {l.shots.map((shot) => (
-              <li key={shot.src}>
-                {/* biome-ignore lint/performance/noImgElement: a lens frame at its own 2:1 shape, sized in the slide's units */}
-                <img src={shot.src} alt={shot.label} />
-              </li>
-            ))}
-          </ul>
-        </Out>
+          </Out>
+          {/* biome-ignore lint/performance/noImgElement: a capture of the live listing, sized in the slide's units */}
+          <img className="dk-browser-shot" src={c.shot.src} alt={c.shot.alt} />
+          <Stamp tone="w" href={DECK.storeUrl}>
+            {c.stamp}
+          </Stamp>
+        </div>
       </div>
     </div>
   )
@@ -408,7 +379,7 @@ function Next() {
   )
 }
 
-/** For questions · Telegram: the bot's own messages, as they arrive when the glasses are off. */
+/** 5 · Telegram, after the demo: the bot's own messages, and a command sent to it. */
 function Telegram({ active }: { active: boolean }) {
   const c = DECK.telegram
   return (
@@ -445,11 +416,12 @@ function Telegram({ active }: { active: boolean }) {
               </div>
               <ul className="dk-chat-msgs">
                 {c.chat.messages.map((m, i) => (
-                  <li key={m.id} style={step(i)}>
+                  <li key={m.id} style={step(i)} data-me={m.me}>
                     <div className="dk-bub">
                       <p>
-                        <i className="dk-emoji">{m.mark}</i>
+                        {m.mark ? <i className="dk-emoji">{m.mark}</i> : null}
                         <b>{m.title}</b>
+                        {m.after}
                       </p>
                       {m.lines.map((line) => (
                         <p key={line}>{line}</p>
@@ -462,14 +434,16 @@ function Telegram({ active }: { active: boolean }) {
                       {m.small ? <p className="dk-bub-small">{m.small}</p> : null}
                       <time>{m.at}</time>
                     </div>
-                    <div className="dk-chat-keys">
-                      {m.keys.map((key) => (
-                        <span key={key.label}>
-                          {key.mark ? <i className="dk-emoji">{key.mark}</i> : null}
-                          {key.label}
-                        </span>
-                      ))}
-                    </div>
+                    {m.keys.length ? (
+                      <div className="dk-chat-keys">
+                        {m.keys.map((key) => (
+                          <span key={key.label}>
+                            {key.mark ? <i className="dk-emoji">{key.mark}</i> : null}
+                            {key.label}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -632,10 +606,10 @@ export const SLIDES: Slide[] = [
   { id: 'apps', pill: DECK.apps.pill, Body: Apps },
   { id: 'store', pill: DECK.store.pill, Body: Store },
   { id: 'act', pill: DECK.act.pill, Body: Act },
+  { id: 'telegram', pill: DECK.telegram.pill, tone: 'tg', Body: Telegram },
   { id: 'next', pill: DECK.next.pill, Body: Next },
   { id: 'proof', pill: DECK.proof.pill, Body: Proof },
   { id: 'close', pill: DECK.close.pill, Body: Close },
-  { id: 'telegram', pill: DECK.telegram.pill, tone: 'tg', backup: true, Body: Telegram },
   {
     id: 'safety',
     pill: DECK.safety.pill,

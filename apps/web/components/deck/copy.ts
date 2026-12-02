@@ -8,10 +8,12 @@ import type { VenueId } from '@soba/core'
  *   of the repository: the README's Proof and At a glance sections.
  * - The apps and what each does on mainnet, real accounts, testnet and demo:
  *   `packages/core/src/venues.ts` and the README's Built on table.
- * - The Telegram messages: the bot's own templates (`apps/api/src/telegram/notify.ts`
- *   and `shortcuts.ts`, and the stop-hit notice in `live/user-live.ts`).
- * - The Even Hub listing: Even's storefront lists Soba v0.1.3 by Blockchain Oracle as public
- *   (approved 2 December 2026); v0.1.4 is in Beta.
+ * - The Telegram messages: the bot's own templates (`apps/api/src/telegram/notify.ts`,
+ *   `panels.ts` and `shortcuts.ts`); the amounts are examples.
+ * - The Even Hub listing: hub.evenrealities.com/catalogue/trade.soba.glasses, public and
+ *   served signed out (Even's storefront API answers without an account), Soba v0.1.3 by
+ *   Blockchain Oracle, updated 2 December 2026. Even's own QR code opens the Even Realities
+ *   app (evenapp://), so the deck's code opens the web listing, which any phone can show.
  */
 
 export const DECK = {
@@ -22,19 +24,22 @@ export const DECK = {
   keys: '← → move · L light/dark · F full screen',
   storeUrl: 'https://hub.evenrealities.com/catalogue/trade.soba.glasses',
 
-  /** 1 · Who is speaking, and the name. */
+  /** 1 · Who is speaking, and what Sōba means. */
   cover: {
     pill: 'Heads Up finalist · Even G2',
-    lines: ['Abu.', 'Blockchain'],
-    plate: 'Oracle.',
-    sub: [
-      'I built ',
-      ['Sōba'],
-      '. 相場, said “sōba”, is Japanese for ',
-      ['the market price'],
-      ', and for the market itself.',
-    ],
-    stamp: 'Real lens frame · Sōba Home',
+    lines: ['I’m Abu,'],
+    plate: 'Blockchain Oracle.',
+    sub: ['And I built ', ['Sōba'], '.'],
+    /** 相場: 相 read sō, 場 read ba. */
+    word: {
+      chars: [
+        ['相', 'sō'],
+        ['場', 'ba'],
+      ],
+      label: 'Sōba · Japanese',
+      means: 'the market.',
+      also: 'Also the market price.',
+    },
   },
 
   /** 4 · The live demo. */
@@ -59,7 +64,7 @@ export const DECK = {
       'https://app.hyperliquid-testnet.xyz/explorer/tx/0x6f55a4ba03f8529c70cf042f24353b010800bc9f9efb716e131e500cc2fc2c87',
   },
 
-  /** 2 · The eight apps, working. */
+  /** 2 · The eight apps, working: each one's own mark, and where it runs. */
   apps: {
     pill: 'Live on mainnet and testnet',
     lines: ['The eight apps you asked for.'],
@@ -68,82 +73,65 @@ export const DECK = {
       {
         label: 'Track 02 · Crypto & DeFi',
         apps: [
-          {
-            venue: 'hyperliquid',
-            does: 'Perps and spot: market, limit, stop, TWAP',
-            real: 'Mainnet',
-            demo: 'Testnet',
-          },
-          { venue: 'polymarket', does: 'Bets: buy, sell, claim, live odds', real: 'Mainnet', demo: null },
-          { venue: 'gram', does: 'TON: send, swap, stake', real: 'Mainnet', demo: 'testnet' },
-          { venue: 'trust', does: 'Five EVM networks: send, swap, earn', real: 'Mainnet', demo: 'testnets' },
+          { venue: 'hyperliquid', worlds: ['Mainnet', 'Testnet'] },
+          { venue: 'polymarket', worlds: ['Mainnet'] },
+          { venue: 'gram', worlds: ['Mainnet', 'Testnet'] },
+          { venue: 'trust', worlds: ['Mainnet', 'Testnets'] },
         ],
       },
       {
         label: 'Track 03 · Exchanges & Stocks',
         apps: [
-          { venue: 'binance', does: 'Futures and spot, stops, transfers', real: 'Real', demo: 'Demo' },
-          { venue: 'bybit', does: 'Futures and spot, stops, transfers', real: 'Real', demo: 'Demo' },
-          { venue: 'okx', does: 'Futures and spot, stops, transfers', real: 'Real', demo: 'Demo' },
-          { venue: 'coinbase', does: 'Spot buy and sell, trade-only key', real: 'Real account', demo: null },
+          { venue: 'binance', worlds: ['Real', 'Demo'] },
+          { venue: 'bybit', worlds: ['Real', 'Demo'] },
+          { venue: 'okx', worlds: ['Real', 'Demo'] },
+          { venue: 'coinbase', worlds: ['Real account'] },
         ],
       },
     ] satisfies readonly {
       label: string
-      apps: readonly { venue: VenueId; does: string; real: string; demo: string | null }[]
+      apps: readonly { venue: VenueId; worlds: readonly string[] }[]
     }[],
     telegram: {
-      label: 'Best Telegram integration',
+      label: 'And Telegram',
       name: '@soba1_bot',
       url: 'https://t.me/soba1_bot',
-      does: 'Alerts and receipts when the glasses are off, trade calls copied after a read-back, Ask by voice note.',
-    },
-    voice: {
-      label: 'Voice and AI',
-      name: 'One sentence',
-      does: 'becomes a read-back on the lens, the website and Telegram. The model never sends anything.',
+      does: 'Alerts, receipts and trades when the glasses are off.',
     },
   },
 
-  /** 3 · On the store. */
+  /** 3 · On the store: the public listing itself, and a code that opens it. */
   store: {
     pill: 'Approved · 2 December',
     lines: ['Live on'],
     plate: 'Even Hub.',
-    sub: [
-      'Even’s store review approved Sōba. ',
-      ['Any G2 owner can install it from the Even Realities app, today.'],
-    ],
+    sub: ['Even’s store review approved Sōba. ', ['Any G2 owner can install it today.']],
+    scan: 'Scan to open the listing',
     open: 'Open the store listing',
-    listing: {
-      name: 'Soba',
-      by: 'Blockchain Oracle',
-      tagline: 'Your trading apps at a glance. Act with a tap.',
-      badge: 'Public',
-      facts: [
-        ['Version', '0.1.3'],
-        ['Category', 'Productivity'],
-        ['Package', 'trade.soba.glasses'],
-      ],
-      shots: [
-        { src: '/store/apps.png', label: 'Every app, and which one needs you' },
-        { src: '/store/liquidation.png', label: 'The alert comes with its action' },
-        { src: '/store/review-close.png', label: 'Read back before anything is sent' },
-        { src: '/store/position.png', label: 'A position, as a ring' },
-      ],
+    url: 'hub.evenrealities.com/catalogue/trade.soba.glasses',
+    /** Captured signed out on 2 December 2026: what anyone sees at the link. */
+    shot: {
+      src: '/deck/even-hub-listing.webp',
+      alt: 'Sōba’s public page on Even Hub: Soba, by Blockchain Oracle. Your trading apps at a glance. Act with a tap.',
     },
+    badge: 'Public',
+    stamp: 'Signed out · what anyone sees',
   },
 
-  /** For questions · Telegram: what the bot sends when the glasses are off. */
+  /**
+   * 5 · Telegram, after the demo: the demo's own fill, what's open, a shortcut asking first.
+   * The bot's own wording: the receipt (`notify.ts`), Open now (`panels.ts`, the /open
+   * command) and a shortcut's question (`shortcuts.ts`).
+   */
   telegram: {
     pill: 'Telegram · @soba1_bot',
-    lines: ['Stops and', 'shortcuts,'],
+    lines: ['Your trades,'],
     plate: 'in Telegram.',
     sub: [
       'With the glasses off, ',
       ['@soba1_bot'],
-      ' tells you when a stop hits, when a shortcut fires and when a trade is done, ',
-      ['each with its button.'],
+      ' shows what’s open, sends every fill, and asks before a shortcut acts. ',
+      ['Each with its button.'],
     ],
     open: 'Open @soba1_bot',
     chat: {
@@ -153,8 +141,10 @@ export const DECK = {
       messages: [
         {
           id: 'receipt',
+          me: false,
           mark: '🧾',
           title: 'Hyperliquid',
+          after: null,
           lines: ['Closed 0.00097 BTC long at 61,242'],
           strong: null,
           small: null,
@@ -162,24 +152,40 @@ export const DECK = {
           keys: [{ mark: null, label: 'Activity ↗' }],
         },
         {
-          id: 'stop',
-          mark: '🔔',
-          title: 'Stop hit',
-          lines: ['BTC long stop hit at $58,674', '0.002 BTC closed · P/L -$2.39'],
+          id: 'ask',
+          me: true,
+          mark: null,
+          title: '/open',
+          after: null,
+          lines: [],
           strong: null,
           small: null,
-          at: '11:42',
+          at: '08:17',
+          keys: [],
+        },
+        {
+          id: 'open',
+          me: false,
+          mark: null,
+          title: 'Open now',
+          after: ' · Demo',
+          lines: ['BTC long 10x · Hyperliquid · +$0.42 (+7.0%)', 'ETH short 5x · Bybit · −$0.31 (−2.6%)'],
+          strong: null,
+          small: null,
+          at: '08:17',
           keys: [
-            { mark: '🔕', label: 'Pause 15 min' },
-            { mark: null, label: 'Open Sōba ↗' },
+            { mark: '🔄', label: 'Refresh' },
+            { mark: null, label: 'Open in Sōba ↗' },
           ],
         },
         {
           id: 'shortcut',
+          me: false,
           mark: '⚡',
           title: 'Protect ETH',
+          after: null,
           lines: ['ETH short hit +63% on margin'],
-          strong: 'Close 25% · 1,746 ETH',
+          strong: 'Close 25% · 0.0089 ETH',
           small: 'Answer by 14:05. It’s checked again when you answer.',
           at: '14:03',
           keys: [
@@ -191,7 +197,7 @@ export const DECK = {
     },
   },
 
-  /** 5 · What is next. */
+  /** 6 · What is next. */
   next: {
     pill: 'Version one is out',
     lines: ['Sōba doesn’t'],
@@ -219,7 +225,7 @@ export const DECK = {
     ],
   },
 
-  /** 7 · Questions, and every way in. */
+  /** 8 · Questions, and every way in. */
   close: {
     pill: 'Thank you',
     lines: ['Thank you.'],
@@ -265,7 +271,7 @@ export const DECK = {
     ],
   },
 
-  /** 6 · The transactions. */
+  /** 7 · The transactions. */
   proof: {
     pill: 'Every trade has a transaction',
     lines: ['Check them'],

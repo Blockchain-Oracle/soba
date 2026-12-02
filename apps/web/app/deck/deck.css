@@ -292,7 +292,6 @@
 
 /* No lonely last word under a line of copy. */
 .dk-sub,
-.dk-tile p,
 .dk-bar p,
 .dk-card p,
 .dk-rows p,
@@ -560,36 +559,6 @@ a.dk-stamp:hover {
   background: rgb(21 32 29 / 0.16);
 }
 
-/* The cover: the pair itself, every app under it. */
-.dk-product-pair {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 56% 58%;
-  transform: scale(1.12);
-  transform-origin: 52% 58%;
-}
-
-.dk-logos {
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--u) * 22);
-  transform: translateX(-50%);
-  display: flex;
-  gap: calc(var(--u) * 8);
-  padding: calc(var(--u) * 10);
-  border-radius: calc(var(--u) * 24);
-  background: rgb(10 15 14 / 0.7);
-  backdrop-filter: blur(calc(var(--u) * 12));
-  box-shadow: inset 0 0 0 calc(var(--u) * 1) rgb(232 243 238 / 0.12);
-}
-
-.dk-logo-slot {
-  display: block;
-}
-
 .dk-app {
   display: grid;
   place-items: center;
@@ -612,13 +581,6 @@ a.dk-stamp:hover {
   width: 100%;
   height: 100%;
   border-radius: 0;
-}
-
-.dk-product .dk-stamp {
-  left: calc(var(--u) * 28);
-  right: auto;
-  top: calc(var(--u) * -22);
-  bottom: auto;
 }
 
 /* The problem: a dinner, and what the phone says. */
@@ -723,7 +685,7 @@ a.dk-stamp:hover {
 .dk-tracks {
   display: flex;
   flex-direction: column;
-  gap: calc(var(--u) * 18);
+  gap: calc(var(--u) * 20);
 }
 
 .dk-tracks section > ul {
@@ -733,57 +695,65 @@ a.dk-stamp:hover {
   gap: calc(var(--u) * 16);
 }
 
+/* One app: its own mark, large; its name; where it runs. */
 .dk-tile {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  align-content: start;
-  column-gap: calc(var(--u) * 14);
-  row-gap: calc(var(--u) * 12);
-  padding: calc(var(--u) * 18) calc(var(--u) * 20) calc(var(--u) * 18);
-  border-radius: calc(var(--u) * 22);
+  gap: calc(var(--u) * 10);
+  padding: calc(var(--u) * 18) calc(var(--u) * 16) calc(var(--u) * 17);
+  border-radius: calc(var(--u) * 26);
   background: var(--dk-card);
+  box-shadow: inset 0 0 0 calc(var(--u) * 1.5) var(--dk-hair);
+  text-align: center;
+}
+
+.dk-tile .dk-app {
+  width: calc(var(--u) * 80);
+  height: calc(var(--u) * 80);
+  border-radius: calc(var(--u) * 21);
+}
+
+.dk-tile > b {
+  margin-top: calc(var(--u) * 2);
+  font-weight: 700;
+  font-size: calc(var(--u) * 29);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.dk-worlds {
+  display: flex;
+  justify-content: center;
+  gap: calc(var(--u) * 6);
+}
+
+.dk-worlds em {
+  padding: calc(var(--u) * 6) calc(var(--u) * 10);
+  border-radius: 999px;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-style: normal;
+  font-weight: 600;
+  font-size: calc(var(--u) * 13);
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dk-ink2);
   box-shadow: inset 0 0 0 calc(var(--u) * 1.5) var(--dk-hair);
 }
 
-.dk-tile-name b {
-  display: block;
-  font-weight: 700;
-  font-size: calc(var(--u) * 25);
-  line-height: 1.1;
-  letter-spacing: -0.025em;
+.dk-worlds em[data-real="true"] {
+  background: var(--dk-mint);
+  color: var(--dk-mint-ink);
+  box-shadow: none;
 }
 
-.dk-tile-name span {
-  display: block;
-  margin-top: calc(var(--u) * 5);
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-weight: 500;
-  font-size: calc(var(--u) * 15);
-  line-height: 1;
-  color: rgb(227 241 233 / 0.72);
-}
-
-.dk-tile p {
-  grid-column: 1 / -1;
-  font-weight: 500;
-  font-size: calc(var(--u) * 19);
-  line-height: 1.3;
-  letter-spacing: -0.01em;
-  color: var(--dk-ink2);
-}
-
-.dk-across {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: calc(var(--u) * 16);
-}
-
+/* Telegram, under the eight: one line, and a link to the bot. */
 .dk-bar {
   display: flex;
   align-items: center;
   gap: calc(var(--u) * 18);
-  padding: calc(var(--u) * 18) calc(var(--u) * 22);
+  padding: calc(var(--u) * 12) calc(var(--u) * 24) calc(var(--u) * 12) calc(var(--u) * 12);
   border-radius: calc(var(--u) * 22);
   background: var(--dk-card2);
   box-shadow: inset 0 0 0 calc(var(--u) * 1.5) var(--dk-hair);
@@ -796,9 +766,10 @@ a.dk-bar {
 }
 
 .dk-bar p {
-  margin-top: calc(var(--u) * 8);
+  flex: 1;
+  min-width: 0;
   font-weight: 500;
-  font-size: calc(var(--u) * 20);
+  font-size: calc(var(--u) * 22);
   line-height: 1.3;
   letter-spacing: -0.01em;
   color: var(--dk-ink2);
@@ -809,6 +780,11 @@ a.dk-bar {
   font-weight: 700;
 }
 
+.dk-bar > .dk-arrow {
+  font-size: calc(var(--u) * 26);
+  color: var(--dk-tg-ink);
+}
+
 .dk-bar-tg {
   background: rgb(42 171 238 / 0.12);
   box-shadow: inset 0 0 0 calc(var(--u) * 1.5) rgb(42 171 238 / 0.45);
@@ -816,22 +792,6 @@ a.dk-bar {
 
 .dk-bar-tg .dk-label {
   color: var(--dk-tg-ink);
-}
-
-.dk-mic {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: calc(var(--u) * 56);
-  height: calc(var(--u) * 56);
-  border-radius: calc(var(--u) * 15);
-  background: var(--dk-mint);
-  color: var(--dk-mint-ink);
-}
-
-.dk-mic svg {
-  width: 56%;
-  height: 56%;
 }
 
 /* ── live today ──────────────────────────────────────────────────────────── */
@@ -861,7 +821,6 @@ a.dk-bar {
 }
 
 .dk-card:hover,
-.dk-hub:hover,
 a.dk-bar:hover,
 .dk-fill:hover,
 .dk-doors a:hover {
@@ -1254,6 +1213,82 @@ a.dk-bar:hover,
   color: var(--dk-muted);
 }
 
+/* The cover: the name gets the wider column, the word the narrower one. */
+.dk-split-cover {
+  grid-template-columns: 800fr 640fr;
+}
+
+.dk-sub-big {
+  font-size: calc(var(--u) * 38);
+}
+
+/* 相場 as a dictionary gives it: the word on the mark's mint tile, then what it means. */
+.dk-word {
+  width: calc(var(--u) * 600);
+  margin: 0 0 0 auto;
+  padding: calc(var(--u) * 20);
+  border-radius: calc(var(--u) * 40);
+  background: var(--dk-card);
+  box-shadow:
+    inset 0 0 0 calc(var(--u) * 1.5) var(--dk-hair),
+    0 calc(var(--u) * 40) calc(var(--u) * 70) calc(var(--u) * -30) rgb(0 0 0 / 0.5);
+}
+
+.dk-word-tile {
+  display: flex;
+  justify-content: center;
+  gap: calc(var(--u) * 10);
+  padding: calc(var(--u) * 34) 0 calc(var(--u) * 40);
+  border-radius: calc(var(--u) * 26);
+  background: #e3f1e9;
+  color: #1c2523;
+  box-shadow: inset 0 0 0 calc(var(--u) * 1.5) rgb(21 32 29 / 0.08);
+}
+
+.dk-word-tile ruby {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
+  font-weight: 700;
+  font-size: calc(var(--u) * 196);
+  line-height: 1;
+}
+
+.dk-word-tile rt {
+  display: block;
+  order: -1;
+  margin-bottom: calc(var(--u) * 16);
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-weight: 500;
+  font-size: calc(var(--u) * 30);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: #4f645b;
+}
+
+.dk-word figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 12);
+  padding: calc(var(--u) * 28) calc(var(--u) * 16) calc(var(--u) * 12);
+}
+
+.dk-word figcaption b {
+  font-weight: 800;
+  font-size: calc(var(--u) * 66);
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.dk-word-also {
+  font-weight: 500;
+  font-size: calc(var(--u) * 24);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--dk-ink2);
+}
+
 .dk-quote {
   max-width: calc(var(--u) * 640);
   margin: 0;
@@ -1289,7 +1324,7 @@ a.dk-bar:hover,
 }
 
 .dk-live,
-.dk-hub-head em {
+.dk-browser-bar em {
   display: inline-flex;
   align-items: center;
   gap: calc(var(--u) * 9);
@@ -1312,96 +1347,105 @@ a.dk-bar:hover,
 }
 
 .dk-live i,
-.dk-hub-head em i {
+.dk-browser-bar em i {
   width: calc(var(--u) * 10);
   height: calc(var(--u) * 10);
   border-radius: 50%;
   background: currentcolor;
 }
 
-.dk-hub {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--u) * 18);
-  padding: calc(var(--u) * 24) calc(var(--u) * 26) calc(var(--u) * 26);
-  border-radius: calc(var(--u) * 28);
-  background: var(--dk-card);
-  box-shadow: inset 0 0 0 calc(var(--u) * 1.5) var(--dk-hair);
-  transition:
-    background-color 200ms ease,
-    translate 200ms ease;
+/* The store: the live listing in a browser frame with its own address; a code that opens it. */
+.dk-split-store {
+  grid-template-columns: 600fr 840fr;
 }
 
-.dk-hub-head {
+.dk-scan {
   display: flex;
   align-items: center;
+  gap: calc(var(--u) * 24);
+}
+
+.dk-scan .dk-qr {
+  width: calc(var(--u) * 176);
+  height: calc(var(--u) * 176);
+  padding: calc(var(--u) * 10);
+  border-radius: calc(var(--u) * 20);
+}
+
+.dk-scan > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: calc(var(--u) * 16);
 }
 
-.dk-hub-head > div {
+.dk-browser {
+  aspect-ratio: auto;
+  border-radius: calc(var(--u) * 24);
+  background: #222;
+  box-shadow:
+    0 0 0 calc(var(--u) * 2) var(--dk-hair),
+    0 calc(var(--u) * 50) calc(var(--u) * 90) calc(var(--u) * -30) rgb(0 0 0 / 0.75);
+}
+
+.dk-browser-bar {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 14);
+  padding: calc(var(--u) * 12) calc(var(--u) * 14) calc(var(--u) * 12) calc(var(--u) * 18);
+  border-radius: calc(var(--u) * 24) calc(var(--u) * 24) 0 0;
+  background: #2f3533;
+  color: #dfe8e3;
+}
+
+.dk-browser-dots {
+  display: flex;
+  gap: calc(var(--u) * 7);
+}
+
+.dk-browser-dots i {
+  width: calc(var(--u) * 12);
+  height: calc(var(--u) * 12);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.2);
+}
+
+.dk-browser-url {
   flex: 1;
   min-width: 0;
-}
-
-.dk-hub-head b {
-  display: block;
-  font-weight: 700;
-  font-size: calc(var(--u) * 28);
-  line-height: 1.1;
-  letter-spacing: -0.025em;
-}
-
-.dk-hub-head span:not(.dk-card-mark) {
-  display: block;
-  margin-top: calc(var(--u) * 5);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 9);
+  padding: calc(var(--u) * 9) calc(var(--u) * 16);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.32);
   font-family: var(--font-geist-mono), ui-monospace, monospace;
   font-weight: 500;
-  font-size: calc(var(--u) * 15);
-  color: var(--dk-muted);
+  font-size: calc(var(--u) * 16);
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.dk-hub-head em {
-  padding: calc(var(--u) * 11) calc(var(--u) * 16);
-  background: var(--dk-mint);
-  color: var(--dk-mint-ink);
+.dk-browser-url svg {
+  flex: none;
+  width: calc(var(--u) * 15);
+  height: calc(var(--u) * 15);
+  opacity: 0.65;
 }
 
-.dk-hub ul {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--u) * 10);
+.dk-browser-bar em {
+  padding: calc(var(--u) * 9) calc(var(--u) * 13);
+  background: rgb(134 217 166 / 0.14);
+  box-shadow: inset 0 0 0 calc(var(--u) * 1.5) rgb(134 217 166 / 0.5);
+  color: #86d9a6;
 }
 
-.dk-hub li {
-  display: grid;
-  grid-template-columns: auto calc(var(--u) * 150) minmax(0, 1fr);
-  align-items: center;
-  gap: calc(var(--u) * 12);
-  padding: calc(var(--u) * 14) calc(var(--u) * 16);
-  border-radius: calc(var(--u) * 14);
-  background: var(--dk-card2);
-  font-weight: 500;
-  font-size: calc(var(--u) * 20);
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  color: var(--dk-ink2);
-}
-
-.dk-hub li i {
-  width: calc(var(--u) * 11);
-  height: calc(var(--u) * 11);
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 calc(var(--u) * 2) var(--dk-muted);
-}
-
-.dk-hub li[data-on="true"] i {
-  background: var(--dk-up);
-  box-shadow: none;
-}
-
-.dk-hub li b {
-  font-weight: 700;
-  color: var(--dk-ink);
+.dk-browser-shot {
+  display: block;
+  width: 100%;
+  border-radius: 0 0 calc(var(--u) * 24) calc(var(--u) * 24);
 }
 
 .dk-end-lead {
@@ -1457,6 +1501,11 @@ a.dk-bar:hover,
   height: 100%;
 }
 
+/* Taller than the other views: the fill, /open and its answer, and a shortcut all fit. */
+.dk-tgview {
+  aspect-ratio: 1000 / 870;
+}
+
 .dk-tgview .dk-scene-film {
   filter: blur(calc(var(--u) * 10)) brightness(0.5) saturate(0.85);
   transform: scale(1.08);
@@ -1467,6 +1516,8 @@ a.dk-bar:hover,
   --tg-pane: rgb(14 22 33 / 0.92);
   --tg-head: rgb(23 33 43 / 0.96);
   --tg-bub: #182533;
+  --tg-out: #2b5278;
+  --tg-out-text: #f5f7fa;
   --tg-key: rgb(32 47 63 / 0.96);
   --tg-text: #f5f7fa;
   --tg-dim: #7d8e9e;
@@ -1538,6 +1589,18 @@ a.dk-bar:hover,
   max-width: 76%;
 }
 
+.dk-chat-msgs li[data-me="true"] {
+  align-self: flex-end;
+}
+
+.dk-chat-msgs li[data-me="true"] .dk-bub {
+  padding-right: calc(var(--u) * 54);
+  border-bottom-left-radius: calc(var(--u) * 18);
+  border-bottom-right-radius: calc(var(--u) * 6);
+  background: var(--tg-out);
+  color: var(--tg-out-text);
+}
+
 .dk-bub {
   position: relative;
   padding: calc(var(--u) * 9) calc(var(--u) * 14) calc(var(--u) * 18);
@@ -1591,118 +1654,7 @@ a.dk-bar:hover,
   white-space: nowrap;
 }
 
-/* ── the store listing, and what comes next ──────────────────────────────── */
-
-.dk-listing {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--u) * 16);
-  padding: calc(var(--u) * 24);
-  border-radius: calc(var(--u) * 30);
-  background: var(--dk-card);
-  box-shadow:
-    inset 0 0 0 calc(var(--u) * 1.5) var(--dk-hair),
-    0 calc(var(--u) * 40) calc(var(--u) * 70) calc(var(--u) * -34) rgb(0 0 0 / 0.45);
-  transition: translate 200ms ease;
-}
-
-.dk-listing:hover {
-  translate: 0 calc(var(--u) * -3);
-}
-
-.dk-listing-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: calc(var(--u) * 62);
-  height: calc(var(--u) * 62);
-  border-radius: calc(var(--u) * 16);
-  background: #e3f1e9;
-  color: #1c2523;
-  box-shadow: inset 0 0 0 calc(var(--u) * 1.5) rgb(21 32 29 / 0.12);
-}
-
-/* The listing's own icon keeps its ink, whatever the head's small text is doing. */
-.dk-listing .dk-hub-head .dk-listing-icon {
-  display: grid;
-  margin-top: 0;
-  color: #1c2523;
-}
-
-.dk-listing-icon svg {
-  width: 78%;
-  height: 78%;
-}
-
-.dk-listing .dk-hub-head b {
-  font-size: calc(var(--u) * 32);
-}
-
-.dk-listing .dk-hub-head span:not(.dk-listing-icon) {
-  font-size: calc(var(--u) * 17);
-}
-
-/* Public: the green of a thing that is on. */
-.dk-listing .dk-hub-head em {
-  background: color-mix(in srgb, var(--dk-up) 18%, transparent);
-  box-shadow: inset 0 0 0 calc(var(--u) * 1.5) color-mix(in srgb, var(--dk-up) 55%, transparent);
-  color: var(--dk-up);
-}
-
-.dk-facts {
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr);
-  gap: calc(var(--u) * 10);
-}
-
-.dk-facts li {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--u) * 5);
-  padding: calc(var(--u) * 11) calc(var(--u) * 16) calc(var(--u) * 12);
-  border-radius: calc(var(--u) * 14);
-  background: var(--dk-card2);
-}
-
-.dk-facts span {
-  font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-weight: 500;
-  font-size: calc(var(--u) * 13);
-  line-height: 1;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--dk-muted);
-}
-
-.dk-facts b {
-  font-weight: 700;
-  font-size: calc(var(--u) * 21);
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
-
-/* The lens screens on the listing: green light on black glass, as the store shows them. */
-.dk-shots {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: calc(var(--u) * 10);
-}
-
-.dk-shots li {
-  aspect-ratio: 2 / 1;
-  overflow: hidden;
-  border-radius: calc(var(--u) * 14);
-  background: #010604;
-}
-
-.dk-shots img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  padding: calc(var(--u) * 8) calc(var(--u) * 12);
-}
+/* ── what comes next ──────────────────────────────── */
 
 .dk-road {
   position: relative;
@@ -1931,16 +1883,14 @@ a.dk-bar:hover,
 
 @media (prefers-reduced-motion: no-preference) {
   .dk-live i,
-  .dk-hub-head em i {
+  .dk-browser-bar em i {
     animation: dk-pulse 1.4s ease-in-out infinite;
   }
 
-  .dk-slide[data-active="true"] .dk-listing,
   .dk-slide[data-active="true"] .dk-road li,
   .dk-slide[data-active="true"] .dk-by,
   .dk-slide[data-active="true"] .dk-quote,
   .dk-slide[data-active="true"] .dk-demo,
-  .dk-slide[data-active="true"] .dk-hub,
   .dk-slide[data-active="true"] .dk-line,
   .dk-slide[data-active="true"] .dk-sub,
   .dk-slide[data-active="true"] .dk-source,
@@ -1976,9 +1926,17 @@ a.dk-bar:hover,
     animation: dk-rise 640ms var(--dk-ease) 2900ms both;
   }
 
-  .dk-slide[data-active="true"] .dk-logo-slot {
-    animation: dk-pop 420ms var(--dk-ease) both;
-    animation-delay: calc(var(--i, 0) * 70ms + 700ms);
+  .dk-slide[data-active="true"] .dk-word {
+    animation: dk-arrive 800ms var(--dk-ease) 180ms both;
+  }
+
+  .dk-slide[data-active="true"] .dk-word-tile ruby {
+    animation: dk-pop 520ms var(--dk-ease) both;
+    animation-delay: calc(var(--i, 0) * 160ms + 520ms);
+  }
+
+  .dk-slide[data-active="true"] .dk-word figcaption {
+    animation: dk-rise 600ms var(--dk-ease) 900ms both;
   }
 
   .dk-slide[data-active="true"] .dk-tracks .dk-label,
@@ -2047,9 +2005,12 @@ a.dk-bar:hover,
     aspect-ratio: auto;
   }
 
-  .dk-product-pair {
-    object-position: 60% 50%;
-    transform: scale(1.5);
+  .dk-split-cover {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dk-word {
+    width: 100%;
   }
 
   .dk-h1 {
@@ -2095,15 +2056,6 @@ a.dk-bar:hover,
     font-size: calc(var(--u) * 29);
   }
 
-  .dk-hub li {
-    grid-template-columns: auto minmax(0, 1fr);
-    font-size: calc(var(--u) * 24);
-  }
-
-  .dk-hub li span {
-    grid-column: 2;
-  }
-
   .dk-stack {
     justify-content: flex-start;
     gap: calc(var(--u) * 30);
@@ -2113,14 +2065,6 @@ a.dk-bar:hover,
   .dk-cards,
   .dk-numbers {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .dk-across {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .dk-tile p {
-    font-size: calc(var(--u) * 22);
   }
 
   .dk-bar p {
@@ -2304,10 +2248,6 @@ a.dk-bar:hover,
     0 calc(var(--u) * 14) calc(var(--u) * 30) rgb(21 32 29 / 0.22);
 }
 
-.dk[data-look="light"] .dk-tile-name span {
-  color: var(--dk-muted);
-}
-
 .dk[data-look="light"] .dk-tile .dk-app,
 .dk[data-look="light"] .dk-bar .dk-app,
 .dk[data-look="light"] .dk-qr {
@@ -2363,6 +2303,8 @@ a.dk-bar:hover,
   --tg-pane: rgb(232 239 244 / 0.96);
   --tg-head: #fff;
   --tg-bub: #fff;
+  --tg-out: #e1fec6;
+  --tg-out-text: #10161c;
   --tg-key: #fff;
   --tg-text: #10161c;
   --tg-dim: #8494a2;

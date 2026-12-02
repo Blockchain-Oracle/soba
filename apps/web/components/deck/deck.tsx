@@ -18,7 +18,7 @@ type Look = 'light' | 'dark'
 const two = (n: number) => String(n).padStart(2, '0')
 
 /**
- * The pitch deck at /deck: seven slides in the order they are said, then three
+ * The pitch deck at /deck: eight slides in the order they are said, then two
  * kept for questions. One 1600 × 900 design scaled to any screen (deck.css).
  * It carries no script: the talk is the speaker's own.
  *
